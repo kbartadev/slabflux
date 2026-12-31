@@ -1,0 +1,40 @@
+name: SLABFLUX Hot-Path CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ liburing-dev libnuma-dev libxdp-dev libbpf-dev libelf-dev zlib1g-dev
+
+      - name: Syntax-check hardened headers
+        run: |
+          g++ -std=c++20 -O2 -msha -maes -mpclmul -mavx512f -mavx512vl -mvaes -mvpclmulqdq \
+            -fsyntax-only -Iinclude -x c++ include/slabflux/rte/flow_controller.hpp
+          g++ -std=c++20 -O2 -msha -maes -mpclmul -mavx512f -mavx512vl -mvaes -mvpclmulqdq \
+            -fsyntax-only -Iinclude -x c++ include/slabflux/hft/stall_free_nexus.hpp
+
+      - name: Run hot-path verification (ASan + UBSan)
+        run: |
+          g++ -std=c++20 -O2 -g -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Iinclude tests/core/verify_hot_path.cpp -lpthread -o verify_asan
+          ./verify_asan
+
+      - name: Run hot-path verification (TSan)
+        run: |
+          g++ -std=c++20 -O2 -g -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
+            -fsanitize=thread -fno-omit-frame-pointer \
+            -Iinclude tests/core/verify_hot_path.cpp -lpthread -o verify_tsan
+          ./verify_tsan
