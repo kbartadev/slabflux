@@ -839,7 +839,22 @@ Measured back-to-back on the same machine (`taskset -c 0,1`), identical ring cap
 
 *(Scope note: LMAX Disruptor 4.0.0 runs on OpenJDK 21 with object-backed `LongEvent` slots and `SequenceBarrier` supporting multi-consumer fan-out dependency graphs, whereas `spsc_ring_conduit` is a bare native C++20 SPSC ring buffer. Variance note: in this rerun `rigtorp::SPSCQueue` measured `1,262.12 M/s` vs. SlabFlux `894.91 M/s` one-way while SlabFlux led RTT `79.9 vs. 85.1 ns` mean / `121 vs. 270 ns` p99.9.)*
 
-### 7. Comparative Methodology, Scope & Reproduction Commands
+### 7. SlabFlux vs. `folly::ProducerConsumerQueue` (`facebook/folly`, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
+
+Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0` and `1`, identical `20,000` warmup, identical checksum sink (`12500002500000`), `g++ 14.2.0 -O3 -march=native`:
+
+| Metric | SlabFlux `spsc_ring_conduit` | `folly::ProducerConsumerQueue` | Higher/Lower Is Better |
+| :--- | ---: | ---: | :--- |
+| **Mean RTT** | **68.7 ns** | 113.9 ns | Lower — **SlabFlux** (1.66× faster) |
+| **p50 RTT** | **70 ns** | 110 ns | Lower — **SlabFlux** (1.57× faster) |
+| **p99 RTT** | **91 ns** | 131 ns | Lower — **SlabFlux** (1.44× faster) |
+| **p99.9 RTT** | **111 ns** | 460 ns | Lower — **SlabFlux** (4.14× faster) |
+| **Max RTT** | 19,406 ns | **15,518 ns** | Lower — **Folly** *(un-isolated OS jitter)* |
+| **One-Way Throughput (5M ops)** | 621.58 M/s (`8.0 ms`) *(peak `1,305.35 M/s`)* | **811.84 M/s** (`6.2 ms`) | Higher — **Folly** in this single run |
+
+*(Note: `folly/ProducerConsumerQueue.h` was fetched directly from `facebook/folly` `main` and compiled with minimal header stubs for `Align.h`, `Bits.h`, `New.h`, `Likely.h`, `Portability.h`, `Traits.h`, and `CacheLocality.h` using `64B` cache-line alignment and standard `::operator new`/`::operator delete`.)*
+
+### 8. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
