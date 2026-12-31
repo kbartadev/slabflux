@@ -744,3 +744,31 @@ Measures true cross-core throughput and warm ping-pong RTT between pinned cores 
 - **OS loopback caveat:** Loopback TCP figures (`bm_real_socket_throughput`) serve only as a non-bypass baseline; they are not comparable to privileged `AF_XDP` zero-copy, `DPDK`, or `ef_vi` wire-to-app latency.
 - **Raw artifacts:** All 40 complete deterministic-mode Google Benchmark JSON outputs are committed under [`./results/2026-12-31/`](./results/2026-12-31/) (244 KB total). The 6 sandbox-blocked/incomplete runs (`io_uring` + `AF_XDP`) are omitted and listed in Section C above.
 - **Reproducibility note:** Preexisting historical Windows/MSVC tables at the top of this file are retained verbatim; all canonical claims refer strictly to the Linux 6.12 / GCC 14.2.0 deterministic-mode rerun above (`-std=c++20 -O3 -march=native -fno-stack-protector -fno-plt`; note that `-fno-stack-protector -fno-plt` apply identically to both SlabFlux and baseline targets within the same benchmark binary).
+
+---
+
+## Live Same-Machine Head-to-Head Comparisons (`AMD Ryzen 5 9600X`, Zen 5, SMT Off, 6 Cores)
+
+### 1. SlabFlux vs. Upstream Seastar (`scylladb/seastar`, `--smp 2 --cpuset 0,1 --poll-mode`)
+
+Measured back-to-back on the exact same machine, pinned physical cores `0` and `1`, `20,000` warmup iterations, `200,000` `steady_clock` RTT samples, GCC 14.2.0 `-O3 -march=native`:
+
+| Metric | SlabFlux `spsc_ring_conduit` | Seastar `smp::submit_to` | Ratio |
+| :--- | ---: | ---: | ---: |
+| **Mean RTT** | **90.5 ns** | 761.4 ns | **8.4× faster** |
+| **p50 RTT** | **90 ns** | 731 ns | **8.1× faster** |
+| **p99 RTT** | **120 ns** | 912 ns | **7.6× faster** |
+| **p99.9 RTT** | **140 ns** | 1,493 ns | **10.7× faster** |
+| **Max RTT** | 38,672 ns | 22,372 ns | *(both reflect un-isolated OS jitter)* |
+| **Throughput** | **74.39 M/s** *(with atomic `fetch_add` sink)* / **532–573 M/s** *(raw `spsc_hft_bench`)* | 17.69 M/s *(pipelined, 256 in-flight)* | **4.2× – 32× faster** |
+
+*(Caveat: Seastar's `smp::submit_to` provides full future/continuation task scheduling inside a general-purpose reactor, whereas `spsc_ring_conduit` is a bare lock-free SPSC ring without task/future wrapping. Seastar ran with `linux-aio` backend and `--poll-mode --overprovisioned` because `io_uring_setup` is blocked in this sandbox.)*
+
+### 2. SlabFlux vs. OpenSSL 3.5.6 (`openssl speed`, `16 KiB`, Single Core)
+
+| Primitive | SlabFlux (C++20, header-only) | OpenSSL 3.5.6 (asm, same CPU) | Ratio |
+| :--- | ---: | ---: | :--- |
+| **SHA-256 (SHA-NI, 16 KiB)** | **2.33–2.49 GiB/s** (`2.50–2.67 GB/s`) | **2.47 GiB/s** (`2.65 GB/s`) | **~Tie (95–101% of OpenSSL)** — NIST KAT verified |
+| **AES-128-GCM (16 KiB encrypt)** | **18.77 GiB/s** (`20.16 GB/s`) | **25.30 GiB/s** (`27.17 GB/s`) | **74% of OpenSSL 3.5.6** (**14.1×** faster than original SlabFlux) |
+
+*(OpenSSL 3.5.6 caches `H` and `H¹..H¹⁶` across calls and uses hand-tuned AVX-512 assembly; SlabFlux recomputes `H` and `H¹..H¹⁶` inside every `encrypt_in_place` call.)*
