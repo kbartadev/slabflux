@@ -881,16 +881,16 @@ Measured on the same machine (`taskset -c 0,1`), off-heap `ByteBuffer.allocateDi
 
 *(Scope note: Agrona's `OneToOneRingBuffer` frames variable-length typed messages with 8-byte record headers for cross-process shared-memory IPC in Aeron, running on OpenJDK 21. SlabFlux's `spsc_ring_conduit` is a fixed-type native C++20 SPSC ring buffer.)*
 
-### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser` (SSE4.2 SIMD, Core `0`, `10M` Requests)
+### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser` (SSE4.2 SIMD, Core `0`)
 
-Measured on the same HTTP/1.1 request (`95 B`: `GET /price?symbol=AAPL HTTP/1.1` + 3 headers), `10,000,000` iterations, `10,000` warmup, `-O3 -march=native`:
+Measured back-to-back on the exact same Zen 5 core (`-O3 -march=native`), `100%` valid parse count verified:
 
-| Parser | Latency (ns/req) | Throughput (M req/s) | Wire Rate (GiB/s) | Valid |
-| :--- | ---: | ---: | ---: | ---: |
-| **SlabFlux `baremetal_parser` (AVX2 fused)** | **18.14 ns** | **55.13 M req/s** | **4.88 GiB/s** | `10,000,000/10,000,000` |
-| **`h2o/picohttpparser` (SSE4.2 SIMD)** | 26.07 ns | 38.36 M req/s | 3.39 GiB/s | `10,000,000/10,000,000` |
+| Request | SlabFlux `baremetal_parser` (AVX-512 + AVX2 fused) | `h2o/picohttpparser` (SSE4.2 SIMD) | Speedup |
+| :--- | ---: | ---: | :--- |
+| **Short API (`95 B`, 3 headers, `5M` iters)** | **19.00 ns/req** (`52.62 M req/s`, `4.66 GiB/s`) | 26.03 ns/req (`38.42 M req/s`, `3.40 GiB/s`) | **SlabFlux 1.37× faster** |
+| **Medium API (`295 B`, 7 headers incl. 54 B `Authorization`, `3M` iters)** | **36.53 ns/req** (`27.37 M req/s`, `7.52 GiB/s`) | 54.61 ns/req (`18.31 M req/s`, `5.03 GiB/s`) | **SlabFlux 1.49× faster** |
 
-*(Optimization note: Upgraded `baremetal_parser.hpp` with fused single-load AVX2 request-line (`METHOD` + `URI` + `HTTP/1.1\r\n`) and header-line (`:` + `\n` + RFC token-char `[33..126]` validation) fast paths, AVX2/SSE2 `find_delimiter`, and removed redundant per-transition `internal_state` stores. Speed jumped from `36.60` → **`18.14 ns/req`** (**2.02×** speedup), beating `h2o/picohttpparser` by **+43.7% (1.44× faster)**. Verified under ASan+UBSan on both AVX2 and SSE4.2 paths including dual `Content-Length` smuggling rejection.)*
+*(Optimization note: Fused single-load AVX-512 (64 B) and AVX2 (32 B) fast paths parse `METHOD` + `URI` + `HTTP/1.1\r\n` and header lines (`:` + `\n` + RFC token-char `[33..126]` validation) in a single vector register load, removing redundant per-transition `internal_state` stores. Prior scalar DFA baseline on the 95 B request was `36.60 ns/req` (`1.93×` faster now); prior AVX2-only on the 295 B request was `46.51 ns/req` (`1.27×` faster with AVX-512). Verified under ASan+UBSan on both AVX-512/AVX2 and SSE4.2 paths.)*
 
 ### 11. Comparative Methodology, Scope & Reproduction Commands
 

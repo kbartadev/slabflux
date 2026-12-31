@@ -238,6 +238,33 @@ namespace slabflux::transport {
 
 L_METHOD:
             {
+#if defined(__AVX512F__) && defined(__AVX512BW__)
+                // Fused AVX-512 fast path: parse METHOD + URI + HTTP/1.1\r\n from a single 64-byte load.
+                if (SL_EXPECT_TRUE(pos == 0 && buffer.size() >= 64 && buffer[0] != '\r' && buffer[0] != '\n')) {
+                    const __m512i v0 = _mm512_loadu_si512(buffer.data());
+                    uint64_t sp = _mm512_cmpeq_epi8_mask(v0, _mm512_set1_epi8(' '));
+                    if (SL_EXPECT_TRUE(sp != 0)) {
+                        int sp1 = __builtin_ctzll(sp);
+                        uint64_t sp2_mask = sp & (sp - 1ull);
+                        if (SL_EXPECT_TRUE(sp2_mask != 0 && sp1 <= static_cast<int>(http_frame::MAX_METHOD_SIZE))) {
+                            int sp2 = __builtin_ctzll(sp2_mask);
+                            size_t vpos = static_cast<size_t>(sp2) + 1;
+                            if (SL_EXPECT_TRUE(vpos + 10 <= buffer.size())) {
+                                uint64_t v8 = 0;
+                                __builtin_memcpy(&v8, buffer.data() + vpos, 8);
+                                if (SL_EXPECT_TRUE(v8 == 0x312E312F50545448ULL && buffer[vpos + 8] == '\r' && buffer[vpos + 9] == '\n')) {
+                                    frame.method  = buffer.substr(0, static_cast<size_t>(sp1));
+                                    frame.uri     = buffer.substr(static_cast<size_t>(sp1) + 1, static_cast<size_t>(sp2 - sp1 - 1));
+                                    frame.version = buffer.substr(vpos, 8);
+                                    pos = vpos + 10;
+                                    token_start = pos;
+                                    goto L_HEADER_KEY;
+                                }
+                            }
+                        }
+                    }
+                }
+#endif
 #if defined(__AVX2__)
                 // Fused AVX2 fast path: parse METHOD + URI + HTTP/1.1\r\n from a single 32-byte load.
                 if (SL_EXPECT_TRUE(pos == 0 && buffer.size() >= 32 && buffer[0] != '\r' && buffer[0] != '\n')) {
@@ -342,6 +369,53 @@ L_HEADER_KEY:
                     goto L_DONE;
                 }
 
+#if defined(__AVX512F__) && defined(__AVX512BW__)
+                // Fused AVX-512 header-line fast path: handles headers up to 64B in a single ZMM load.
+                if (SL_EXPECT_TRUE(pos == token_start && buffer.size() - pos >= 64)) {
+                    const __m512i v = _mm512_loadu_si512(buffer.data() + pos);
+                    uint64_t cmask = _mm512_cmpeq_epi8_mask(v, _mm512_set1_epi8(':'));
+                    uint64_t nmask = _mm512_cmpeq_epi8_mask(v, _mm512_set1_epi8('\n'));
+                    if (SL_EXPECT_TRUE(cmask && nmask)) {
+                        int ci = __builtin_ctzll(cmask);
+                        int ni = __builtin_ctzll(nmask);
+                        if (SL_EXPECT_TRUE(ci > 0 && ci < ni)) {
+                            uint64_t bmask = _mm512_cmpgt_epi8_mask(_mm512_set1_epi8(33), v) |
+                                             _mm512_cmpgt_epi8_mask(v, _mm512_set1_epi8(126));
+                            uint64_t before_c = (1ull << ci) - 1ull;
+                            if (SL_EXPECT_FALSE(bmask & before_c)) return parser_status::ERROR;
+                            if (SL_EXPECT_FALSE(frame.header_count >= http_frame::MAX_HEADERS)) return parser_status::ERROR;
+                            const char* key_ptr = buffer.data() + pos;
+                            const size_t key_len = static_cast<size_t>(ci);
+                            const char* vs = buffer.data() + pos + static_cast<size_t>(ci) + 1;
+                            size_t vl = static_cast<size_t>(ni - ci - 1);
+                            if (SL_EXPECT_TRUE(vl > 0 && vs[vl - 1] == '\r')) --vl;
+                            while (vl > 0 && (vs[0] == ' ' || vs[0] == '\t')) { ++vs; --vl; }
+                            while (vl > 0 && (vs[vl - 1] == ' ' || vs[vl - 1] == '\t')) { --vl; }
+                            std::string_view key(key_ptr, key_len);
+                            std::string_view val(vs, vl);
+                            frame.headers[frame.header_count].key = key;
+                            frame.headers[frame.header_count].value = val;
+                            if (SL_EXPECT_FALSE(key_len == 14 && iequals(key, "Content-Length"))) {
+                                if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
+                                auto [p, ec] = std::from_chars(val.data(), val.data() + val.size(), frame.content_length);
+                                if (SL_EXPECT_FALSE(ec != std::errc{} || p != val.data() + val.size() || frame.content_length > http_frame::MAX_BODY_SIZE)) return parser_status::ERROR;
+                                frame.has_content_length = true;
+                            } else if (SL_EXPECT_FALSE(key_len == 17 && iequals(key, "Transfer-Encoding"))) {
+                                if (SL_EXPECT_TRUE(iequals(val, "chunked"))) {
+                                    if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
+                                    frame.is_chunked = true;
+                                } else {
+                                    return parser_status::ERROR;
+                                }
+                            }
+                            frame.header_count++;
+                            pos += static_cast<size_t>(ni) + 1;
+                            token_start = pos;
+                            continue;
+                        }
+                    }
+                }
+#endif
 #if defined(__AVX2__)
                 // Fused AVX2 header-line fast path: find ':', '\n', and validate key [33..126] in 1 load.
                 if (SL_EXPECT_TRUE(pos == token_start && buffer.size() - pos >= 32)) {
