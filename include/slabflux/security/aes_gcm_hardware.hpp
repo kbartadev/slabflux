@@ -304,7 +304,10 @@ namespace slabflux::security {
             alignas(16) uint8_t nonce[16] = {0};
             __builtin_memcpy(nonce, iv, 12);
             uint64_t net_seq = core::endian::network_to_host64(sequence_number);
-            *reinterpret_cast<uint64_t*>(nonce + 4) ^= net_seq;
+            uint64_t nonce_tail = 0;
+            __builtin_memcpy(&nonce_tail, nonce + 4, 8);
+            nonce_tail ^= net_seq;
+            __builtin_memcpy(nonce + 4, &nonce_tail, 8);
             nonce[15] = 1; // Counter block initialization
 
             __m128i counter = _mm_load_si128(reinterpret_cast<const __m128i*>(nonce));
@@ -569,7 +572,10 @@ namespace slabflux::security {
             alignas(16) uint8_t nonce[16] = {0};
             __builtin_memcpy(nonce, iv, 12);
             uint64_t net_seq = core::endian::network_to_host64(sequence_number);
-            *reinterpret_cast<uint64_t*>(nonce + 4) ^= net_seq;
+            uint64_t nonce_tail = 0;
+            __builtin_memcpy(&nonce_tail, nonce + 4, 8);
+            nonce_tail ^= net_seq;
+            __builtin_memcpy(nonce + 4, &nonce_tail, 8);
             nonce[15] = 1; // Counter block initialization
 
             __m128i counter = _mm_load_si128(reinterpret_cast<const __m128i*>(nonce));

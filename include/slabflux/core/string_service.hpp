@@ -160,28 +160,39 @@ namespace slabflux::core {
             size_t bytes_written = 0;
 
             if constexpr (ChunkPoolWithBatch<ChunkPool>) {
-                string_chunk* batch[64];
-                size_t allocated = pool_.make_batch(batch, std::min(total_needed, (size_t)64));
-                if (SL_EXPECT_FALSE(allocated == 0)) {
-                    fs.total_length = 0;
-                    fs.head_idx = string_chunk::END_OF_CHAIN;
-                    return;
-                }
+                string_chunk* prev = nullptr;
+                size_t remaining_chunks = total_needed;
+                size_t chunk_index = 0;
 
-                fs.head_idx = pool_.get_index(batch[0]);
+                while (remaining_chunks > 0) {
+                    string_chunk* batch[64];
+                    size_t req = std::min(remaining_chunks, static_cast<size_t>(64));
+                    size_t allocated = pool_.make_batch(batch, req);
+                    if (SL_EXPECT_FALSE(allocated == 0)) break;
 
-                for (size_t i = 0; i < allocated; ++i) {
-                    size_t to_copy = (i < full_chunks) ? string_chunk::CAPACITY : tail_bytes;
-                    std::memcpy(batch[i]->data, src, to_copy);
-                    batch[i]->used_size = static_cast<uint32_t>(to_copy);
-                    batch[i]->next_chunk_idx = (i + 1 < allocated) ? pool_.get_index(batch[i+1]) : string_chunk::END_OF_CHAIN;
-                    
-                    src += to_copy;
-                    bytes_written += to_copy;
+                    if (!prev) {
+                        fs.head_idx = pool_.get_index(batch[0]);
+                    } else {
+                        prev->next_chunk_idx = pool_.get_index(batch[0]);
+                    }
+
+                    for (size_t i = 0; i < allocated; ++i, ++chunk_index) {
+                        size_t to_copy = (chunk_index < full_chunks) ? string_chunk::CAPACITY : tail_bytes;
+                        std::memcpy(batch[i]->data, src, to_copy);
+                        batch[i]->used_size = static_cast<uint32_t>(to_copy);
+                        batch[i]->next_chunk_idx = (i + 1 < allocated)
+                            ? pool_.get_index(batch[i + 1])
+                            : string_chunk::END_OF_CHAIN;
+
+                        src += to_copy;
+                        bytes_written += to_copy;
+                    }
+                    prev = batch[allocated - 1];
+                    remaining_chunks -= allocated;
                 }
             } else {
                 string_chunk* prev = nullptr;
-                for (size_t i = 0; i < total_needed && i < 64; ++i) {
+                for (size_t i = 0; i < total_needed; ++i) {
                     auto* curr = pool_.make();
                     if (!curr) break;
 

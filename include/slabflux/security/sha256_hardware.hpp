@@ -83,8 +83,10 @@ namespace slabflux::security {
          * @details Compresses a 512-bit block into the 256-bit state using purely hardware ops.
          */
         static SLAB_HOT void compress_block(uint32_t state[8], const uint8_t* block) noexcept {
-            __m128i state0 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[0]));
-            __m128i state1 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[4]));
+            __m128i tmp = _mm_shuffle_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[0])), 0xB1); // CDAB
+            __m128i state1 = _mm_shuffle_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[4])), 0x1B); // EFGH
+            __m128i state0 = _mm_alignr_epi8(tmp, state1, 8); // ABEF
+            state1 = _mm_blend_epi16(state1, tmp, 0xF0); // CDGH
 
             // SHA256 relies on big-endian words. We must swap bytes on x86 processors.
             const __m128i shuf_mask = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
@@ -131,6 +133,12 @@ namespace slabflux::security {
             // Feed-forward addition (incorporating the previous state block)
             state0 = _mm_add_epi32(state0, abcd);
             state1 = _mm_add_epi32(state1, efgh);
+
+            // Rearrange back from ABEF/CDGH to ABCD/EFGH
+            tmp = _mm_shuffle_epi32(state0, 0x1B); // FEBA
+            state1 = _mm_shuffle_epi32(state1, 0xB1); // DCHG
+            state0 = _mm_blend_epi16(tmp, state1, 0xF0); // DCBA
+            state1 = _mm_alignr_epi8(state1, tmp, 8); // HGFE
 
             _mm_storeu_si128(reinterpret_cast<__m128i*>(&state[0]), state0);
             _mm_storeu_si128(reinterpret_cast<__m128i*>(&state[4]), state1);
