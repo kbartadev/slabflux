@@ -141,6 +141,7 @@ namespace slabflux::core {
 
         std::array<mpmc_lane, NumLanes> lanes_;
         inline static thread_local std::size_t cached_core_idx = 0xFFFFFFFF;
+        inline static thread_local std::size_t last_pop_lane_ = 0xFFFFFFFF;
         void* arbiter_ptr_{nullptr};
         void (*fault_fn_)(void*, uint32_t){nullptr};
 
@@ -275,10 +276,6 @@ namespace slabflux::core {
 
                 if (dif == 0) {
                     lane.data_[pos & LaneMask] = item;
-
-                    _mm_prefetch(reinterpret_cast<const char*>(&lane.sequences_[(pos + 1) & LaneMask]), _MM_HINT_T0);
-                    _mm_prefetch(reinterpret_cast<const char*>(&lane.data_[(pos + 1) & LaneMask]), _MM_HINT_T0);
-
                     lane.sequences_[pos & LaneMask].store(pos + 1, std::memory_order_release);
                     return true;
                 }
@@ -292,10 +289,15 @@ namespace slabflux::core {
             return true;
         }
 
-        /** @brief Non-blocking concurrent pop. */
+        /** @brief Non-blocking concurrent pop with last-hit lane locality. */
         SLAB_FORCE_INLINE bool try_pop(T& out_item) noexcept {
+            if (SL_UNLIKELY(cached_core_idx == 0xFFFFFFFF)) [[unlikely]] {
+                cached_core_idx = static_cast<std::size_t>(hardware_topology::get_current_cpu());
+            }
+            const std::size_t start_lane = (last_pop_lane_ != 0xFFFFFFFF) ? last_pop_lane_ : cached_core_idx;
             for (std::size_t i = 0; i < NumLanes; ++i) {
-                auto& lane = select_consumer_lane(i);
+                const std::size_t lane_idx = (start_lane + i) & LanesMask;
+                auto& lane = lanes_[lane_idx];
                 std::size_t pos = lane.physical_egress_gate_.load(std::memory_order_relaxed);
                 intptr_t dif = 0;
                 for (uint32_t retries = 0; ; ++retries) {
@@ -313,8 +315,6 @@ namespace slabflux::core {
                 }
 
                 if (dif == 0) {
-                    _mm_prefetch(reinterpret_cast<const char*>(&lane.data_[(pos + 1) & LaneMask]), _MM_HINT_T0);
-
                     if constexpr (std::is_pointer_v<T>) {
                         out_item = lane.data_[pos & LaneMask];
                         if (out_item) [[likely]] _mm_prefetch(reinterpret_cast<const char*>(out_item), _MM_HINT_T0);
@@ -324,6 +324,7 @@ namespace slabflux::core {
                         std::memcpy(&out_item, &lane.data_[pos & LaneMask], sizeof(T));
                     }
                     lane.sequences_[pos & LaneMask].store(pos + LaneMask + 1, std::memory_order_release);
+                    last_pop_lane_ = lane_idx;
                     return true;
                 }
             }
