@@ -126,7 +126,7 @@ Compiled with MSVC v143 (Release). Tested on Windows 11 Pro, AMD Ryzen 5 9600X.
 
 Fundamental measurements of the lock-free primitives and dispatch logic.
 
-* **[Atomic Fences](./atomic_fences.cpp)**: Comparing Acquire-Release vs. Sequential Consistency overhead.
+* **[Atomic Fences](./timing_invariant_bench.cpp)**: Comparing Acquire-Release vs. Sequential Consistency overhead.
 
 * **[Conduit Latency](./conduit.cpp)**: Measuring raw SPSC push/pop micro-latencies.
 
@@ -164,9 +164,9 @@ Measuring the efficiency of protocol handling and the impact of the OS kernel.
 
 * **[HTTP Passthrough](./http_passthrough.cpp)**: End-to-end structured event handling.
 
-* **[Networked Conduit](./http_passthrough_networked_conduit.cpp)**: User-space processing floor for networked events.
+* **[Networked Conduit](./http_passthrough_network_conduit.cpp)**: User-space processing floor for networked events.
 
-* **[Kernel Tax](./http_passthrough_networked_conduit_kernel.cpp)**: Measuring the latency overhead introduced by the OS kernel loopback.
+* **[Kernel Tax](./http_passthrough_network_conduit_kernel.cpp)**: Measuring the latency overhead introduced by the OS kernel loopback.
 
 
 
@@ -195,3 +195,75 @@ cmake --build . --target benchmarks
 ./benchmarks/bench_conduit
 
 ```
+
+---
+
+### Complete Current Benchmark Source Catalog
+
+The following inventory supplements the original measurements and analysis above. Entries are grouped by subject inferred from filenames; they do not assert independently verified results.
+
+#### Core Mechanics & Dispatch
+
+- **Conduit**: [`conduit.cpp`](./conduit.cpp)
+- **Conduit Pool**: [`conduit_pool.cpp`](./conduit_pool.cpp)
+- **Pool**: [`pool.cpp`](./pool.cpp)
+- **Pipeline Dispatch**: [`pipeline_dispatch.cpp`](./pipeline_dispatch.cpp)
+- **Pipeline 7D Matrix**: [`pipeline_7d_matrix_bench.cpp`](./pipeline_7d_matrix_bench.cpp)
+- **Event Stack**: [`event_stack.cpp`](./event_stack.cpp)
+- **Event Destruction**: [`event_destruction.cpp`](./event_destruction.cpp)
+- **Wrap Around**: [`wrap_around.cpp`](./wrap_around.cpp)
+- **Error Arbiter**: [`error_arbiter_bench.cpp`](./error_arbiter_bench.cpp)
+- **Orthogonal Arbiter**: [`orthogonal_arbiter_bench.cpp`](./orthogonal_arbiter_bench.cpp)
+- **Sovereign Signal**: [`sovereign_signal_bench.cpp`](./sovereign_signal_bench.cpp)
+- **Ilp Shadowed Executor**: [`ilp_shadowed_executor_bench.cpp`](./ilp_shadowed_executor_bench.cpp)
+
+#### Queues, Concurrency & Shared Memory
+
+- **Producer Consumer**: [`producer_consumer.cpp`](./producer_consumer.cpp)
+- **Novel Queues**: [`novel_queues_bench.cpp`](./novel_queues_bench.cpp)
+- **Shm Matrix**: [`shm_matrix.cpp`](./shm_matrix.cpp)
+
+#### Memory, Hardware & Timing
+
+- **Cache Line False Sharing**: [`cache_line_false_sharing.cpp`](./cache_line_false_sharing.cpp)
+- **Physical Performance**: [`physical_performance.cpp`](./physical_performance.cpp)
+- **Mdl State Array**: [`mdl_state_array_bench.cpp`](./mdl_state_array_bench.cpp)
+- **Timing Invariant**: [`timing_invariant_bench.cpp`](./timing_invariant_bench.cpp)
+- **Telemetry Overhead**: [`telemetry_overhead.cpp`](./telemetry_overhead.cpp)
+- **Latency Histogram**: [`latency_histogram.cpp`](./latency_histogram.cpp)
+
+#### SIMD, Vectors & Parsers
+
+- **Axiomatic Vector**: [`axiomatic_vector_bench.cpp`](./axiomatic_vector_bench.cpp)
+- **Vector Lane**: [`vector_lane_bench.cpp`](./vector_lane_bench.cpp)
+- **Avx2 Parser**: [`avx2_parser.cpp`](./avx2_parser.cpp)
+- **Simd Parser**: [`simd_parser.cpp`](./simd_parser.cpp)
+- **Http Parser**: [`http_parser.cpp`](./http_parser.cpp)
+
+#### Networking & HTTP
+
+- **Http Passthrough**: [`http_passthrough.cpp`](./http_passthrough.cpp)
+- **Http Passthrough Network Conduit**: [`http_passthrough_network_conduit.cpp`](./http_passthrough_network_conduit.cpp)
+- **Http Passthrough Network Conduit Kernel**: [`http_passthrough_network_conduit_kernel.cpp`](./http_passthrough_network_conduit_kernel.cpp)
+- **Network Throughput**: [`network_throughput.cpp`](./network_throughput.cpp)
+- **Real Socket Throughput**: [`real_socket_throughput.cpp`](./real_socket_throughput.cpp)
+- **Real Af Xdp Throughput**: [`real_af_xdp_throughput.cpp`](./real_af_xdp_throughput.cpp)
+
+#### I/O, Persistence & Replay
+
+- **Io**: [`io.cpp`](./io.cpp)
+- **Io Uring Mock**: [`io_uring_mock.cpp`](./io_uring_mock.cpp)
+- **Real Uring Throughput**: [`real_uring_throughput.cpp`](./real_uring_throughput.cpp)
+- **Persistence Overhead**: [`persistence_overhead.cpp`](./persistence_overhead.cpp)
+- **Replay Validator**: [`replay_validator_bench.cpp`](./replay_validator_bench.cpp)
+
+#### Strings
+
+- **String Service**: [`string_service.cpp`](./string_service.cpp)
+
+#### Supporting files
+
+- [CMakeLists.txt](./CMakeLists.txt): Build configuration.
+- [memory_sanitizer.hpp](./memory_sanitizer.hpp): Memory-sanitizer support header.
+
+**Measurement note:** Historical results above are retained verbatim; new benchmark files have not been executed or assigned performance figures.

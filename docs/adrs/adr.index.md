@@ -1,16 +1,14 @@
-# SLABFLUX Architectural Decision Records (ADR)
+## SLABFLUX Architectural Decision Records (ADR)
 
----
+## Architectural Decision Records (ADR) Index
 
-# Architectural Decision Records (ADR) Index
+Records of the critical design choices and trade-offs made during the development of SLABFLUX. The entries below retain the original index descriptions while matching the filenames and numbering currently present in `docs/adrs/`.
 
-Records of the critical design choices and trade-offs made during the development of SLABFLUX.
-
-* **[ADR 001: Reject OOP Inheritance](./001_REJECT_OOP_INHERITANCE.md)**: Moving away from virtual inheritance and dynamic dispatch in favor of C++20 Concepts and structural recognition.
-* **[ADR 002: Union-Based Slab Pool](./002_UNION_BASED_SLAB_POOL.md)**: Transitioning to `union` structures to eliminate strict aliasing violations and `reinterpret_cast` overhead.
-* **[ADR 004: Hybrid Synchronization Topology](./003_HYBRID_SYNC_TOPOLOGY.md)**: Enabling MPSC/MPMC queues for control-plane logic while maintaining strict SPSC constraints for the data-plane hot-path.
-* **[ADR 005: Explicit Thread-Affinity Strategy](./004_THREAD_AFFINITY_STRATEGY.md)**: Enforcement of core pinning for critical consumers to prevent cache-line invalidation and OS-level jitter.
-* **[ADR 006: Pointer-Centric Lifecycle Management](./005_LIFECYCLE_MANAGEMENT.md)**: Mandating manual raw pointer management to eliminate atomic overhead associated with smart pointers in the hot-path.
-* **[ADR 007: SIMD-Aligned Memory Layout](./006_SIMD_ALIGNED_MEMORY.md)**: Mandating 64-byte alignment to enable SIMD vectorization and cache-line efficiency.
-* **[ADR 008: Branchless Dispatch Invariant](./007_BRANCHLESS_DISPATCH.md)**: Enforcing branchless logic for all hot-path routing to eliminate pipeline stalls and misprediction penalties.
-* **[ADR 009: Deterministic Error Handling](./008_DETERMINISTIC_ERROR_HANDLING.md)**: Exception-free execution paths using explicit return types.
+- [**ADR 001: Reject OOP Inheritance**](./adr.001.reject.oop.inheritance.md): Moving away from virtual inheritance and dynamic dispatch in favor of C++20 Concepts and structural recognition.
+- [**ADR 002: Union-Based Slab Pool**](./adr.002.union.based.slab.pool.md): Using union-based storage to address object layout, lifetime, and aliasing concerns in slab pools.
+- [**ADR 003: Hybrid Synchronization Topology**](./adr.003.hybrid.sync.topology.md): Allowing MPSC/MPMC coordination for control-plane logic while favoring SPSC communication on latency-sensitive data paths.
+- [**ADR 004: Thread-Affinity Strategy**](./adr.004.thread.affinity.strategy.md): Pinning critical execution threads to selected CPU cores to reduce scheduling jitter and improve locality.
+- [**ADR 005: Lifecycle Management**](./adr.005.lifecycle.management.md): Defining pointer ownership, explicit release, and allocation behavior in performance-critical paths.
+- [**ADR 006: SIMD-Aligned Memory**](./adr.006.simd.aligned.memory.md): Using cache-line-aware alignment to support SIMD operations and reduce unintended sharing.
+- [**ADR 007: Branchless Dispatch**](./adr.007.branchless.dispatch.md): Favoring compile-time dispatch and reducing unpredictable branches in hot-path routing.
+- [**ADR 008: Deterministic Error Handling**](./adr.008.deterministic.error.handling.md): Favoring explicit error results and controlled failure paths over exception propagation during critical execution.
