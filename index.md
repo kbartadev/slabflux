@@ -48,8 +48,8 @@ The documentation is organized by functional domain to support rapid integration
 
 ## ⚖️ Legal & Governance
 
-*   **[License & Terms](./LICENSE)**: Mandatory legal frameworks.
-*   **[IP Notice](./NOTICE)**: Dual-Licensing and Intellectual Property protection.
+*   **[License & Terms](./LICENSE.md)**: Mandatory legal frameworks.
+*   **[IP Notice](./NOTICE.md)**: Dual-Licensing and Intellectual Property protection.
 *   **[Development Model](./CONTRIBUTING.md)**: Maintenance and contribution standards.
 *   **[Source Repository](https://github.com/kbartadev/slabflux)**: Official source code access.
 

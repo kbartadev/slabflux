@@ -39,5 +39,5 @@ Facing the public internet requires assuming TCP fragmentation. A JSON payload m
 While traversing massive JSON strings during the `L_IN_STRING` state, the parser engages the `json_simd_utils::find_string_delimiter` to scan up to 64 bytes per clock cycle, searching for closing quotes or escaped control characters using pure AVX hardware masks.
 
 ## 5. Security & Malformity Rejection
-- **Infinite Nesting Prevention**: The parser's execution is bounded strictly by the pre-allocated `max_tokens` capacity provided by the host thread. If an adversary submits infinitely nested objects `{{{{{...`, the parser halts harmlessly upon reaching the limit.
+- **Infinite Nesting Prevention**: The parser's execution is bounded strictly by the pre-allocated `max_tokens` capacity provided by the host thread. If an adversary submits infinitely nested objects <code>&#123;&#123;&#123;&#123;&#123;...</code>, the parser halts harmlessly upon reaching the limit.
 - **Strict RFC 8259 Compliance**: Disallows unescaped control characters in strings, verifies trailing commas, and enforces valid floating-point numeric topologies.
