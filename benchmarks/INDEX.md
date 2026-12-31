@@ -854,7 +854,19 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 
 *(Note: `folly/ProducerConsumerQueue.h` was fetched directly from `facebook/folly` `main` and compiled with minimal header stubs for `Align.h`, `Bits.h`, `New.h`, `Likely.h`, `Portability.h`, `Traits.h`, and `CacheLocality.h` using `64B` cache-line alignment and standard `::operator new`/`::operator delete`.)*
 
-### 8. Comparative Methodology, Scope & Reproduction Commands
+### 8. SlabFlux vs. `rigtorp::MPMCQueue` (`rigtorp/MPMCQueue`, Pinned Cores `0–5`)
+
+Both queues instantiated with capacity `65536` (`uint64_t`), exact sum conservation verified (`[OK]`), `g++ 14.2.0 -O3 -march=native`:
+
+| Topology | SlabFlux `mpmc_sharded_conduit` (L8, 1-by-1) | `rigtorp::MPMCQueue` | Winner |
+| :--- | ---: | ---: | :--- |
+| **1P / 1C (2T, 1M ops)** | 44.82 M/s (`22.3 ms`) | **202.79 M/s** (`4.9 ms`) | **`rigtorp`** (4.5× faster uncontended) |
+| **2P / 2C (4T, 2M ops)** | **88.41 M/s** (`22.6 ms`) | 27.46 M/s (`72.8 ms`) | **SlabFlux (3.2× faster)** |
+| **3P / 3C (6T, 3M ops)** | **128.29 M/s** (`23.4 ms`) | 22.38 M/s (`134.0 ms`) | **SlabFlux (5.7× faster)** |
+
+*(Note: Under 1P/1C uncontended load, `rigtorp::MPMCQueue`'s single ring avoids cross-lane probing and leads 1-by-1 (`spsc_ring_conduit` should be used for SPSC). Under real multi-producer/multi-consumer contention, `rigtorp::MPMCQueue` drops 9× (`202.8` → `22.4 M/s`) while SlabFlux shards across 8 cache-isolated lanes and scales linearly (`44.8` → `88.4` → `128.3 M/s`; `1,800.6 M/s` with `push_batch`/`pop_batch`).)*
+
+### 9. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
