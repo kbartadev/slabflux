@@ -803,9 +803,9 @@ Measured back-to-back with identical capacity (`65536`), exact sum conservation 
 
 *(Note: SlabFlux wins **both** single-item (`2.9×–3.5×` vs. tokened, `2.1×–3.8×` vs. tokenless) and apples-to-apples **bulk-64** (`1.43×–1.48×`, reaching **1.80 G/s** at 3P/3C using `mpmc_sharded_conduit::push_batch`/`pop_batch` with AVX-512 copies).)*
 
-### 5. SlabFlux vs. `boost::lockfree::spsc_queue` (Same Binary, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
+### 5. SlabFlux vs. `boost::lockfree` (`spsc_queue` & MPMC `queue`, Same Binary, Pinned Cores)
 
-Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0` and `1`, identical `20,000` warmup, identical checksum sink (`12500002500000`), `g++ 14.2.0 -O3 -march=native`:
+Both SPSC queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0` and `1`, identical `20,000` warmup, identical checksum sink (`12500002500000`), `g++ 14.2.0 -O3 -march=native`:
 
 | Metric | SlabFlux `spsc_ring_conduit` | `boost::lockfree::spsc_queue` | Higher/Lower Is Better |
 | :--- | ---: | ---: | :--- |
@@ -815,6 +815,14 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 | **p99.9 RTT** | **150 ns** | **150 ns** | Lower — **Tie** |
 | **Max RTT** | 172,129 ns | **17,703 ns** | Lower — **Boost** *(un-isolated OS jitter)* |
 | **One-Way Throughput (5M ops)** | **557.14 M/s (`9.0 ms`)** | 431.10 M/s (`11.6 ms`) | Higher — **SlabFlux** (+29.2%) |
+
+**MPMC Comparison (`boost::lockfree::queue`, capacity `65534`, exact sum conservation `[OK]`):**
+
+| Topology | SlabFlux `mpmc_sharded_conduit` (L8, 1-by-1) | `boost::lockfree::queue` | Ratio |
+| :--- | ---: | ---: | :--- |
+| **1P / 1C (2T, 1M ops)** | **45.96 M/s** (`21.8 ms`) | 7.96 M/s (`125.6 ms`) | **SlabFlux 5.8× faster** |
+| **2P / 2C (4T, 2M ops)** | **86.61 M/s** (`23.1 ms`) | 6.87 M/s (`291.1 ms`) | **SlabFlux 12.6× faster** |
+| **3P / 3C (6T, 3M ops)** | **85.82 M/s** (`35.0 ms`) | 5.12 M/s (`586.1 ms`) | **SlabFlux 16.8× faster** |
 
 ### 6. SlabFlux vs. LMAX Disruptor 4.0.0 (`com.lmax:disruptor:4.0.0`, OpenJDK 21, `taskset -c 0,1`)
 
