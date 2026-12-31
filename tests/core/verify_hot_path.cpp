@@ -14,7 +14,9 @@
  *   - workflow::deterministic_saga O(1) transition dispatch
  */
 
+#include <atomic>
 #include <cassert>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -23,9 +25,12 @@
 #include <thread>
 #include <vector>
 
+#include "slabflux/ai/deterministic_ai_core.hpp"
+#include "slabflux/core/mpmc_sharded_conduit.hpp"
 #include "slabflux/core/spsc_ring_conduit.hpp"
 #include "slabflux/core/string_service.hpp"
 #include "slabflux/dist/causal_sequencer.hpp"
+#include "slabflux/math/fixed_math.hpp"
 #include "slabflux/security/aes_gcm_hardware.hpp"
 #include "slabflux/security/hkdf_hardware.hpp"
 #include "slabflux/security/sha256_hardware.hpp"
@@ -201,6 +206,68 @@ void test_causal_sequencer_and_saga() {
     std::puts("[PASS] dist::causal_sequencer + workflow::deterministic_saga");
 }
 
+void test_mpmc_sharded_conduit() {
+    static constexpr uint64_t PER_PROD = 100'000;
+    static constexpr uint64_t NUM_PROD = 2;
+    static constexpr uint64_t TOTAL = PER_PROD * NUM_PROD;
+    mpmc_sharded_conduit<uint64_t, 4096, 8> q;
+    std::atomic<uint64_t> popped{0};
+    std::atomic<uint64_t> sum_in{0};
+    std::atomic<uint64_t> sum_out{0};
+
+    std::vector<std::thread> threads;
+    for (uint64_t p = 0; p < NUM_PROD; ++p) {
+        threads.emplace_back([&, p]() {
+            uint64_t local_sum = 0;
+            for (uint64_t i = 1; i <= PER_PROD; ++i) {
+                uint64_t v = p * PER_PROD + i;
+                while (!q.try_push(v)) {}
+                local_sum += v;
+            }
+            sum_in.fetch_add(local_sum, std::memory_order_relaxed);
+        });
+    }
+    for (uint64_t c = 0; c < NUM_PROD; ++c) {
+        threads.emplace_back([&]() {
+            uint64_t local_sum = 0;
+            while (popped.load(std::memory_order_relaxed) < TOTAL) {
+                uint64_t v = 0;
+                if (q.try_pop(v)) {
+                    local_sum += v;
+                    popped.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
+            sum_out.fetch_add(local_sum, std::memory_order_relaxed);
+        });
+    }
+    for (auto& t : threads) t.join();
+    require(popped.load() == TOTAL, "mpmc_sharded_conduit count mismatch");
+    require(sum_in.load() == sum_out.load(), "mpmc_sharded_conduit sum conservation failed");
+    std::puts("[PASS] mpmc_sharded_conduit 4-thread sum conservation (200,000 items)");
+}
+
+void test_math_and_ai() {
+    const uint32_t samples[] = {0, 1, 2, 12, 13, 14, 99, 100, 1000, 65535, 65536, 123456789u, 0xFFFFFFFFu};
+    for (uint32_t n : samples) {
+        require(slabflux::math::fast_div<3>(n) == n / 3, "fast_div<3>");
+        require(slabflux::math::fast_div<7>(n) == n / 7, "fast_div<7>");
+        require(slabflux::math::fast_div<13>(n) == n / 13, "fast_div<13>");
+        require(slabflux::math::fast_div<100>(n) == n / 100, "fast_div<100>");
+        require(slabflux::math::fast_div<65537>(n) == n / 65537, "fast_div<65537>");
+    }
+
+    float max_err = 0.0f;
+    for (int i = -50; i <= 50; ++i) {
+        float x = static_cast<float>(i) * 0.1f;
+        float exact = 1.0f / (1.0f + std::exp(-x));
+        float approx = slabflux::ai::fast_inference_policy::sigmoid(x);
+        float err = std::fabs(exact - approx);
+        if (err > max_err) max_err = err;
+    }
+    require(max_err < 0.055f, "fast_inference_policy::sigmoid error bound");
+    std::printf("[PASS] math::fast_div exactness + ai::sigmoid (max_err=%.5f)\n", max_err);
+}
+
 } // namespace
 
 int main() {
@@ -210,5 +277,7 @@ int main() {
     test_string_service();
     test_spsc_ring_fifo();
     test_causal_sequencer_and_saga();
+    test_mpmc_sharded_conduit();
+    test_math_and_ai();
     return 0;
 }

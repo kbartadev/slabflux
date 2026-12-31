@@ -89,7 +89,7 @@ namespace slabflux::ai {
 
         /** 
          * @brief Constexpr Sigmoid Approximation (3rd-order minimax).
-         * @details Precision: 1.2e-3 over [-5, 5]. Eliminates std::exp jitter.
+         * @details Precision: ~5.1e-2 max error over [-5, 5]. Eliminates std::exp jitter.
          */
         static constexpr SLAB_FORCE_INLINE float sigmoid(float x) noexcept {
             if (x < -5.0f) return 0.0f;
