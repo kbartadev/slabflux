@@ -866,7 +866,22 @@ Both queues instantiated with capacity `65536` (`uint64_t`), exact sum conservat
 
 *(Note: Under 1P/1C uncontended load, `rigtorp::MPMCQueue`'s single ring avoids cross-lane probing and leads 1-by-1 (`spsc_ring_conduit` should be used for SPSC). Under real multi-producer/multi-consumer contention, `rigtorp::MPMCQueue` drops 9× (`202.8` → `22.4 M/s`) while SlabFlux shards across 8 cache-isolated lanes and scales linearly (`44.8` → `88.4` → `128.3 M/s`; `1,800.6 M/s` with `push_batch`/`pop_batch`).)*
 
-### 9. Comparative Methodology, Scope & Reproduction Commands
+### 9. SlabFlux vs. Real Logic Agrona 1.22.0 (`OneToOneRingBuffer`, Aeron IPC, OpenJDK 21, `taskset -c 0,1`)
+
+Measured on the same machine (`taskset -c 0,1`), off-heap `ByteBuffer.allocateDirect` (`1 MiB` = `65536 × 16B` records), zero-copy `tryClaim`/`commit`, warmed up for C2 JIT (`50,000` RTT warmup, `3 × 1M` throughput warmup), exact checksum verified (`12500002500000`):
+
+| Metric | SlabFlux `spsc_ring_conduit` (C++20) | Agrona 1.22.0 `OneToOneRingBuffer` (JVM) | Ratio |
+| :--- | ---: | ---: | :--- |
+| **Mean RTT** | **68.7–79.9 ns** | 312.3 ns | **SlabFlux 3.9×–4.5× faster** |
+| **p50 RTT** | **70–80 ns** | 140 ns | **SlabFlux 1.8×–2.0× faster** |
+| **p99 RTT** | **91–101 ns** | 191 ns | **SlabFlux 1.9×–2.1× faster** |
+| **p99.9 RTT** | **111–121 ns** | 331 ns | **SlabFlux 2.7×–3.0× faster** |
+| **Max RTT** | **19,406–43,771 ns** | 11,519,515 ns (11.5 ms) | **SlabFlux 263×–594× lower** *(JVM/OS jitter)* |
+| **One-Way Throughput (5M ops)** | **894.91 M/s** (`557–1,305 M/s` range) | 132.90 M/s (`37.6 ms`) | **SlabFlux 4.2×–9.8× faster** |
+
+*(Scope note: Agrona's `OneToOneRingBuffer` frames variable-length typed messages with 8-byte record headers for cross-process shared-memory IPC in Aeron, running on OpenJDK 21. SlabFlux's `spsc_ring_conduit` is a fixed-type native C++20 SPSC ring buffer.)*
+
+### 10. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
