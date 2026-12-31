@@ -881,17 +881,17 @@ Measured on the same machine (`taskset -c 0,1`), off-heap `ByteBuffer.allocateDi
 
 *(Scope note: Agrona's `OneToOneRingBuffer` frames variable-length typed messages with 8-byte record headers for cross-process shared-memory IPC in Aeron, running on OpenJDK 21. SlabFlux's `spsc_ring_conduit` is a fixed-type native C++20 SPSC ring buffer.)*
 
-### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser` & `nodejs/http-parser` (Core `0`)
+### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser`, `nodejs/llhttp` v9.2.1 & `nodejs/http-parser` (Core `0`)
 
-Measured back-to-back in a single binary on the exact same Zen 5 core (`-O3 -march=native`), `100%` valid parse count verified:
+Measured on the exact same Zen 5 core (`-O3 -march=native`), `100%` valid parse count verified:
 
-| Request | SlabFlux `baremetal_parser` (AVX-512 + AVX2 fused) | `h2o/picohttpparser` (SSE4.2 SIMD) | `nodejs/http-parser` (C FSM) |
-| :--- | ---: | ---: | ---: |
-| **Short API (`95 B`, 3 headers, `5M` iters)** | **19.01 ns/req** (`52.61 M/s`, `4.66 GiB/s`) | 25.93 ns/req (`38.57 M/s`, **1.36× slower**) | 107.80 ns/req (`9.28 M/s`, **5.67× slower**) |
-| **Medium API (`295 B`, 7 headers incl. 54 B `Authorization`, `3M` iters)** | **36.68 ns/req** (`27.26 M/s`, `7.49 GiB/s`) | 54.73 ns/req (`18.27 M/s`, **1.49× slower**) | 299.76 ns/req (`3.34 M/s`, **8.17× slower**) |
-| **Browser (`786 B`, 15 headers incl. 122 B JWT, `2M` iters)** | **85.28 ns/req** (`11.73 M/s`, **`8.58 GiB/s`**) | 115.99 ns/req (`8.62 M/s`, **1.36× slower**) | 651.40 ns/req (`1.54 M/s`, **7.64× slower**) |
+| Request | SlabFlux `baremetal_parser` (AVX-512 + AVX2) | `h2o/picohttpparser` (SSE4.2) | `nodejs/llhttp` v9.2.1 (C) | `nodejs/http-parser` (C FSM) |
+| :--- | ---: | ---: | ---: | ---: |
+| **Short API (`95 B`, 3h, `5M` iters)** | **19.01–19.43 ns** (`51.47–52.61 M/s`) | 25.93 ns (**1.36× slower**) | 52.32 ns (**2.69× slower**) | 107.80 ns (**5.67× slower**) |
+| **Medium API (`295 B`, 7h, `3M` iters)** | **36.68–37.02 ns** (`27.01–27.26 M/s`) | 54.73 ns (**1.49× slower**) | 107.70 ns (**2.91× slower**) | 299.76 ns (**8.17× slower**) |
+| **Browser (`786 B`, 15h incl. JWT, `2M` iters)** | **85.28–86.26 ns** (`11.59–11.73 M/s`, **`8.58 GiB/s`**) | 115.99 ns (**1.36× slower**) | 243.87 ns (**2.83× slower**) | 651.40 ns (**7.64× slower**) |
 
-*(Optimization note: Fused single-load AVX-512 (64 B) and AVX2 (32 B) fast paths parse `METHOD` + `URI` + `HTTP/1.1\r\n` and header lines (`:` + `\n` + RFC token-char `[33..126]` validation) in a single vector register load, removing redundant per-transition `internal_state` stores. Prior scalar DFA baseline on the 95 B request was `36.60 ns/req` (`1.93×` faster now); prior AVX2-only on the 295 B request was `46.51 ns/req`. Verified under ASan+UBSan on both AVX-512/AVX2 and SSE4.2 paths. `nodejs/http-parser` ran with no-op callbacks (`on_url`, `on_header_field`, `on_header_value`, `on_headers_complete`, `on_message_complete`).)*
+*(Optimization note: Fused single-load AVX-512 (64 B) and AVX2 (32 B) fast paths parse `METHOD` + `URI` + `HTTP/1.1\r\n` and header lines (`:` + `\n` + RFC token-char `[33..126]` validation) in a single vector register load, removing redundant per-transition `internal_state` stores. Verified under ASan+UBSan on both AVX-512/AVX2 and SSE4.2 paths. Both `nodejs/llhttp` and `nodejs/http-parser` ran with no-op callbacks (`on_url`, `on_header_field`, `on_header_value`, `on_headers_complete`, `on_message_complete`).)*
 
 ### 11. Comparative Methodology, Scope & Reproduction Commands
 
