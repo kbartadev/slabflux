@@ -795,13 +795,13 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 
 Measured back-to-back with identical capacity (`65536`), exact sum conservation verified (`[OK]`), and `g++ 14.2.0 -O3 -march=native`:
 
-| Topology | SlabFlux `mpmc_sharded_conduit` (L8, 1-by-1) | `moodycamel` (with tokens, 1-by-1) | `moodycamel` (tokenless) | `moodycamel` (bulk-64, tokens) |
+| Topology | SlabFlux `mpmc_sharded_conduit` (L8, 1-by-1) | `moodycamel` (tokens, 1-by-1) | SlabFlux **`push_batch`/`pop_batch` (64)** | `moodycamel` (tokens, **bulk-64**) |
 | :--- | ---: | ---: | ---: | ---: |
-| **1P / 1C (2T, 1M ops)** | **44.50–45.61 M/s** (`21.9–22.5 ms`) | 14.45 M/s (`69.2 ms`) | 22.89 M/s (`43.7 ms`) | **505.18 M/s** (`2.0 ms`) |
-| **2P / 2C (4T, 2M ops)** | **87.07–91.51 M/s** (`21.9–23.0 ms`) | 29.75 M/s (`67.2 ms`) | 14.60 M/s (`137.0 ms`) | **883.62 M/s** (`2.3 ms`) |
-| **3P / 3C (6T, 3M ops)** | **131.17–131.54 M/s** (`22.8–22.9 ms`) | 37.79 M/s (`79.4 ms`) | 15.87 M/s (`189.0 ms`) | **1,102.24 M/s** (`2.7 ms`) |
+| **1P / 1C (2T, 1M ops)** | **44.50–45.61 M/s** (`21.9–22.5 ms`) | 14.45 M/s (`69.2 ms`) | **714.20 M/s** (`1.4 ms`, **1.43×**) | 500.76 M/s (`2.0 ms`) |
+| **2P / 2C (4T, 2M ops)** | **87.07–91.51 M/s** (`21.9–23.0 ms`) | 29.75 M/s (`67.2 ms`) | **1,250.31 M/s** (`1.6 ms`, **1.45×**) | 862.30 M/s (`2.3 ms`) |
+| **3P / 3C (6T, 3M ops)** | **131.17–131.54 M/s** (`22.8–22.9 ms`) | 37.79 M/s (`79.4 ms`) | **1,800.61 M/s** (`1.7 ms`, **1.48×**) | 1,219.31 M/s (`2.5 ms`) |
 
-*(Note: For single-item APIs, SlabFlux is **2.9×–3.5× faster** than tokened `moodycamel` and **2.1×–3.8× faster** than tokenless `moodycamel`. `moodycamel`'s `try_enqueue_bulk`/`try_dequeue_bulk` (batch 64) reaches `505–1,102 M/s` because `mpmc_sharded_conduit` does not yet expose a bulk API — see next optimization opportunity.)*
+*(Note: SlabFlux wins **both** single-item (`2.9×–3.5×` vs. tokened, `2.1×–3.8×` vs. tokenless) and apples-to-apples **bulk-64** (`1.43×–1.48×`, reaching **1.80 G/s** at 3P/3C using `mpmc_sharded_conduit::push_batch`/`pop_batch` with AVX-512 copies).)*
 
 ### 5. SlabFlux vs. `boost::lockfree::spsc_queue` (Same Binary, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
 
