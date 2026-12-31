@@ -44,6 +44,10 @@ This index provides a structured path for engineers to master the deterministic 
 - **File:** [`tut.1.9.diamond_inheritance.md`](./tut.1.9.diamond_inheritance.md)
 - **Focus:** Topological sort, `priority<N>` tie-breaking and single base-handler invocation.
 
+### 1.10. Breaking 500M msg/s & 69.7 ns RTT: Cross-Core SPSC & TSan Lab
+- **File:** [`tut.1.10.cross_core_spsc_lab.md`](./tut.1.10.cross_core_spsc_lab.md)
+- **Focus:** Pinned cross-core `spsc_ring_conduit` benchmarking, `_mm_pause()` on Zen 5, batch-64 bursts (3.67G/s), and ThreadSanitizer FIFO verification.
+
 ## Track 2: Runtime Environment & Orchestration
 
 ### 2.1. The Sovereign Ignition Phase
