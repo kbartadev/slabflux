@@ -889,6 +889,7 @@ Measured back-to-back on the exact same Zen 5 core (`-O3 -march=native`), `100%`
 | :--- | ---: | ---: | :--- |
 | **Short API (`95 B`, 3 headers, `5M` iters)** | **19.00 ns/req** (`52.62 M req/s`, `4.66 GiB/s`) | 26.03 ns/req (`38.42 M req/s`, `3.40 GiB/s`) | **SlabFlux 1.37× faster** |
 | **Medium API (`295 B`, 7 headers incl. 54 B `Authorization`, `3M` iters)** | **36.53 ns/req** (`27.37 M req/s`, `7.52 GiB/s`) | 54.61 ns/req (`18.31 M req/s`, `5.03 GiB/s`) | **SlabFlux 1.49× faster** |
+| **Browser (`786 B`, 15 headers incl. 122 B JWT, `2M` iters)** | **86.84 ns/req** (`11.52 M req/s`, `8.43 GiB/s`) | 115.18 ns/req (`8.68 M req/s`, `6.36 GiB/s`) | **SlabFlux 1.33× faster** |
 
 *(Optimization note: Fused single-load AVX-512 (64 B) and AVX2 (32 B) fast paths parse `METHOD` + `URI` + `HTTP/1.1\r\n` and header lines (`:` + `\n` + RFC token-char `[33..126]` validation) in a single vector register load, removing redundant per-transition `internal_state` stores. Prior scalar DFA baseline on the 95 B request was `36.60 ns/req` (`1.93×` faster now); prior AVX2-only on the 295 B request was `46.51 ns/req` (`1.27×` faster with AVX-512). Verified under ASan+UBSan on both AVX-512/AVX2 and SSE4.2 paths.)*
 
