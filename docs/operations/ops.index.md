@@ -8,7 +8,7 @@ Before engine ignition, the underlying silicon must be hardened to prevent OS-in
 | Task | Reference |
 | :--- | :--- |
 | **OS Hardening & Tuning** | [Operating System Hardening & STS](../spec.29.operating.system.hardening.md) |
-| **Physical Core Isolation** | [shield_cores.sh](../../scripts/shield_cores.sh) / [jitter_shield.sh](jitter_shield.sh) |
+| **Physical Core Isolation** | [shield_cores.sh](../../scripts/shield_cores.sh) / [jitter_shield.sh](../../scripts/jitter_shield.sh) |
 | **Cache Partitioning** | [cache_partitioner.sh](../../scripts/cache_partitioner.sh) (Intel CAT) |
 | **Interrupt Affinity** | [interrupt_lock.sh](../../scripts/interrupt_lock.sh) |
 

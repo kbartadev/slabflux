@@ -135,7 +135,7 @@ SlabFlux is engineered for:
 
 ## Documentation
 
-*   **[Documentation Portal](./INDEX.md)**: Detailed architectural deep-dives, API references, and design rationales.
+*   **[Documentation Portal](./index.md)**: Detailed architectural deep-dives, API references, and design rationales.
 *   **[Specification](./docs/global.index.md)**: The primary entry point for architectural deep-dives, API references, and design rationales.
 *   **[Usage Examples](./examples/INDEX.md)**: Implementation patterns ranging from basic SPSC buses to **Autonomous Drone ECS** and high-performance sharding.
 *   **[Benchmarks & Methodology](./benchmarks/INDEX.md)**: Source code and protocols for all measurements, including atomic fences, cache-line isolation, and verification.

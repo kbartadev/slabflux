@@ -1,6 +1,6 @@
 # Vector Lane Engine (SIMD)
 
-The `slabflux::compute::vector_lane_engine` serves as the computational heavy artillery of the framework, exploiting the CPU�s SIMD (Single Instruction, Multiple Data) execution units for massive bulk data processing.
+The `slabflux::compute::vector_lane_engine` serves as the computational heavy artillery of the framework, exploiting the CPU's SIMD (Single Instruction, Multiple Data) execution units for massive bulk data processing.
 
 ## Core Principles
 * **Hardware Parallelism:** Operations are not executed sequentially. In a single clock cycle, the engine computes 8, 16, or 32 discrete data elements simultaneously, dictated by the target lane width.
@@ -8,7 +8,7 @@ The `slabflux::compute::vector_lane_engine` serves as the computational heavy ar
 * **Zero-Branch Iteration:** Aggressive loop unrolling (via `#pragma GCC unroll`) effectively eliminates branch-prediction cache misses along the critical hot path.
 
 ## Key Components
-1. **`vector_lane_512.hpp`:** A bespoke implementation targeting Intel�s AVX-512 register sets. Natively supports hardware-masked loads and parallelized floating-point propagation.
+1. **`vector_lane_512.hpp`:** A bespoke implementation targeting Intel's AVX-512 register sets. Natively supports hardware-masked loads and parallelized floating-point propagation.
 2. **`vector_lane_256<Size>`:** A generalized high-level interface unifying underlying lane architectures. Capable of ingesting sequences of temporal events (e.g., `tick_event`) directly from L1 cache and fusing them into singular vectorized computations.
 
 ## Performance Optimization (MSVC vs GCC)

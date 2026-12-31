@@ -84,7 +84,7 @@ The following industrial-grade utilities provide granular control over the silic
 | **[rcu_isolation.sh](../scripts/rcu_isolation.sh)** | RCU Callback Migration | Ensures kernel RCU maintenance never executes on isolated cores. |
 | **[tdx_seal.sh](../scripts/tdx_seal.sh)** | Intel TDX Memory Encryption | Enables hardware-level isolation for sensitive state blocks. |
 | **[vfio_shield.sh](../scripts/vfio_shield.sh)** | I/O Virtualization Isolation | Protects SR-IOV virtual functions used by kernel-bypass drivers. |
-| **[init.sh](../scripts/init.sh)** | Master Physical Bootstrapper | Validates environment constraints before launching the RTE. |
+| **[sovereign_init.sh](../scripts/sovereign_init.sh)** | Master Physical Bootstrapper | Validates environment constraints before launching the RTE. |
 | **[sf_cfg_gen.py](../scripts/sf_cfg_gen.py)** | Binary Config Generator | Generates 64-byte aligned manifest for zero-jitter updates. |
 
 ## References
