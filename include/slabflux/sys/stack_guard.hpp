@@ -70,19 +70,27 @@ namespace slabflux::sys {
     public:
         /**
          * @brief Pre-faults the stack to the specified size.
-         * @param stack_size_kb The amount of stack memory to "warm up".
+         * @param stack_size_kb The amount of stack memory to "warm up" (clamped to 16 MiB).
          */
         static SLAB_FORCE_INLINE void pre_fault_stack(size_t stack_size_kb) noexcept {
-            // Allocate a large array on the stack
-            volatile char dummy[stack_size_kb * 1024];
-            
-            // Touch every page (4KB) to force the OS to map it to physical RAM
-            for (size_t i = 0; i < sizeof(dummy); i += 4096) {
-                dummy[i] = 0;
-            }
-            
+            // Clamp to a safe upper bound to avoid overflowing default OS thread stacks.
+            const size_t clamped_kb = (stack_size_kb > 16384) ? 16384 : stack_size_kb;
+            const size_t pages = (clamped_kb + 3) / 4;
+            touch_pages(pages);
+
             // Lock the entire process memory to prevent swapping
             ::mlockall(MCL_CURRENT | MCL_FUTURE);
+        }
+
+    private:
+        [[gnu::noinline]] static void touch_pages(size_t pages_remaining) noexcept {
+            if (pages_remaining == 0) return;
+            volatile char page[4096];
+            page[0] = 0;
+            page[4095] = 0;
+            touch_pages(pages_remaining - 1);
+            // Prevent tail-call optimization so all frames remain live until deepest page is touched.
+            page[0] = page[4095];
         }
     };
 }
