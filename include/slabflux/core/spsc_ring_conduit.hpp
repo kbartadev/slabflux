@@ -174,8 +174,6 @@ namespace slabflux::core {
 
             ring_[local_ingress_cursor_ & MASK] = item;
 
-            // Sovereign Warming: Move the next ring slot into L1-D to ensure zero-stall writes in the subsequent cycle.
-            _mm_prefetch(reinterpret_cast<const char*>(&ring_[(local_ingress_cursor_ + 1) & MASK]), _MM_HINT_T0);
             // Publish the new head
             local_ingress_cursor_++;
             physical_ingress_gate_.store(local_ingress_cursor_, std::memory_order_release);

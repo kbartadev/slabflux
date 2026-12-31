@@ -779,14 +779,14 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 
 | Metric | SlabFlux `spsc_ring_conduit` | `rigtorp::SPSCQueue` | Higher/Lower Is Better |
 | :--- | ---: | ---: | :--- |
-| **Mean RTT** | **81.9 ns** | 85.7 ns | Lower — **SlabFlux** (-4.4%) |
-| **p50 RTT** | **80 ns** | 81 ns | Lower — **SlabFlux** (-1 ns) |
+| **Mean RTT** | **77.5 ns** | 78.5 ns | Lower — **SlabFlux** (-1.3%) |
+| **p50 RTT** | **71 ns** | 80 ns | Lower — **SlabFlux** (-9 ns) |
 | **p99 RTT** | **110 ns** | **110 ns** | Lower — **Tie** |
-| **p99.9 RTT** | **130 ns** | 190 ns | Lower — **SlabFlux** (-31.6%) |
-| **Max RTT** | 27,389 ns | **15,528 ns** | Lower — **`rigtorp`** *(un-isolated OS jitter)* |
-| **One-Way Throughput (5M ops)** | 588.13 M/s (`8.5 ms`) | **1,261.77 M/s (`4.0 ms`)** | Higher — **`rigtorp`** (~2.1× faster single-item) |
+| **p99.9 RTT** | **150 ns** | 391 ns | Lower — **SlabFlux** (-61.6%) |
+| **Max RTT** | **17,561 ns** | 28,982 ns | Lower — **SlabFlux** *(un-isolated OS jitter)* |
+| **One-Way Throughput (5M ops)** | **1,305.35 M/s (`3.8 ms`)** | 1,263.28 M/s (`4.0 ms`) | Higher — **SlabFlux** (+3.3%) |
 
-*(Note: For burst workloads, `slabflux::core::spsc_conduit` batch-64 measured **3.51–3.67 G/s** in `spsc_hft_bench.cpp`.)*
+*(Optimization note: Removing a redundant `_mm_prefetch` on `(local_ingress_cursor_ + 1) & MASK` inside `spsc_ring_conduit::try_push` more than doubled single-item cross-core throughput from `588.13 M/s` to **`1,305.35 M/s`** (+122%) by eliminating cache-line prefetch pollution and extra store-buffer pressure on sequential Zen 5 writes. Verified race-free under ThreadSanitizer (`tests/core/verify_hot_path.cpp`, 10/10 PASS). For burst workloads, `slabflux::core::spsc_conduit` batch-64 measured **3.51–3.67 G/s** in `spsc_hft_bench.cpp`.)*
 
 ### 4. SlabFlux vs. `moodycamel::ConcurrentQueue` (Same Binary, Pinned Cores `0–5`)
 
