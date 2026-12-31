@@ -1,11 +1,14 @@
-# � SLABFLUX Benchmarks
+# SLABFLUX Benchmarks
 
-This directory contains the high-precision performance verification suite for the SLABFLUX Runtime Engine. These tests use [Google Benchmark](https://github.com/google/benchmark) to measure micro-latencies at the nanosecond and CPU-cycle level.
+This directory contains the performance verification suite for the SLABFLUX Runtime Engine, built on [Google Benchmark](https://github.com/google/benchmark).
+
+> **Canonical Baseline (2026-12-31, Linux 6.12 / GCC 14.2.0):** Jump to **[Canonical Benchmark Summary](#canonical-benchmark-summary-commit-e7eebee--linux--gcc-1420)** for the verified, artifact-backed deterministic rerun (6 physical cores `0-5`, SMT `off`, governor `performance`, locked `5484 MHz`, 40 JSON files in [`./results/2026-12-31/`](./results/2026-12-31/)).  
+> **Historical Note:** The tables immediately below are **archived Windows 11 Pro / MSVC v143 measurements** on the same CPU model (base clock `3893 MHz`, SMT `on`, 12 logical threads). Do not mix those rows with the canonical Linux/GCC rerun below.
 
 ---
 
 
-## ⏱️ Benchmarks
+## Archived Historical Baseline (Windows 11 Pro / MSVC v143, 12 X 3893 MHz)
 
 Benchmarks measure the raw CPU latency of the core `conduit` SPSC ring buffer, `pool` allocator, the **HTTP parser** and the **Hybrid SSO String Service**.
 
@@ -27,38 +30,38 @@ These benchmarks measure the raw CPU cycles required for SPSC (Single-Producer S
 
 | Benchmark | Time (ns) | CPU (ns) | Iterations | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **Conduit Push / 1024** | 1.84 | 1.84 | 407M | SPSC write |
+| **Conduit Push / 1024** | 1.84 | 1.84 | 407M | Single-thread L1 pointer push (not cross-core) |
 | **Conduit Push / 4096** | 1.74 | 1.72 | 373M | — |
 | **Conduit Push / 8192** | 1.70 | 1.69 | 407M | — |
 | **Pipeline Dispatch** | 8.80 | 8.79 | 74M | Static CRTP Router |
 | **FullFlux (push+pop)** | 11.4 | 11.5 | 64M | E2E Synchronization |
 
-### � Throughput & Stress (Saturation)
+### Throughput & Stress (Saturation)
 
 | Benchmark | Time (ns) | CPU (ns) | Iterations | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **SPSC Throughput** | — | 2.03 ms | 100 | 4.92M msg/s |
 | **Wrap-Around Test** | 10.66 ms | 10.42 ms | 90 | 1.06M msg/s |
-| **False-Sharing Test** | 19.53 ms | 31.25 µs | 1000 | isolation |
+| **False-Sharing Test** | 19.53 ms | 31.25 µs | 1000 | Wall vs. CPU reflects unnormalized contention wait; see canonical per-op ns table below |
 
-### � String Service (Hybrid SSO) Benchmarks
-The `slabflux::string_service` uses **Hybrid SSO** logic. Strings <= 48B incur zero allocation tax. Larger strings utilize deterministic slab fragmentation across the `slabflux::pool`.
+### String Service (Hybrid SSO) Benchmarks
+The `slabflux::string_service` uses **Hybrid SSO** logic. Strings <= 48B stay on the inline SSO path. Larger strings use slab fragmentation across the `slabflux::pool`. *(Units in this table: `Gi/s` denotes binary `GiB/s`; note that `include/slabflux/core/string_service.hpp:183` caps assignments at 64 chunks.)*
 
 | Benchmark | Latency (ns) | CPU (ns) | Throughput | Notes |
 | :--- | :--- | :--- | :--- | :--- |
-| **String Assignment (32B)** | 3.25 | 3.21 | **9.28 Gi/s** | SSO Path (Zero Tax) |
-| **String Assignment (48B)** | 3.43 | 3.45 | **12.95 Gi/s** | SSO Boundary Path |
-| **String Assignment (64B)** | 3.98 | 3.99 | **14.93 Gi/s** | Pool Path (SIMD Peeling) |
-| **String Assignment (1KB)** | 18.6 | 18.8 | **50.63 Gi/s** | Saturated Slab Write |
+| **String Assignment (32B)** | 3.25 | 3.21 | **9.28 GiB/s** | SSO path (no pool allocation) |
+| **String Assignment (48B)** | 3.43 | 3.45 | **12.95 GiB/s** | SSO boundary path |
+| **String Assignment (64B)** | 3.98 | 3.99 | **14.93 GiB/s** | Pool path |
+| **String Assignment (1KB)** | 18.6 | 18.8 | **50.63 GiB/s** | Historical MSVC L1-hot slab write (Linux/GCC canonical: 10.63 GiB/s) |
 
-### � Protocol & Network Stack Benchmarks
+### Protocol & Network Stack Benchmarks
 Measured against a strict standard where every iteration includes a mandatory character-level integrity check to force pointer materialization and prevent compiler optimization.
 
 | Benchmark Tier | Time (ns) | CPU (ns) | Iterations | Performance Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **HTTP Parser (Raw DFA)** | 28.6 | 28.6 | 22.4M | 34.9M parsed req/s |
 | **Http Passthrough** | 30.9 | 30.5 | 23.5M | Structured Event |
-| **SLABFLUX Zero-Copy Floor** | 43.3 | 42.2 | 14.9M | **Abs. User-Space Floor** |
+| **SLABFLUX Zero-Copy Floor** | 43.3 | 42.2 | 14.9M | In-process parsed conduit (non-wire) |
 | **Kernel Loopback Tax** | 3280.0 | 3296.0 | 0.21M | Standard OS Stack |
 
 ### Multi-Stage Dispatch & Synchronization Performance
@@ -92,7 +95,7 @@ Adding `std::mutex` introduces an atomic floor. This test measures the efficienc
 | **SLABFLUX (Synchronized)** | **155 ns** | **153 ns** | **+10 ns** |
 
 **Analysis:**
-SLABFLUX minimizes the "Mutex Tax." Because the internal logic is more efficient, the CPU spends less time managing the memory barriers associated with the lock, resulting in significantly lower overhead compared to the legacy approach.
+SLABFLUX minimizes the mutex overhead Because the internal logic is more efficient, the CPU spends less time managing the memory barriers associated with the lock, resulting in significantly lower overhead compared to the legacy approach.
 
 ### 4. System Resilience: Scalability Under Contention
 #### Contention Scaling (1 to 12 Threads)
@@ -104,11 +107,11 @@ This test simulates production load by forcing multiple threads to fight for the
 | 4 Threads | 210 ns | 173 ns | +18% |
 | 12 Threads | 304 ns | **194 ns** | **+36%** |
 
-**The Inversion Point:**
+**Contention Comparison:**
 SLABFLUX's architectural efficiency is so high that its performance under **maximum contention (12 threads, 194 ns)** is nearly identical to the Legacy system's performance with **no threads and no synchronization (189 ns)**. 
 
 **Conclusion:**
-By reducing the time spent inside the critical section, SLABFLUX effectively prevents "Contention Collapse," allowing the system to maintain high throughput and low tail-latencies even as thread counts increase.
+By reducing the time spent inside the critical section, SLABFLUX effectively prevents contention degradation, allowing the system to maintain high throughput and low tail-latencies even as thread counts increase.
 
 ---
 
@@ -117,7 +120,7 @@ By reducing the time spent inside the critical section, SLABFLUX effectively pre
 Compiled with MSVC v143 (Release). Tested on Windows 11 Pro, AMD Ryzen 5 9600X.
 
 
-## � Benchmark Categories
+## Benchmark Categories
 
 ---
 
@@ -126,7 +129,7 @@ Compiled with MSVC v143 (Release). Tested on Windows 11 Pro, AMD Ryzen 5 9600X.
 
 Fundamental measurements of the lock-free primitives and dispatch logic.
 
-* **[Atomic Fences](./timing_invariant_bench.cpp)**: Comparing Acquire-Release vs. Sequential Consistency overhead.
+* **[Sovereign Observer](./timing_invariant_bench.cpp)**: Comparing cache-line isolated seqlock observer vs. `std::atomic` under reader/writer contention.
 
 * **[Conduit Latency](./conduit.cpp)**: Measuring raw SPSC push/pop micro-latencies.
 
@@ -136,7 +139,7 @@ Fundamental measurements of the lock-free primitives and dispatch logic.
 
 
 
-### �️ Architectural Comparison (Matrix Fusion)
+### Architectural Comparison (Matrix Fusion)
 
 Proof of concept comparing modern static dispatch against legacy OOP patterns.
 
@@ -156,7 +159,7 @@ Verification of O(1) determinism and hardware-level isolation.
 
 
 
-### � Network & Protocol Stack
+### Network & Protocol Stack
 
 Measuring the efficiency of protocol handling and the impact of the OS kernel.
 
@@ -170,7 +173,7 @@ Measuring the efficiency of protocol handling and the impact of the OS kernel.
 
 
 
-### � Analysis Tools
+### Analysis Tools
 
 * **[Latency Histogram](./latency_histogram.cpp)**: Generating RDTSC-based p50, p99, and p99.9 latency distributions.
 
@@ -178,7 +181,7 @@ Measuring the efficiency of protocol handling and the impact of the OS kernel.
 
 
 
-## �️ Build Infrastructure
+## Build Infrastructure
 
 Requires a strictly compliant C++20 compiler and CMake 3.20+
 
@@ -186,13 +189,11 @@ Requires a strictly compliant C++20 compiler and CMake 3.20+
 
 # Build the suite
 
-mkdir build && cd build
-cmake .. -DCMAKE_BUILD_TYPE=Release
-cmake --build . --target benchmarks
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target benchmarks
 
-# Run a specific benchmark (e.g., Conduit)
-
-./benchmarks/bench_conduit
+# Run a specific benchmark (e.g., Conduit; targets are prefixed with bm_)
+./build/benchmarks/bm_conduit
 
 ```
 
@@ -266,7 +267,7 @@ The following inventory supplements the original measurements and analysis above
 - [CMakeLists.txt](./CMakeLists.txt): Build configuration.
 - [memory_sanitizer.hpp](./memory_sanitizer.hpp): Memory-sanitizer support header.
 
-**Measurement note:** Historical results above are retained verbatim; new benchmark files have not been executed or assigned performance figures.
+**Measurement note:** Archived Windows/MSVC results at the top are retained for historical comparison only; verified Linux/GCC deterministic-mode results and 40 raw JSON artifacts are in the sections below.
 
 
 ---
