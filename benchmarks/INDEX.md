@@ -764,15 +764,17 @@ Measured back-to-back on the exact same machine, pinned physical cores `0` and `
 
 *(Caveat: Seastar's `smp::submit_to` provides full future/continuation task scheduling inside a general-purpose reactor, whereas `spsc_ring_conduit` is a bare lock-free SPSC ring without task/future wrapping. Seastar ran with `linux-aio` backend and `--poll-mode --overprovisioned` because `io_uring_setup` is blocked in this sandbox.)*
 
-### 2. SlabFlux vs. OpenSSL 3.5.6 (`openssl speed`, `16 KiB`, Single Core)
+### 2. SlabFlux vs. OpenSSL 3.5.6 (`openssl speed`, Single Core)
 
 | Primitive | SlabFlux (C++20, header-only) | OpenSSL 3.5.6 (asm, same CPU) | Ratio |
 | :--- | ---: | ---: | :--- |
 | **SHA-256 (SHA-NI, 16 KiB)** | **2.48–2.49 GiB/s** (`6,122–6,144 ns`, `2.66–2.68 GB/s`) | 2.46 GiB/s (`2.64 GB/s`) | **SlabFlux +1.2% faster** — register-resident multi-block SHA-NI, NIST KAT verified |
-| **AES-128-GCM (16 KiB encrypt)** | **26.67 GiB/s** (`572.1 ns`, **`28.64 GB/s`**) | 25.25 GiB/s (`27.11 GB/s`) | **SlabFlux +5.6% faster** (**20.1×** faster than original SlabFlux `1.33 GiB/s`) |
+| **AES-128-GCM (64 B encrypt)** | **1.04 GiB/s** (`57.6 ns`, `1.11 GB/s`) | 0.65 GiB/s (`0.70 GB/s`) | **SlabFlux +59% faster** |
+| **AES-128-GCM (1 KiB encrypt)** | **17.44 GiB/s** (`54.7 ns`, `18.73 GB/s`) | 6.76 GiB/s (`7.26 GB/s`) | **SlabFlux 2.58× faster** |
+| **AES-128-GCM (16 KiB encrypt)** | **26.67–27.80 GiB/s** (`548.9–572.1 ns`, `28.64–29.85 GB/s`) | 25.25 GiB/s (`27.11 GB/s`) | **SlabFlux +5.6% to +10.1% faster** (**20.1–20.9×** vs original `1.33 GiB/s`) |
 | **AES-128-GCM (16 KiB enc+dec round-trip)** | **11.33 GiB/s** (tag verified) | — | **+17.0%** vs prior uncached `9.68 GiB/s` |
 
-*(Optimization & correctness note: Fixed `ghash_reduce` in `aes_gcm_hardware.hpp` to exact **Intel Algorithm 1** bit-reflected `GF(2^128)` reduction with the required 1-bit left shift — verified associative `H²·H² == H⁴`, `H⁸·H⁸ == H¹⁶`, `H¹⁶·H¹⁶ == H³²`. Combined with precomputed `H¹..H³²` in `aes_gcm_hardware::key_table` and a **512B double-wave stitched AVX-512 `VAES` + 4-mul `VPCLMULQDQ` + `vpternlogd` (`0x96`)** loop reducing once per 512B, throughput jumped from `18.77` → `21.71` → **`26.67 GiB/s`**. Verified under ASan+UBSan on both AVX-512 and SSE4.2 paths across 16 buffer lengths `0..16384` plus tamper rejection.)*
+*(Optimization & correctness note: Fixed `ghash_reduce` in `aes_gcm_hardware.hpp` to exact **Intel Algorithm 1** bit-reflected `GF(2^128)` reduction with the required 1-bit left shift — verified associative `H²·H² == H⁴`, `H⁸·H⁸ == H¹⁶`, `H¹⁶·H¹⁶ == H³²`. Combined with precomputed `H¹..H³²` in `aes_gcm_hardware::key_table` and a **512B double-wave stitched AVX-512 `VAES` + 4-mul `VPCLMULQDQ` + `vpternlogd` (`0x96`)** loop reducing once per 512B. Verified under ASan+UBSan on both AVX-512 and SSE4.2 paths across 16 buffer lengths `0..16384` plus tamper rejection.)*
 
 ### 3. SlabFlux vs. `rigtorp::SPSCQueue` (Same Binary, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
 
@@ -791,15 +793,15 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 
 ### 4. SlabFlux vs. `moodycamel::ConcurrentQueue` (Same Binary, Pinned Cores `0–5`)
 
-Measured back-to-back with identical capacity (`65536`), exact sum conservation verified (`[OK]`), and `g++ 14.2.0 -O3 -march=native` (note: tokenless `try_enqueue`/`try_dequeue` API; shared atomic `popped` counter updated on every dequeue for both queues):
+Measured back-to-back with identical capacity (`65536`), exact sum conservation verified (`[OK]`), and `g++ 14.2.0 -O3 -march=native`:
 
-| Topology | SlabFlux `mpmc_sharded_conduit` (L8) | `moodycamel::ConcurrentQueue` | Ratio |
-| :--- | ---: | ---: | ---: |
-| **1P / 1C (2T, 1M ops)** | **47.60 M/s** (`21.0 ms`) | 22.89 M/s (`43.7 ms`) | **2.1× faster** |
-| **2P / 2C (4T, 2M ops)** | **55.55 M/s** (`36.0 ms`) | 14.60 M/s (`137.0 ms`) | **3.8× faster** |
-| **3P / 3C (6T, 3M ops)** | **39.82 M/s** (`75.3 ms`) | 15.87 M/s (`189.0 ms`) | **2.5× faster** |
+| Topology | SlabFlux `mpmc_sharded_conduit` (L8) | `moodycamel` (**with tokens**) | `moodycamel` (tokenless) | Ratio vs. Tokened |
+| :--- | ---: | ---: | ---: | ---: |
+| **1P / 1C (2T, 1M ops)** | **44.50 M/s** (`22.5 ms`) | 14.45 M/s (`69.2 ms`) | 22.89 M/s (`43.7 ms`) | **3.1× faster** |
+| **2P / 2C (4T, 2M ops)** | **87.07 M/s** (`23.0 ms`) | 29.75 M/s (`67.2 ms`) | 14.60 M/s (`137.0 ms`) | **2.9× faster** |
+| **3P / 3C (6T, 3M ops)** | **131.54 M/s** (`22.8 ms`) | 37.79 M/s (`79.4 ms`) | 15.87 M/s (`189.0 ms`) | **3.5× faster** |
 
-*(Note: `moodycamel::ConcurrentQueue` supports explicit `ProducerToken`/`ConsumerToken` and bulk APIs that can substantially raise its throughput; SlabFlux also supports batch APIs.)*
+*(Note: Tokened run uses explicit `ProducerToken` / `ConsumerToken` and a producer-done atomic flag instead of a per-item shared `popped` atomic counter, enabling near-linear scaling across physical cores for SlabFlux. Bulk enqueue/dequeue APIs were not tested.)*
 
 ### 5. Comparative Methodology, Scope & Reproduction Commands
 
