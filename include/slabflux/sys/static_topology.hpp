@@ -56,6 +56,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <array>
 #include <string_view>

@@ -59,7 +59,7 @@
 #pragma once
 
 #include <atomic>
-#include "slabflux/core/integrity_seal.hpp"
+#include "slabflux/integrity_seal.hpp"
 #include "slabflux/core/system_state.hpp"
 #include "slabflux/reactor/reactor.hpp"
 

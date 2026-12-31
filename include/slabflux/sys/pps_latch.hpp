@@ -56,6 +56,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <sys/ioctl.h>
 #include <fcntl.h>

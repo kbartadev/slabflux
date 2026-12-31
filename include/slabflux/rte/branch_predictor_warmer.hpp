@@ -78,7 +78,7 @@ namespace slabflux::rte {
         static SLAB_HOT void prime(Engine& engine, size_t iterations = 4096) noexcept {
             // Deterministic Entropy: Drives branch variability to exercise 
             // multiple jump outcomes in the BTB.
-            uint64_t seed = 0x51ABF1UX; 
+            uint64_t seed = 0x51ABF10ULL; 
             
             for (size_t i = 0; i < iterations; ++i) {
                 seed ^= (seed << 13);

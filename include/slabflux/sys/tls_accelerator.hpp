@@ -52,6 +52,7 @@
  * ============================================================================*
  */
 #pragma once
+#include <netinet/in.h>
 #include <linux/tls.h>
 #include <sys/socket.h>
 #include <netinet/tcp.h>

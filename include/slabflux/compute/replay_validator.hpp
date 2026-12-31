@@ -55,6 +55,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <immintrin.h> // For CRC32/64 intrinsics
 

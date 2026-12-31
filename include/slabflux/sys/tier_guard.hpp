@@ -58,6 +58,7 @@
  */
 
 #pragma once
+#include <stdexcept>
 
 #include <numa.h>
 #include <numaif.h>

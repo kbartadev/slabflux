@@ -57,6 +57,7 @@
  */
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 
 #include <infiniband/verbs.h>
 #include <memory>

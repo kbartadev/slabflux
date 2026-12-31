@@ -56,7 +56,7 @@
 #include <optional>
 #include <utility>
 #include <array>
-#include "intrinsics.hpp"
+#include "slabflux/hw/intrinsics.hpp"
 
 namespace slabflux::compute {
 

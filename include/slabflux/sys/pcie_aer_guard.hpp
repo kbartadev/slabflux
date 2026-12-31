@@ -56,6 +56,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <linux/pci_regs.h>
 #include <fcntl.h>

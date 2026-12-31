@@ -54,6 +54,7 @@
  */
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 #include <cstdint>
 #include <x86intrin.h> // For AES-NI
 #include <fcntl.h>

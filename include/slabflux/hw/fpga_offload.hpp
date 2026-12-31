@@ -57,6 +57,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 namespace slabflux::hw {
 

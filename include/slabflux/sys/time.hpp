@@ -58,6 +58,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <x86intrin.h>
 

@@ -64,6 +64,7 @@
 
 #include <type_traits>
 #include <utility>
+#include "slabflux/core/hot_path_alignment.hpp"
 
 namespace slabflux::core {
 

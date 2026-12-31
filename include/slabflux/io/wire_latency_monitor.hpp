@@ -55,6 +55,8 @@
  */
 
 #pragma once
+#include <sys/socket.h>
+#include <cstdint>
 
 #include <linux/net_tstamp.h>
 #include <ctime>

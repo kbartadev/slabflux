@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include <array>
 #include "slabflux/io/durable_journal.hpp"
 #include <atomic>
 #include <cstdint>

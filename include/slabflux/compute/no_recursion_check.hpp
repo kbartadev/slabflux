@@ -58,6 +58,7 @@
  */
 
 #pragma once
+#include <cstddef>
 
   // SLAB_LEAF: The function is a "terminal node" in the execution graph.
   // It cannot call any function defined in the current translation unit or

@@ -60,6 +60,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <fcntl.h>
 #include <unistd.h>

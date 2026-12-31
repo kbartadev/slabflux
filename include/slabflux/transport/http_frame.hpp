@@ -58,6 +58,7 @@
  */
 
 #pragma once
+#include <cstdint>
 
 #include <string_view>
 #include <immintrin.h> // For _mm_pause

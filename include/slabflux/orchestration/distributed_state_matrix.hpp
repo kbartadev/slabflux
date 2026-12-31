@@ -58,7 +58,7 @@
 #include <tuple>
 #include <type_traits>
 
-#include "intrinsics.hpp"
+#include "slabflux/hw/intrinsics.hpp"
 
 namespace slabflux::orchestration {
 

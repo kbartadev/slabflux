@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include <sys/socket.h>
 #include <bpf/xsk.h>
 #include <bpf/bpf.h> // For bpf_map_update_elem
 #include <linux/if_xdp.h>
