@@ -19,7 +19,7 @@ Always ensure that `std::hardware_destructive_interference_size` matches the L1 
 
 You can verify cache misses during the benchmark using `perf`:
 ~~~bash
-perf stat -e cache-misses,cache-references ./benchmarks/bench_conduit
+perf stat -e cache-misses,cache-references ./build/benchmarks/bm_conduit
 ~~~
 
 A successful lock-free architecture will show near-zero L1 cache misses during a continuous SPSC flow.
