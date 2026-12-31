@@ -93,24 +93,108 @@ namespace slabflux::transport {
             return true;
         }
 
-        /** @brief AVX-512 hardware-accelerated delimiter discovery */
+        /** @brief SIMD hardware-accelerated delimiter discovery (AVX-512 / AVX2 / SSE2) */
         SLAB_FORCE_INLINE static size_t find_delimiter(const char* ptr, size_t len, char del) noexcept {
-#if defined(__AVX512F__) && defined(__AVX512BW__)
             size_t pos = 0;
-            const __m512i v_del = _mm512_set1_epi8(del);
+#if defined(__AVX512F__) && defined(__AVX512BW__)
+            const __m512i v_del512 = _mm512_set1_epi8(del);
             while (pos + 64 <= len) {
-                __m512i v_input = _mm512_loadu_si512(ptr + pos);
-                __mmask64 mask = _mm512_cmpeq_epi8_mask(v_input, v_del);
+                __mmask64 mask = _mm512_cmpeq_epi8_mask(_mm512_loadu_si512(ptr + pos), v_del512);
                 if (mask) return pos + __builtin_ctzll(mask);
                 pos += 64;
             }
-            while (pos < len) {
-                if (ptr[pos] == del) return pos;
-                pos++;
+            if (len - pos >= 32) {
+                __mmask32 mask = _mm256_cmpeq_epi8_mask(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(ptr + pos)), _mm512_castsi512_si256(v_del512));
+                if (mask) return pos + __builtin_ctz(mask);
+                pos += 32;
             }
-#else
-            for (size_t i = 0; i < len; ++i) if (ptr[i] == del) return i;
+            if (len - pos >= 16) {
+                __mmask16 mask = _mm_cmpeq_epi8_mask(_mm_loadu_si128(reinterpret_cast<const __m128i*>(ptr + pos)), _mm512_castsi512_si128(v_del512));
+                if (mask) return pos + __builtin_ctz(mask);
+                pos += 16;
+            }
+#elif defined(__AVX2__)
+            const __m256i v_del256 = _mm256_set1_epi8(del);
+            while (pos + 32 <= len) {
+                uint32_t mask = static_cast<uint32_t>(_mm256_movemask_epi8(
+                    _mm256_cmpeq_epi8(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(ptr + pos)), v_del256)));
+                if (mask) return pos + __builtin_ctz(mask);
+                pos += 32;
+            }
+            if (len - pos >= 16) {
+                uint32_t mask = static_cast<uint32_t>(_mm_movemask_epi8(
+                    _mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(ptr + pos)), _mm256_castsi256_si128(v_del256))));
+                if (mask) return pos + __builtin_ctz(mask);
+                pos += 16;
+            }
+#elif defined(__SSE2__)
+            const __m128i v_del128 = _mm_set1_epi8(del);
+            while (pos + 16 <= len) {
+                uint32_t mask = static_cast<uint32_t>(_mm_movemask_epi8(
+                    _mm_cmpeq_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(ptr + pos)), v_del128)));
+                if (mask) return pos + __builtin_ctz(mask);
+                pos += 16;
+            }
 #endif
+            for (; pos < len; ++pos) {
+                if (ptr[pos] == del) return pos;
+            }
+            return std::string_view::npos;
+        }
+
+        /** @brief Combined SIMD delimiter (':' or '\n') discovery + RFC token-char [33..126] validation */
+        SLAB_FORCE_INLINE static size_t find_header_key_end(const char* ptr, size_t len, size_t start_pos, char& out_c, bool& out_invalid) noexcept {
+            out_invalid = false;
+            size_t pos = start_pos;
+#if defined(__AVX2__)
+            const __m256i v_colon = _mm256_set1_epi8(':');
+            const __m256i v_lf    = _mm256_set1_epi8('\n');
+            const __m256i v_min   = _mm256_set1_epi8(33);
+            const __m256i v_max   = _mm256_set1_epi8(126);
+            while (pos + 32 <= len) {
+                __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(ptr + pos));
+                uint32_t dmask = static_cast<uint32_t>(_mm256_movemask_epi8(
+                    _mm256_or_si256(_mm256_cmpeq_epi8(v, v_colon), _mm256_cmpeq_epi8(v, v_lf))));
+                uint32_t bmask = static_cast<uint32_t>(_mm256_movemask_epi8(
+                    _mm256_or_si256(_mm256_cmpgt_epi8(v_min, v), _mm256_cmpgt_epi8(v, v_max))));
+                if (dmask) {
+                    int idx = __builtin_ctz(dmask);
+                    uint32_t before = (idx == 0) ? 0u : ((1u << idx) - 1u);
+                    if (SL_EXPECT_FALSE(bmask & before)) { out_invalid = true; return std::string_view::npos; }
+                    out_c = ptr[pos + idx];
+                    return pos + idx;
+                }
+                if (SL_EXPECT_FALSE(bmask)) { out_invalid = true; return std::string_view::npos; }
+                pos += 32;
+            }
+            if (len - pos >= 16) {
+                __m128i v = _mm_loadu_si128(reinterpret_cast<const __m128i*>(ptr + pos));
+                uint32_t dmask = static_cast<uint32_t>(_mm_movemask_epi8(
+                    _mm_or_si128(_mm_cmpeq_epi8(v, _mm256_castsi256_si128(v_colon)), _mm_cmpeq_epi8(v, _mm256_castsi256_si128(v_lf)))));
+                uint32_t bmask = static_cast<uint32_t>(_mm_movemask_epi8(
+                    _mm_or_si128(_mm_cmpgt_epi8(_mm256_castsi256_si128(v_min), v), _mm_cmpgt_epi8(v, _mm256_castsi256_si128(v_max)))));
+                if (dmask) {
+                    int idx = __builtin_ctz(dmask);
+                    uint32_t before = (1u << idx) - 1u;
+                    if (SL_EXPECT_FALSE(bmask & before)) { out_invalid = true; return std::string_view::npos; }
+                    out_c = ptr[pos + idx];
+                    return pos + idx;
+                }
+                if (SL_EXPECT_FALSE(bmask)) { out_invalid = true; return std::string_view::npos; }
+                pos += 16;
+            }
+#endif
+            for (; pos < len; ++pos) {
+                char c = ptr[pos];
+                if (c == ':' || c == '\n') {
+                    out_c = c;
+                    return pos;
+                }
+                if (SL_EXPECT_FALSE(static_cast<unsigned char>(c - 33) > 93)) {
+                    out_invalid = true;
+                    return std::string_view::npos;
+                }
+            }
             return std::string_view::npos;
         }
 
@@ -142,27 +226,55 @@ namespace slabflux::transport {
             size_t pos = frame.total_bytes_consumed;
             size_t token_start = pos - frame.consumed_in_state;
 
-            if (frame.internal_state == parser_state::METHOD && pos == 0) {
+            if (SL_EXPECT_TRUE(frame.internal_state == parser_state::METHOD && pos == 0)) {
                 frame.method = {}; frame.uri = {}; frame.version = {}; frame.body = {};
                 frame.header_count = 0; frame.has_content_length = false;
                 frame.content_length = 0; frame.is_chunked = false; 
                 frame.accumulated_body_size = 0;
+                goto L_METHOD;
             }
 
             goto *dispatch[(uint8_t)frame.internal_state];
 
 L_METHOD:
-            frame.internal_state = parser_state::METHOD;
             {
+#if defined(__AVX2__)
+                // Fused AVX2 fast path: parse METHOD + URI + HTTP/1.1\r\n from a single 32-byte load.
+                if (SL_EXPECT_TRUE(pos == 0 && buffer.size() >= 32 && buffer[0] != '\r' && buffer[0] != '\n')) {
+                    const __m256i v0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(buffer.data()));
+                    uint32_t sp = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(v0, _mm256_set1_epi8(' '))));
+                    if (SL_EXPECT_TRUE(sp != 0)) {
+                        int sp1 = __builtin_ctz(sp);
+                        uint32_t sp2_mask = sp & (sp - 1u);
+                        if (SL_EXPECT_TRUE(sp2_mask != 0 && sp1 <= static_cast<int>(http_frame::MAX_METHOD_SIZE))) {
+                            int sp2 = __builtin_ctz(sp2_mask);
+                            size_t vpos = static_cast<size_t>(sp2) + 1;
+                            if (SL_EXPECT_TRUE(vpos + 10 <= buffer.size())) {
+                                uint64_t v8 = 0;
+                                __builtin_memcpy(&v8, buffer.data() + vpos, 8);
+                                if (SL_EXPECT_TRUE(v8 == 0x312E312F50545448ULL && buffer[vpos + 8] == '\r' && buffer[vpos + 9] == '\n')) {
+                                    frame.method  = buffer.substr(0, static_cast<size_t>(sp1));
+                                    frame.uri     = buffer.substr(static_cast<size_t>(sp1) + 1, static_cast<size_t>(sp2 - sp1 - 1));
+                                    frame.version = buffer.substr(vpos, 8);
+                                    pos = vpos + 10;
+                                    token_start = pos;
+                                    goto L_HEADER_KEY;
+                                }
+                            }
+                        }
+                    }
+                }
+#endif
                 while (pos < buffer.size() && (buffer[pos] == '\r' || buffer[pos] == '\n')) {
                     pos++;
                 }
                 token_start = pos;
-                if (pos == buffer.size()) goto L_INCOMPLETE;
+                if (SL_EXPECT_FALSE(pos == buffer.size())) { frame.internal_state = parser_state::METHOD; goto L_INCOMPLETE; }
                 size_t d = find_delimiter(buffer.data() + pos, buffer.size() - pos, ' ');
-                if (d == std::string_view::npos) { 
+                if (SL_EXPECT_FALSE(d == std::string_view::npos)) { 
                     pos = buffer.size(); 
                     if (SL_EXPECT_FALSE(pos - token_start > http_frame::MAX_METHOD_SIZE)) return parser_status::ERROR;
+                    frame.internal_state = parser_state::METHOD;
                     goto L_INCOMPLETE; 
                 }
                 pos += d;
@@ -172,12 +284,12 @@ L_METHOD:
             }
 
 L_URI:
-            frame.internal_state = parser_state::URI;
             {
                 size_t d = find_delimiter(buffer.data() + pos, buffer.size() - pos, ' ');
-                if (d == std::string_view::npos) { 
+                if (SL_EXPECT_FALSE(d == std::string_view::npos)) { 
                     pos = buffer.size(); 
                     if (SL_EXPECT_FALSE(pos - token_start > http_frame::MAX_URI_SIZE)) return parser_status::ERROR;
+                    frame.internal_state = parser_state::URI;
                     goto L_INCOMPLETE; 
                 }
                 pos += d;
@@ -187,16 +299,25 @@ L_URI:
             }
 
 L_VERSION:
-            frame.internal_state = parser_state::VERSION;
             {
+                if (SL_EXPECT_TRUE(pos + 10 <= buffer.size())) {
+                    uint64_t v8 = 0;
+                    __builtin_memcpy(&v8, buffer.data() + pos, 8);
+                    if (SL_EXPECT_TRUE(v8 == 0x312E312F50545448ULL && buffer[pos + 8] == '\r' && buffer[pos + 9] == '\n')) {
+                        frame.version = buffer.substr(pos, 8);
+                        pos += 10; token_start = pos;
+                        goto L_HEADER_KEY;
+                    }
+                }
                 size_t d = find_delimiter(buffer.data() + pos, buffer.size() - pos, '\r');
                 if (d == std::string_view::npos) { 
                     pos = buffer.size(); 
                     if (SL_EXPECT_FALSE(pos - token_start > 32)) return parser_status::ERROR;
+                    frame.internal_state = parser_state::VERSION;
                     goto L_INCOMPLETE; 
                 }
                 pos += d;
-                if (SL_EXPECT_FALSE(pos + 1 >= buffer.size())) goto L_INCOMPLETE;
+                if (SL_EXPECT_FALSE(pos + 1 >= buffer.size())) { frame.internal_state = parser_state::VERSION; goto L_INCOMPLETE; }
                 if (SL_EXPECT_FALSE(buffer[pos + 1] != '\n')) return parser_status::ERROR;
                 frame.version = buffer.substr(token_start, pos - token_start);
                 if (SL_EXPECT_FALSE(frame.version != "HTTP/1.1")) return parser_status::ERROR;
@@ -204,50 +325,86 @@ L_VERSION:
             }
 
 L_HEADER_KEY:
-            frame.internal_state = parser_state::HEADER_KEY;
-            // Start-of-Headers Reset: If this is the very first header of a request (start line just finished),
-            // we ensure length-tracking flags are ready for the new stream.
-            if (pos == token_start && frame.header_count == 0) {
-                frame.has_content_length = false;
-                frame.is_chunked = false;
-                frame.accumulated_body_size = 0;
-            }
-
             while (pos < buffer.size()) {
-                if (pos == token_start) {
-                    if (buffer[pos] == '\r') {
-                        if (SL_EXPECT_FALSE(pos + 1 >= buffer.size())) goto L_INCOMPLETE;
-                        if (SL_EXPECT_FALSE(buffer[pos + 1] != '\n')) return parser_status::ERROR;
-                        pos += 2;
-                        token_start = pos;
-                        if (frame.is_chunked) goto L_CHUNK_SIZE;
-                        if (frame.content_length > 0) goto L_BODY;
-                        goto L_DONE;
-                    } else if (buffer[pos] == '\n') {
-                        pos += 1;
-                        token_start = pos;
-                        if (frame.is_chunked) goto L_CHUNK_SIZE;
-                        if (frame.content_length > 0) goto L_BODY;
-                        goto L_DONE;
-                    }
+                if (buffer[pos] == '\r') {
+                    if (SL_EXPECT_FALSE(pos + 1 >= buffer.size())) { frame.internal_state = parser_state::HEADER_KEY; goto L_INCOMPLETE; }
+                    if (SL_EXPECT_FALSE(buffer[pos + 1] != '\n')) return parser_status::ERROR;
+                    pos += 2;
+                    token_start = pos;
+                    if (SL_EXPECT_FALSE(frame.is_chunked)) goto L_CHUNK_SIZE;
+                    if (SL_EXPECT_FALSE(frame.content_length > 0)) goto L_BODY;
+                    goto L_DONE;
+                } else if (SL_EXPECT_FALSE(buffer[pos] == '\n')) {
+                    pos += 1;
+                    token_start = pos;
+                    if (SL_EXPECT_FALSE(frame.is_chunked)) goto L_CHUNK_SIZE;
+                    if (SL_EXPECT_FALSE(frame.content_length > 0)) goto L_BODY;
+                    goto L_DONE;
                 }
 
-                char found_c;
-                size_t d = find_two_chars(buffer.data(), buffer.size(), pos, ':', '\n', found_c);
+#if defined(__AVX2__)
+                // Fused AVX2 header-line fast path: find ':', '\n', and validate key [33..126] in 1 load.
+                if (SL_EXPECT_TRUE(pos == token_start && buffer.size() - pos >= 32)) {
+                    const __m256i v = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(buffer.data() + pos));
+                    uint32_t cmask = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_set1_epi8(':'))));
+                    uint32_t nmask = static_cast<uint32_t>(_mm256_movemask_epi8(_mm256_cmpeq_epi8(v, _mm256_set1_epi8('\n'))));
+                    if (SL_EXPECT_TRUE(cmask && nmask)) {
+                        int ci = __builtin_ctz(cmask);
+                        int ni = __builtin_ctz(nmask);
+                        if (SL_EXPECT_TRUE(ci > 0 && ci < ni)) {
+                            uint32_t bmask = static_cast<uint32_t>(_mm256_movemask_epi8(
+                                _mm256_or_si256(_mm256_cmpgt_epi8(_mm256_set1_epi8(33), v),
+                                                _mm256_cmpgt_epi8(v, _mm256_set1_epi8(126)))));
+                            uint32_t before_c = (1u << ci) - 1u;
+                            if (SL_EXPECT_FALSE(bmask & before_c)) return parser_status::ERROR;
+                            if (SL_EXPECT_FALSE(frame.header_count >= http_frame::MAX_HEADERS)) return parser_status::ERROR;
+                            const char* key_ptr = buffer.data() + pos;
+                            const size_t key_len = static_cast<size_t>(ci);
+                            const char* vs = buffer.data() + pos + static_cast<size_t>(ci) + 1;
+                            size_t vl = static_cast<size_t>(ni - ci - 1);
+                            if (SL_EXPECT_TRUE(vl > 0 && vs[vl - 1] == '\r')) --vl;
+                            while (vl > 0 && (vs[0] == ' ' || vs[0] == '\t')) { ++vs; --vl; }
+                            while (vl > 0 && (vs[vl - 1] == ' ' || vs[vl - 1] == '\t')) { --vl; }
+                            std::string_view key(key_ptr, key_len);
+                            std::string_view val(vs, vl);
+                            frame.headers[frame.header_count].key = key;
+                            frame.headers[frame.header_count].value = val;
+                            if (SL_EXPECT_FALSE(key_len == 14 && iequals(key, "Content-Length"))) {
+                                if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
+                                auto [p, ec] = std::from_chars(val.data(), val.data() + val.size(), frame.content_length);
+                                if (SL_EXPECT_FALSE(ec != std::errc{} || p != val.data() + val.size() || frame.content_length > http_frame::MAX_BODY_SIZE)) return parser_status::ERROR;
+                                frame.has_content_length = true;
+                            } else if (SL_EXPECT_FALSE(key_len == 17 && iequals(key, "Transfer-Encoding"))) {
+                                if (SL_EXPECT_TRUE(iequals(val, "chunked"))) {
+                                    if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
+                                    frame.is_chunked = true;
+                                } else {
+                                    return parser_status::ERROR;
+                                }
+                            }
+                            frame.header_count++;
+                            pos += static_cast<size_t>(ni) + 1;
+                            token_start = pos;
+                            continue;
+                        }
+                    }
+                }
+#endif
 
-                if (d == std::string_view::npos) {
+                char found_c = 0;
+                bool key_invalid = false;
+                size_t d = find_header_key_end(buffer.data(), buffer.size(), pos, found_c, key_invalid);
+                if (SL_EXPECT_FALSE(key_invalid)) return parser_status::ERROR;
+
+                if (SL_EXPECT_FALSE(d == std::string_view::npos)) {
                     size_t chunk_len = buffer.size() - token_start;
                     if (SL_EXPECT_FALSE(chunk_len > http_frame::MAX_HEADER_FIELD_SIZE)) return parser_status::ERROR;
-
-                    for (size_t k = pos; k < buffer.size(); ++k) {
-                        if (SL_EXPECT_FALSE(static_cast<unsigned char>(buffer[k] - 33) > 93)) return parser_status::ERROR;
-                    }
                     pos = buffer.size();
+                    frame.internal_state = parser_state::HEADER_KEY;
                     goto L_INCOMPLETE;
                 }
 
                 if (SL_EXPECT_FALSE(found_c == '\n')) {
-                    // Protocol Violation: Reached an unescaped line break before finding a colon.
                     return parser_status::ERROR;
                 }
 
@@ -255,74 +412,48 @@ L_HEADER_KEY:
                 if (SL_EXPECT_FALSE(key_len == 0 || key_len > http_frame::MAX_HEADER_FIELD_SIZE)) return parser_status::ERROR;
                 if (SL_EXPECT_FALSE(frame.header_count >= http_frame::MAX_HEADERS)) return parser_status::ERROR;
 
-                size_t k_idx = pos;
-#if defined(__AVX2__)
-                if (d - pos >= 32) {
-                    const __m256i v_33_256 = _mm256_set1_epi8(33);
-                    const __m256i v_126_256 = _mm256_set1_epi8(126);
-                    __m256i v_data1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(buffer.data() + pos));
-                    __m256i bad1 = _mm256_or_si256(_mm256_cmpgt_epi8(v_33_256, v_data1), _mm256_cmpgt_epi8(v_data1, v_126_256));
-                    if (SL_UNLIKELY(!_mm256_testz_si256(bad1, bad1))) return parser_status::ERROR;
-                    
-                    __m256i v_data2 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(buffer.data() + d - 32));
-                    __m256i bad2 = _mm256_or_si256(_mm256_cmpgt_epi8(v_33_256, v_data2), _mm256_cmpgt_epi8(v_data2, v_126_256));
-                    if (SL_UNLIKELY(!_mm256_testz_si256(bad2, bad2))) return parser_status::ERROR;
-                    k_idx = d;
-                }
-#endif
-                for (size_t k = k_idx; k < d; ++k) {
-                    if (SL_EXPECT_FALSE(static_cast<unsigned char>(buffer[k] - 33) > 93)) return parser_status::ERROR;
-                }
-
                 frame.headers[frame.header_count].key = buffer.substr(token_start, key_len);
                 pos = d + 1;
-                frame.internal_state = parser_state::HEADER_VAL;
                 token_start = pos;
                 goto L_HEADER_VAL;
             }
+            frame.internal_state = parser_state::HEADER_KEY;
             goto L_INCOMPLETE;
 
 L_HEADER_VAL:
-            frame.internal_state = parser_state::HEADER_VAL;
             {
                 size_t d = find_delimiter(buffer.data() + pos, buffer.size() - pos, '\n');
-                if (d == std::string_view::npos) { 
+                if (SL_EXPECT_FALSE(d == std::string_view::npos)) { 
                     pos = buffer.size(); 
                     if (SL_EXPECT_FALSE(pos - token_start > http_frame::MAX_HEADER_FIELD_SIZE)) return parser_status::ERROR;
+                    frame.internal_state = parser_state::HEADER_VAL;
                     goto L_INCOMPLETE; 
                 }
                 pos += d;
                 
-                std::string_view val;
-                if (pos > token_start && buffer[pos - 1] == '\r') {
-                    val = buffer.substr(token_start, pos - token_start - 1);
-                } else {
-                    val = buffer.substr(token_start, pos - token_start);
-                }
-                if (SL_EXPECT_FALSE(val.size() > http_frame::MAX_HEADER_FIELD_SIZE)) return parser_status::ERROR;
-                
-                // Boundary-agnostic OWS trimming
-                while (!val.empty() && (val.front() == ' ' || val.front() == '\t')) val.remove_prefix(1);
-                while (!val.empty() && (val.back() == ' ' || val.back() == '\t')) val.remove_suffix(1);
+                const char* vs = buffer.data() + token_start;
+                size_t vl = pos - token_start;
+                if (SL_EXPECT_TRUE(vl > 0 && vs[vl - 1] == '\r')) --vl;
+                if (SL_EXPECT_FALSE(vl > http_frame::MAX_HEADER_FIELD_SIZE)) return parser_status::ERROR;
+                while (vl > 0 && (vs[0] == ' ' || vs[0] == '\t')) { ++vs; --vl; }
+                while (vl > 0 && (vs[vl - 1] == ' ' || vs[vl - 1] == '\t')) { --vl; }
+                std::string_view val(vs, vl);
+                const std::string_view key = frame.headers[frame.header_count].key;
                 frame.headers[frame.header_count].value = val;
-                if (iequals(frame.headers[frame.header_count].key, "Content-Length")) {
-                    // Security Guard: Reject dual framing (Request Smuggling Protection)
+                if (SL_EXPECT_FALSE(key.size() == 14 && iequals(key, "Content-Length"))) {
                     if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
                     auto [p, ec] = std::from_chars(val.data(), val.data() + val.size(), frame.content_length);
-                    // Security Guard: Ensure complete parse to prevent smuggling (e.g. "5 smuggled")
                     if (SL_EXPECT_FALSE(ec != std::errc{} || p != val.data() + val.size() || frame.content_length > http_frame::MAX_BODY_SIZE)) return parser_status::ERROR;
                     frame.has_content_length = true;
-                } else if (iequals(frame.headers[frame.header_count].key, "Transfer-Encoding")) {
+                } else if (SL_EXPECT_FALSE(key.size() == 17 && iequals(key, "Transfer-Encoding"))) {
                     if (SL_EXPECT_TRUE(iequals(val, "chunked"))) {
-                        // Security Guard: Reject dual framing
                         if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
                         frame.is_chunked = true;
                     } else {
-                        // Prevent TE.TE or TE.CL smuggling via obfuscated / multiple encodings
                         return parser_status::ERROR;
                     }
                 }
-                frame.header_count++; pos += 1; token_start = pos; // Advance over '\n'
+                frame.header_count++; pos += 1; token_start = pos;
                 goto L_HEADER_KEY;
             }
 

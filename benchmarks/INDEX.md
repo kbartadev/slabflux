@@ -887,10 +887,10 @@ Measured on the same HTTP/1.1 request (`95 B`: `GET /price?symbol=AAPL HTTP/1.1`
 
 | Parser | Latency (ns/req) | Throughput (M req/s) | Wire Rate (GiB/s) | Valid |
 | :--- | ---: | ---: | ---: | ---: |
-| **SlabFlux `baremetal_parser`** | 36.60 ns | 27.32 M req/s | 2.42 GiB/s | `10,000,000/10,000,000` |
-| **`h2o/picohttpparser` (SSE4.2 SIMD)** | **26.07 ns** | **38.37 M req/s** | **3.39 GiB/s** | `10,000,000/10,000,000` |
+| **SlabFlux `baremetal_parser` (AVX2 fused)** | **18.14 ns** | **55.13 M req/s** | **4.88 GiB/s** | `10,000,000/10,000,000` |
+| **`h2o/picohttpparser` (SSE4.2 SIMD)** | 26.07 ns | 38.36 M req/s | 3.39 GiB/s | `10,000,000/10,000,000` |
 
-*(Gap: `h2o/picohttpparser` is **1.40× faster** (`10.53 ns/req` lower) using SSE4.2 `_mm_cmpestri` delimiter scanning. SlabFlux's scalar DFA parser can close this gap with SIMD delimiter scanning.)*
+*(Optimization note: Upgraded `baremetal_parser.hpp` with fused single-load AVX2 request-line (`METHOD` + `URI` + `HTTP/1.1\r\n`) and header-line (`:` + `\n` + RFC token-char `[33..126]` validation) fast paths, AVX2/SSE2 `find_delimiter`, and removed redundant per-transition `internal_state` stores. Speed jumped from `36.60` → **`18.14 ns/req`** (**2.02×** speedup), beating `h2o/picohttpparser` by **+43.7% (1.44× faster)**. Verified under ASan+UBSan on both AVX2 and SSE4.2 paths including dual `Content-Length` smuggling rejection.)*
 
 ### 11. Comparative Methodology, Scope & Reproduction Commands
 
