@@ -788,7 +788,19 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 
 *(Note: For burst workloads, `slabflux::core::spsc_conduit` batch-64 measured **3.51–3.67 G/s** in `spsc_hft_bench.cpp`.)*
 
-### 4. Comparative Methodology, Scope & Reproduction Commands
+### 4. SlabFlux vs. `moodycamel::ConcurrentQueue` (Same Binary, Pinned Cores `0–5`)
+
+Measured back-to-back with identical capacity (`65536`), exact sum conservation verified (`[OK]`), and `g++ 14.2.0 -O3 -march=native` (note: tokenless `try_enqueue`/`try_dequeue` API; shared atomic `popped` counter updated on every dequeue for both queues):
+
+| Topology | SlabFlux `mpmc_sharded_conduit` (L8) | `moodycamel::ConcurrentQueue` | Ratio |
+| :--- | ---: | ---: | ---: |
+| **1P / 1C (2T, 1M ops)** | **47.60 M/s** (`21.0 ms`) | 22.89 M/s (`43.7 ms`) | **2.1× faster** |
+| **2P / 2C (4T, 2M ops)** | **55.55 M/s** (`36.0 ms`) | 14.60 M/s (`137.0 ms`) | **3.8× faster** |
+| **3P / 3C (6T, 3M ops)** | **39.82 M/s** (`75.3 ms`) | 15.87 M/s (`189.0 ms`) | **2.5× faster** |
+
+*(Note: `moodycamel::ConcurrentQueue` supports explicit `ProducerToken`/`ConsumerToken` and bulk APIs that can substantially raise its throughput; SlabFlux also supports batch APIs.)*
+
+### 5. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
