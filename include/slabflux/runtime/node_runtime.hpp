@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 
 #include <atomic>
 #include <iostream>
@@ -152,7 +153,7 @@ class alignas(64) node_runtime {
    private:
     // O(1) fully inlined call for each binding
     template <typename Binding>
-    __forceinline void poll_single(Binding& b) noexcept {
+    SLAB_FORCE_INLINE void poll_single(Binding& b) noexcept {
         if (b.conduit.is_alive()) {
             // 1. Drain network kernel buffer -> Local Domain (Sink)
             b.conduit.poll_rx(domain_, b.sink);

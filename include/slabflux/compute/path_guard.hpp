@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 
 #include <cstdint>
 #include <type_traits>

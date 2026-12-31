@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 #include <tuple>
 #include <optional>
 #include <utility>
