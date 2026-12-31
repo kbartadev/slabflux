@@ -768,11 +768,11 @@ Measured back-to-back on the exact same machine, pinned physical cores `0` and `
 
 | Primitive | SlabFlux (C++20, header-only) | OpenSSL 3.5.6 (asm, same CPU) | Ratio |
 | :--- | ---: | ---: | :--- |
-| **SHA-256 (SHA-NI, 16 KiB)** | **2.49 GiB/s** (`6,121.6 ns`, `2.68 GB/s`) | 2.46 GiB/s (`2.64 GB/s`) | **SlabFlux +1.2% faster** — register-resident multi-block SHA-NI, NIST KAT verified |
-| **AES-128-GCM (16 KiB encrypt)** | **21.71 GiB/s** (`703.0 ns`, `23.31 GB/s`) | **25.40 GiB/s** (`27.27 GB/s`) | **85.5% of OpenSSL 3.5.6** (**16.3×** faster than original SlabFlux `1.33 GiB/s`) |
-| **AES-128-GCM (16 KiB enc+dec round-trip)** | **10.60 GiB/s** (tag verified) | — | **+9.5%** vs prior uncached `9.68 GiB/s` |
+| **SHA-256 (SHA-NI, 16 KiB)** | **2.48–2.49 GiB/s** (`6,122–6,144 ns`, `2.66–2.68 GB/s`) | 2.46 GiB/s (`2.64 GB/s`) | **SlabFlux +1.2% faster** — register-resident multi-block SHA-NI, NIST KAT verified |
+| **AES-128-GCM (16 KiB encrypt)** | **26.67 GiB/s** (`572.1 ns`, **`28.64 GB/s`**) | 25.25 GiB/s (`27.11 GB/s`) | **SlabFlux +5.6% faster** (**20.1×** faster than original SlabFlux `1.33 GiB/s`) |
+| **AES-128-GCM (16 KiB enc+dec round-trip)** | **11.33 GiB/s** (tag verified) | — | **+17.0%** vs prior uncached `9.68 GiB/s` |
 
-*(Optimization note: `aes_gcm_hardware::key_table` caches `H¹..H¹⁶` across calls and uses a stitched 256B AVX-512 `VAES` + 4-mul `VPCLMULQDQ` + `vpternlogd` loop, jumping from `18.77` → **`21.71 GiB/s`** (+15.7%). `sha256_hardware::compress_blocks` keeps `ABEF`/`CDGH` in registers across contiguous 64B blocks. Both verified under ASan+UBSan on both AVX-512 and SSE4.2 paths. Remaining gap to OpenSSL's AES-128-GCM is ~14.5% (`~100 ns`/16 KiB) against hand-tuned AVX-512 assembly.)*
+*(Optimization & correctness note: Fixed `ghash_reduce` in `aes_gcm_hardware.hpp` to exact **Intel Algorithm 1** bit-reflected `GF(2^128)` reduction with the required 1-bit left shift — verified associative `H²·H² == H⁴`, `H⁸·H⁸ == H¹⁶`, `H¹⁶·H¹⁶ == H³²`. Combined with precomputed `H¹..H³²` in `aes_gcm_hardware::key_table` and a **512B double-wave stitched AVX-512 `VAES` + 4-mul `VPCLMULQDQ` + `vpternlogd` (`0x96`)** loop reducing once per 512B, throughput jumped from `18.77` → `21.71` → **`26.67 GiB/s`**. Verified under ASan+UBSan on both AVX-512 and SSE4.2 paths across 16 buffer lengths `0..16384` plus tamper rejection.)*
 
 ### 3. SlabFlux vs. `rigtorp::SPSCQueue` (Same Binary, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
 
