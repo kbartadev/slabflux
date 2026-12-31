@@ -795,15 +795,28 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 
 Measured back-to-back with identical capacity (`65536`), exact sum conservation verified (`[OK]`), and `g++ 14.2.0 -O3 -march=native`:
 
-| Topology | SlabFlux `mpmc_sharded_conduit` (L8) | `moodycamel` (**with tokens**) | `moodycamel` (tokenless) | Ratio vs. Tokened |
+| Topology | SlabFlux `mpmc_sharded_conduit` (L8, 1-by-1) | `moodycamel` (with tokens, 1-by-1) | `moodycamel` (tokenless) | `moodycamel` (bulk-64, tokens) |
 | :--- | ---: | ---: | ---: | ---: |
-| **1P / 1C (2T, 1M ops)** | **44.50 M/s** (`22.5 ms`) | 14.45 M/s (`69.2 ms`) | 22.89 M/s (`43.7 ms`) | **3.1× faster** |
-| **2P / 2C (4T, 2M ops)** | **87.07 M/s** (`23.0 ms`) | 29.75 M/s (`67.2 ms`) | 14.60 M/s (`137.0 ms`) | **2.9× faster** |
-| **3P / 3C (6T, 3M ops)** | **131.54 M/s** (`22.8 ms`) | 37.79 M/s (`79.4 ms`) | 15.87 M/s (`189.0 ms`) | **3.5× faster** |
+| **1P / 1C (2T, 1M ops)** | **44.50–45.61 M/s** (`21.9–22.5 ms`) | 14.45 M/s (`69.2 ms`) | 22.89 M/s (`43.7 ms`) | **505.18 M/s** (`2.0 ms`) |
+| **2P / 2C (4T, 2M ops)** | **87.07–91.51 M/s** (`21.9–23.0 ms`) | 29.75 M/s (`67.2 ms`) | 14.60 M/s (`137.0 ms`) | **883.62 M/s** (`2.3 ms`) |
+| **3P / 3C (6T, 3M ops)** | **131.17–131.54 M/s** (`22.8–22.9 ms`) | 37.79 M/s (`79.4 ms`) | 15.87 M/s (`189.0 ms`) | **1,102.24 M/s** (`2.7 ms`) |
 
-*(Note: Tokened run uses explicit `ProducerToken` / `ConsumerToken` and a producer-done atomic flag instead of a per-item shared `popped` atomic counter, enabling near-linear scaling across physical cores for SlabFlux. Bulk enqueue/dequeue APIs were not tested.)*
+*(Note: For single-item APIs, SlabFlux is **2.9×–3.5× faster** than tokened `moodycamel` and **2.1×–3.8× faster** than tokenless `moodycamel`. `moodycamel`'s `try_enqueue_bulk`/`try_dequeue_bulk` (batch 64) reaches `505–1,102 M/s` because `mpmc_sharded_conduit` does not yet expose a bulk API — see next optimization opportunity.)*
 
-### 5. Comparative Methodology, Scope & Reproduction Commands
+### 5. SlabFlux vs. `boost::lockfree::spsc_queue` (Same Binary, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
+
+Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0` and `1`, identical `20,000` warmup, identical checksum sink (`12500002500000`), `g++ 14.2.0 -O3 -march=native`:
+
+| Metric | SlabFlux `spsc_ring_conduit` | `boost::lockfree::spsc_queue` | Higher/Lower Is Better |
+| :--- | ---: | ---: | :--- |
+| **Mean RTT** | **76.2 ns** | 118.4 ns | Lower — **SlabFlux** (1.55× faster) |
+| **p50 RTT** | **70 ns** | 120 ns | Lower — **SlabFlux** (1.71× faster) |
+| **p99 RTT** | **101 ns** | 141 ns | Lower — **SlabFlux** (1.40× faster) |
+| **p99.9 RTT** | **150 ns** | **150 ns** | Lower — **Tie** |
+| **Max RTT** | 172,129 ns | **17,703 ns** | Lower — **Boost** *(un-isolated OS jitter)* |
+| **One-Way Throughput (5M ops)** | **557.14 M/s (`9.0 ms`)** | 431.10 M/s (`11.6 ms`) | Higher — **SlabFlux** (+29.2%) |
+
+### 6. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
