@@ -881,7 +881,18 @@ Measured on the same machine (`taskset -c 0,1`), off-heap `ByteBuffer.allocateDi
 
 *(Scope note: Agrona's `OneToOneRingBuffer` frames variable-length typed messages with 8-byte record headers for cross-process shared-memory IPC in Aeron, running on OpenJDK 21. SlabFlux's `spsc_ring_conduit` is a fixed-type native C++20 SPSC ring buffer.)*
 
-### 10. Comparative Methodology, Scope & Reproduction Commands
+### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser` (SSE4.2 SIMD, Core `0`, `10M` Requests)
+
+Measured on the same HTTP/1.1 request (`95 B`: `GET /price?symbol=AAPL HTTP/1.1` + 3 headers), `10,000,000` iterations, `10,000` warmup, `-O3 -march=native`:
+
+| Parser | Latency (ns/req) | Throughput (M req/s) | Wire Rate (GiB/s) | Valid |
+| :--- | ---: | ---: | ---: | ---: |
+| **SlabFlux `baremetal_parser`** | 36.60 ns | 27.32 M req/s | 2.42 GiB/s | `10,000,000/10,000,000` |
+| **`h2o/picohttpparser` (SSE4.2 SIMD)** | **26.07 ns** | **38.37 M req/s** | **3.39 GiB/s** | `10,000,000/10,000,000` |
+
+*(Gap: `h2o/picohttpparser` is **1.40× faster** (`10.53 ns/req` lower) using SSE4.2 `_mm_cmpestri` delimiter scanning. SlabFlux's scalar DFA parser can close this gap with SIMD delimiter scanning.)*
+
+### 11. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
