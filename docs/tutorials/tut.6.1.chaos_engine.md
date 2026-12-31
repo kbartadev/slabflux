@@ -1,5 +1,8 @@
 # Tutorial 6.1: Deterministic Fault Injection
 
+> **Status note:** `slabflux/compute/deterministic_rng.hpp` is not present in the current `include/` tree. Treat the snippet below as conceptual until that header is restored.
+
+
 ## 1. Validating Resilience
 Testing a highly deterministic, $O(1)$ latency system requires deterministic failures. Traditional unit tests cannot easily simulate spontaneous hardware drops, cache-line corruption, or split-brain network partitions synchronously on the hot path.
 

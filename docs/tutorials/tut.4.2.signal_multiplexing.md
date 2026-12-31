@@ -1,5 +1,8 @@
 # Tutorial 4.2: Hardware Signal Multiplexing
 
+> **Status note:** `slabflux/hw/signal_multiplexer.hpp` is not present in the current `include/` tree. Treat the snippet below as conceptual until that header is restored.
+
+
 ## 1. The Fan-Out Bottleneck
 In heavily instrumented execution manifolds, a single event (e.g., a completed trade) must often be broadcast simultaneously to multiple hardware boundaries: written to an SSD via `io_uring`, sent to a distributed mesh via `network_conduit`, and forwarded to a GPU telemetric cell.
 

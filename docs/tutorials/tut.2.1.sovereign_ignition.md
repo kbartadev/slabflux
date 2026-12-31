@@ -1,5 +1,8 @@
 # Tutorial 2.1: The Sovereign Ignition Phase
 
+> **Status note:** `slabflux/rte/active_environment.hpp` is not present in the current `include/` tree. Treat the snippet below as conceptual until that header is restored.
+
+
 ## 1. The Principle of Ignition
 SlabFlux explicitly separates the lifecycle of a process into two rigid phases: **Ignition** and **Hot Path**. 
 During Ignition, dynamic memory allocation (`new`, `malloc`), file descriptor acquisition, and OS-level thread spawning are permitted. Once the `active_environment` seals the binary and transitions to the Hot Path, all kernel-mediated resource acquisition is strictly forbidden.

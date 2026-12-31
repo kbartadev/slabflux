@@ -168,7 +168,8 @@ int main() {
     quarantine.insert(4, {4});
     quarantine.insert(5, {5});
 
-    std::cout << "Mask after 2, 4, 5: " << std::hex << quarantine.get_presence_mask() << std::dec << "\n";
+    // Note: hole_puncher does not currently expose get_presence_mask() publicly.
+    // std::cout << "Mask after 2, 4, 5: " << std::hex << quarantine.get_presence_mask() << std::dec << "\n";
     // Only LSN 2 is ready. 3 is missing, so 4 and 5 remain quarantined.
 
     // The gap is filled!

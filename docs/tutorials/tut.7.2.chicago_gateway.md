@@ -1,5 +1,8 @@
 # Tutorial 7.2: Deterministic Financial Gateways
 
+> **Status note:** `slabflux/hft/chicago_gateway.hpp` is not present in the current `include/` tree. Treat the snippet below as conceptual until that header is restored.
+
+
 ## 1. The Gateway Edge
 In the `hft/` subsystem, SlabFlux integrates domain-specific gateways directly into the Sovereign Core pipeline. Gateways represent the terminal edge of the $N \times M$ Cartesian unroll, responsible for final risk validation and physical order emission.
 
