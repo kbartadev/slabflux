@@ -58,17 +58,17 @@
 #include <cstdint>
 #include <atomic>
 #include "../hw/intrinsics.hpp"
-#include "core.hpp"
+#include "slabflux/core.hpp"
 
 namespace slabflux::hft {
 
     using namespace core;
 
-    template<typename BusinessLogic>
+    template<typename BusinessLogic, size_t PoolCapacity = 1024>
     struct alignas(64) stall_free_nexus {
         io_uring ring;
         io_uring_buf_ring* buf_ring_{ nullptr };
-        pool<char>& memory_pool;
+        pool<char, PoolCapacity>& memory_pool;
         BusinessLogic& logic;
 
         alignas(64) uint64_t idle_polls_{ 0 };
@@ -78,7 +78,7 @@ namespace slabflux::hft {
         static constexpr uint16_t BUFFER_GROUP_ID = 1;
         static constexpr unsigned BATCH_LIMIT = 8;
 
-        stall_free_nexus(pool<char>& p, BusinessLogic& l, unsigned cpu_core)
+        stall_free_nexus(pool<char, PoolCapacity>& p, BusinessLogic& l, unsigned cpu_core)
             : memory_pool(p), logic(l) {
             io_uring_params params{};
             params.flags |= IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF | IORING_SETUP_SINGLE_ISSUER;

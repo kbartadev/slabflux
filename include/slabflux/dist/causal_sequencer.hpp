@@ -64,6 +64,10 @@
 
 namespace slabflux::dist {
 
+    struct network_packet {
+        uint64_t lsn{0};
+    };
+
     class causal_sequencer {
         static constexpr size_t WINDOW_SIZE = 2048;
         static constexpr size_t MASK = WINDOW_SIZE - 1;

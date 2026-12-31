@@ -56,7 +56,6 @@
 #include <array>
 #include <cstdint>
 #include "slabflux/core/hot_path_alignment.hpp"
-#include "slabflux/telemetry/lock_free_bus.hpp"
 #include "slabflux/security/kinetic_inscription.hpp"
 
 namespace slabflux::workflow {
