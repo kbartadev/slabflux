@@ -133,6 +133,24 @@ SlabFlux is engineered for:
 
 ---
 
+## Verification & Benchmark Status
+
+[![SLABFLUX Hot-Path CI](https://github.com/kbartadev/slabflux/actions/workflows/ci.yml/badge.svg)](https://github.com/kbartadev/slabflux/actions/workflows/ci.yml)
+
+Core hot-path primitives are continuously verified via [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) (`g++` & `clang++` × Debug/Release **ASan+UBSan** and **TSan**) running [`tests/core/verify_hot_path.cpp`](./tests/core/verify_hot_path.cpp) (10/10 PASS locally across all 4 matrix configs):
+
+- **Crypto KATs:** SHA-256 NIST vectors (`""`, `"abc"`), HMAC-SHA256 RFC 4231 Test Case 2, AES-128-GCM round-trip + forged-tag/ciphertext rejection across 18 boundary lengths (`0..16384B`).
+- **Concurrency & Safety:** `spsc_ring_conduit` (500K strict FIFO), `mpmc_sharded_conduit` (200K 4T conservation), `mpmc_conduit` (100K 4T conservation), full/empty exhaustion recovery, zero post-ignition heap-allocation trap (`operator new`), `string_service` up to 32 KiB.
+- **Canonical Zen 5 Benchmarks** (`AMD Ryzen 5 9600X`, 6 physical cores, SMT off, GCC 14.2.0, locked `5484 MHz`; 40 raw JSON artifacts in [`benchmarks/results/2026-12-31/`](./benchmarks/results/2026-12-31/)):
+  - Cross-core SPSC (`spsc_ring_conduit`): **69.7 ns RTT** (~34.9 ns one-way), **532–573M/s** (batch-64: **3.51–3.67G/s**).
+  - AES-128-GCM (16 KiB, 4-ZMM VAES+VPCLMULQDQ): **18.77 GiB/s (~20.16 GB/s)** encrypt, **9.68 GiB/s** verified round-trip.
+  - 100-stage static dispatch (non-DCE): **18.2 ns** vs **114 ns** virtual (~6.3×).
+  - HTTP/1.1 DFA parser (in-memory): **35.6 ns** (**28.1M req/s**).
+  - SHA-256 (SHA-NI, 16 KiB): **2.33–2.49 GiB/s**.
+- **Open / unverified outside CI:** Bare-metal `io_uring` / `AF_XDP` wire-to-wire `p99.99` soak tests (sandboxed/privileged), multi-socket NUMA testing, and secondary/experimental subsystems.
+
+---
+
 ## Documentation
 
 *   **[Documentation Portal](./index.md)**: Detailed architectural deep-dives, API references, and design rationales.
