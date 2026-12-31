@@ -773,7 +773,22 @@ Measured back-to-back on the exact same machine, pinned physical cores `0` and `
 
 *(OpenSSL 3.5.6 caches `H` and `H¹..H¹⁶` across calls and uses hand-tuned AVX-512 assembly; SlabFlux recomputes `H` and `H¹..H¹⁶` inside every `encrypt_in_place` call.)*
 
-### 3. Comparative Methodology, Scope & Reproduction Commands
+### 3. SlabFlux vs. `rigtorp::SPSCQueue` (Same Binary, Cores `0` & `1`, `200K` RTT + `5M` One-Way)
+
+Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0` and `1`, identical `20,000` warmup, identical checksum sink (`12520202610000`), `g++ 14.2.0 -O3 -march=native`:
+
+| Metric | SlabFlux `spsc_ring_conduit` | `rigtorp::SPSCQueue` | Higher/Lower Is Better |
+| :--- | ---: | ---: | :--- |
+| **Mean RTT** | **81.9 ns** | 85.7 ns | Lower — **SlabFlux** (-4.4%) |
+| **p50 RTT** | **80 ns** | 81 ns | Lower — **SlabFlux** (-1 ns) |
+| **p99 RTT** | **110 ns** | **110 ns** | Lower — **Tie** |
+| **p99.9 RTT** | **130 ns** | 190 ns | Lower — **SlabFlux** (-31.6%) |
+| **Max RTT** | 27,389 ns | **15,528 ns** | Lower — **`rigtorp`** *(un-isolated OS jitter)* |
+| **One-Way Throughput (5M ops)** | 588.13 M/s (`8.5 ms`) | **1,261.77 M/s (`4.0 ms`)** | Higher — **`rigtorp`** (~2.1× faster single-item) |
+
+*(Note: For burst workloads, `slabflux::core::spsc_conduit` batch-64 measured **3.51–3.67 G/s** in `spsc_hft_bench.cpp`.)*
+
+### 4. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
