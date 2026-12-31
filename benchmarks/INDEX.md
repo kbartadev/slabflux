@@ -881,17 +881,17 @@ Measured on the same machine (`taskset -c 0,1`), off-heap `ByteBuffer.allocateDi
 
 *(Scope note: Agrona's `OneToOneRingBuffer` frames variable-length typed messages with 8-byte record headers for cross-process shared-memory IPC in Aeron, running on OpenJDK 21. SlabFlux's `spsc_ring_conduit` is a fixed-type native C++20 SPSC ring buffer.)*
 
-### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser`, `uWebSockets`, `nodejs/llhttp` v9.2.1, `Boost.Beast` & `nodejs/http-parser` (Core `0`)
+### 10. SlabFlux `baremetal_parser` vs. `h2o/picohttpparser`, `uWebSockets`, `nodejs/llhttp` v9.2.1, `Boost.Beast`, `nodejs/http-parser` & `Netty 4.1.115` (Core `0`)
 
-Measured on the exact same Zen 5 core (`-O3 -march=native`), `100%` valid parse count verified:
+Measured on the exact same Zen 5 core (`-O3 -march=native` / OpenJDK 21 C2 JIT warmed up), `100%` valid parse count verified:
 
-| Request | SlabFlux (AVX-512+AVX2) | `picohttpparser` | `uWebSockets` | `llhttp` v9.2.1 | `Boost.Beast` | `http-parser` |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Short API (`95 B`, 3h)** | **18.82–19.43 ns** (`53.1 M/s`) | 25.93 ns (**1.38×**) | 39.99 ns (**2.12×**) | 52.32 ns (**2.78×**) | 85.72 ns (**4.5×**) | 107.80 ns (**5.7×**) |
-| **Medium API (`295 B`, 7h)** | **36.28–37.02 ns** (`27.6 M/s`) | 54.73 ns (**1.51×**) | 75.81 ns (**2.09×**) | 107.70 ns (**2.97×**) | 213.98 ns (**5.9×**) | 299.76 ns (**8.3×**) |
-| **Browser (`786 B`, 15h incl. JWT)** | **85.28–86.26 ns** (`11.7 M/s`, **`8.58 GiB/s`**) | 115.99 ns (**1.36×**) | 138.19 ns (**1.60×**) | 243.87 ns (**2.83×**) | 577.10 ns (**6.7×**) | 651.40 ns (**7.6×**) |
+| Request | SlabFlux (AVX-512+AVX2) | `picohttpparser` | `uWebSockets` | `llhttp` v9.2.1 | `Boost.Beast` | `http-parser` | `Netty 4.1.115` (JVM) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Short API (`95 B`, 3h)** | **18.82–19.43 ns** (`53.1 M/s`) | 25.93 ns (**1.38×**) | 39.99 ns (**2.12×**) | 52.32 ns (**2.78×**) | 85.72 ns (**4.5×**) | 107.80 ns (**5.7×**) | 514.59 ns (**27.3×**) |
+| **Medium API (`295 B`, 7h)** | **36.28–37.02 ns** (`27.6 M/s`) | 54.73 ns (**1.51×**) | 75.81 ns (**2.09×**) | 107.70 ns (**2.97×**) | 213.98 ns (**5.9×**) | 299.76 ns (**8.3×**) | 796.30 ns (**21.9×**) |
+| **Browser (`786 B`, 15h incl. JWT)** | **85.28–86.26 ns** (`11.7 M/s`, **`8.58 GiB/s`**) | 115.99 ns (**1.36×**) | 138.19 ns (**1.60×**) | 243.87 ns (**2.83×**) | 577.10 ns (**6.7×**) | 651.40 ns (**7.6×**) | 1,055.07 ns (**12.2×**) |
 
-*(Optimization note: Fused single-load AVX-512 (64 B) and AVX2 (32 B) fast paths parse `METHOD` + `URI` + `HTTP/1.1\r\n` and header lines (`:` + `\n` + RFC token-char `[33..126]` validation) in a single vector register load, removing redundant per-transition `internal_state` stores. Verified under ASan+UBSan on both AVX-512/AVX2 and SSE4.2 paths. `nodejs/llhttp` and `nodejs/http-parser` ran with no-op callbacks; `Boost.Beast` ran `request_parser<empty_body>` with zero-copy `asio::buffer`; `uWebSockets::HttpParser` ran `consumePostPadded` with 64 B post-padding and no-op handlers.)*
+*(Optimization note: Fused single-load AVX-512 (64 B) and AVX2 (32 B) fast paths parse `METHOD` + `URI` + `HTTP/1.1\r\n` and header lines (`:` + `\n` + RFC token-char `[33..126]` validation) in a single vector register load, removing redundant per-transition `internal_state` stores. Verified under ASan+UBSan on both AVX-512/AVX2 and SSE4.2 paths. `nodejs/llhttp` and `nodejs/http-parser` ran with no-op callbacks; `Boost.Beast` ran `request_parser<empty_body>` with zero-copy `asio::buffer`; `uWebSockets::HttpParser` ran `consumePostPadded` with 64 B post-padding; `Netty 4.1.115.Final` ran `HttpRequestDecoder` inside `EmbeddedChannel` with retained direct `ByteBuf` slices and `50,000` warmup iterations.)*
 
 ### 11. Comparative Methodology, Scope & Reproduction Commands
 
