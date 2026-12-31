@@ -816,7 +816,22 @@ Both queues instantiated with capacity `65536` (`uint64_t`), pinned to cores `0`
 | **Max RTT** | 172,129 ns | **17,703 ns** | Lower — **Boost** *(un-isolated OS jitter)* |
 | **One-Way Throughput (5M ops)** | **557.14 M/s (`9.0 ms`)** | 431.10 M/s (`11.6 ms`) | Higher — **SlabFlux** (+29.2%) |
 
-### 6. Comparative Methodology, Scope & Reproduction Commands
+### 6. SlabFlux vs. LMAX Disruptor 4.0.0 (`com.lmax:disruptor:4.0.0`, OpenJDK 21, `taskset -c 0,1`)
+
+Measured back-to-back on the same machine (`taskset -c 0,1`), identical ring capacity (`65536`), `ProducerType.SINGLE`, `BusySpinWaitStrategy`, warmed up for C2 JIT (`50,000` RTT warmup, `3 × 1M` throughput warmup), exact checksum verified (`12500002500000`):
+
+| Metric | SlabFlux `spsc_ring_conduit` (C++20) | LMAX Disruptor 4.0.0 (JVM) | Ratio |
+| :--- | ---: | ---: | :--- |
+| **Mean RTT** | **79.9 ns** | 217.4 ns | **SlabFlux 2.7× faster** |
+| **p50 RTT** | **80 ns** | 120 ns | **SlabFlux 1.5× faster** |
+| **p99 RTT** | **101 ns** | 261 ns | **SlabFlux 2.6× faster** |
+| **p99.9 RTT** | **121 ns** | 330 ns | **SlabFlux 2.7× faster** |
+| **Max RTT** | **43,771 ns** | 4,490,106 ns (4.49 ms) | **SlabFlux 102.6× lower** *(JVM/OS jitter)* |
+| **One-Way Throughput (5M ops)** | **894.91 M/s** (`5.6 ms`) *(peak `1,305.35 M/s`)* | 129.11 M/s (`38.7 ms`) | **SlabFlux 6.9× faster** |
+
+*(Scope note: LMAX Disruptor 4.0.0 runs on OpenJDK 21 with object-backed `LongEvent` slots and `SequenceBarrier` supporting multi-consumer fan-out dependency graphs, whereas `spsc_ring_conduit` is a bare native C++20 SPSC ring buffer. Variance note: in this rerun `rigtorp::SPSCQueue` measured `1,262.12 M/s` vs. SlabFlux `894.91 M/s` one-way while SlabFlux led RTT `79.9 vs. 85.1 ns` mean / `121 vs. 270 ns` p99.9.)*
+
+### 7. Comparative Methodology, Scope & Reproduction Commands
 
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
