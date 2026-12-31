@@ -127,8 +127,8 @@ namespace slabflux::bridge {
          * @return T* of the next event, or nullptr if none available.
          */
         [[nodiscard]] SLAB_HOT T* poll() noexcept {
-            SLAB_FLAT_PATH
             std::size_t idx = next_; // Start from the last successful position
+            SLAB_FLAT_PATH
             for (std::size_t i = 0; i < NumInputs; ++i) {
                 T* raw_ptr = nullptr;
                 

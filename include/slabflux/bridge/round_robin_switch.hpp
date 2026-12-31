@@ -128,9 +128,9 @@ namespace slabflux::bridge {
          * @return true if successfully queued, false if all targets are full.
          */
         SLAB_HOT bool route(T* raw_ptr) noexcept {
-            SLAB_FLAT_PATH
             if (!raw_ptr) return false;
             std::size_t idx = next_; // Start from the last successful position
+            SLAB_FLAT_PATH
             for (std::size_t i = 0; i < NumOutputs; ++i) {
                 // Optimized Switching: Conditional subtraction instead of modulo
                 if (outputs_[idx].push_fn && outputs_[idx].push_fn(outputs_[idx].conduit_ptr, raw_ptr)) {

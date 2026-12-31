@@ -194,7 +194,7 @@ namespace slabflux::core {
      * @details The 'section' attribute guarantees that the linker places all
      * hot functions next to each other, minimizing I-Cache misses.
      */
-    SL_ALIGN SL_SECTION_HOT SLAB_HOT
+    SL_SECTION_HOT SLAB_HOT
     void critical_path_step(auto& engine, auto& ingress, auto& journal) {
         // 1. Ingress polling - Branchless check for new frames
         auto* frame = ingress.poll_next();

@@ -112,7 +112,7 @@ namespace slabflux::compute {
      * @details Marked as SLAB_LEAF to ensure the CPU never has to worry
      * about re-entrancy or hidden stack spills.
      */
-    SLAB_LEAF SLAB_PURE
+    SLAB_PURE SLAB_LEAF
         inline double calculate_midpoint(double bid, double ask) noexcept {
         return (bid + ask) * 0.5;
     }

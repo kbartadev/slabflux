@@ -19,13 +19,16 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <string>
 #include <thread>
 #include <vector>
 
 #include "slabflux/ai/deterministic_ai_core.hpp"
+#include "slabflux/core/mpmc_conduit.hpp"
 #include "slabflux/core/mpmc_sharded_conduit.hpp"
 #include "slabflux/core/spsc_ring_conduit.hpp"
 #include "slabflux/core/string_service.hpp"
@@ -38,6 +41,20 @@
 
 using namespace slabflux::core;
 using namespace slabflux::security;
+
+static std::atomic<bool> g_forbid_alloc{false};
+static std::atomic<uint64_t> g_alloc_violations{0};
+
+void* operator new(std::size_t size) {
+    if (g_forbid_alloc.load(std::memory_order_relaxed)) {
+        g_alloc_violations.fetch_add(1, std::memory_order_relaxed);
+    }
+    void* p = std::malloc(size ? size : 1);
+    if (!p) throw std::bad_alloc();
+    return p;
+}
+void operator delete(void* p) noexcept { std::free(p); }
+void operator delete(void* p, std::size_t) noexcept { std::free(p); }
 
 namespace {
 
@@ -268,6 +285,90 @@ void test_math_and_ai() {
     std::printf("[PASS] math::fast_div exactness + ai::sigmoid (max_err=%.5f)\n", max_err);
 }
 
+void test_exhaustion_and_zero_alloc_hot_path() {
+    // 1. SPSC full/empty exhaustion & clean recovery
+    spsc_ring_conduit<uint64_t, 8> q;
+    uint64_t out = 0;
+    require(!q.try_pop(out), "empty queue must reject try_pop");
+    size_t pushed = 0;
+    while (q.try_push(pushed + 1)) ++pushed;
+    require(pushed >= 7 && pushed <= 8, "unexpected ring capacity");
+    require(!q.try_push(999), "full queue must reject try_push");
+    for (size_t i = 0; i < pushed; ++i) {
+        require(q.try_pop(out) && out == i + 1, "exhaustion recovery FIFO mismatch");
+    }
+    require(!q.try_pop(out), "drained queue must reject try_pop");
+
+    // 2. Zero heap allocation trap on hot paths
+    alignas(16) const uint8_t raw_key[16] = {1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16};
+    alignas(16) __m128i rk[11];
+    aes_gcm_hardware::expand_key(raw_key, rk);
+    const uint8_t iv[12] = {0};
+    alignas(64) char buf[1024 + 16] = {0};
+    uint8_t digest[32];
+    slabflux::dist::causal_sequencer seq;
+    slabflux::dist::network_packet pkt{0};
+
+    g_alloc_violations.store(0, std::memory_order_relaxed);
+    g_forbid_alloc.store(true, std::memory_order_release);
+
+    for (uint64_t i = 0; i < 1000; ++i) {
+        require(q.try_push(i), "zero-alloc push");
+        require(q.try_pop(out) && out == i, "zero-alloc pop");
+    }
+    aes_gcm_hardware::encrypt_in_place(rk, iv, 1, buf, 1024);
+    require(aes_gcm_hardware::decrypt_in_place(rk, iv, 1, buf, 1024 + 16) == 1024, "zero-alloc gcm");
+    sha256_state st;
+    st.update(reinterpret_cast<const uint8_t*>(buf), 128);
+    st.finalize(digest);
+    hmac_sha256_hardware::compute(raw_key, 16, reinterpret_cast<const uint8_t*>(buf), 64, digest);
+    require(seq.push_and_align(&pkt) == &pkt, "zero-alloc sequencer");
+
+    g_forbid_alloc.store(false, std::memory_order_release);
+    require(g_alloc_violations.load(std::memory_order_relaxed) == 0, "hot path allocated heap memory!");
+    std::puts("[PASS] exhaustion recovery + zero post-ignition heap allocations");
+}
+
+void test_mpmc_conduit() {
+    static constexpr uint64_t PER_PROD = 50'000;
+    static constexpr uint64_t NUM_PROD = 2;
+    static constexpr uint64_t TOTAL = PER_PROD * NUM_PROD;
+    mpmc_conduit<uint64_t, 4096> q;
+    std::atomic<uint64_t> popped{0};
+    std::atomic<uint64_t> sum_in{0};
+    std::atomic<uint64_t> sum_out{0};
+
+    std::vector<std::thread> threads;
+    for (uint64_t p = 0; p < NUM_PROD; ++p) {
+        threads.emplace_back([&, p]() {
+            uint64_t local = 0;
+            for (uint64_t i = 1; i <= PER_PROD; ++i) {
+                uint64_t v = p * PER_PROD + i;
+                while (!q.try_push(v)) {}
+                local += v;
+            }
+            sum_in.fetch_add(local, std::memory_order_relaxed);
+        });
+    }
+    for (uint64_t c = 0; c < NUM_PROD; ++c) {
+        threads.emplace_back([&]() {
+            uint64_t local = 0;
+            while (popped.load(std::memory_order_relaxed) < TOTAL) {
+                uint64_t v = 0;
+                if (q.try_pop(v)) {
+                    local += v;
+                    popped.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
+            sum_out.fetch_add(local, std::memory_order_relaxed);
+        });
+    }
+    for (auto& t : threads) t.join();
+    require(popped.load() == TOTAL, "mpmc_conduit count mismatch");
+    require(sum_in.load() == sum_out.load(), "mpmc_conduit sum conservation failed");
+    std::puts("[PASS] mpmc_conduit 4-thread sum conservation (100,000 items)");
+}
+
 } // namespace
 
 int main() {
@@ -278,6 +379,8 @@ int main() {
     test_spsc_ring_fifo();
     test_causal_sequencer_and_saga();
     test_mpmc_sharded_conduit();
+    test_mpmc_conduit();
     test_math_and_ai();
+    test_exhaustion_and_zero_alloc_hot_path();
     return 0;
 }

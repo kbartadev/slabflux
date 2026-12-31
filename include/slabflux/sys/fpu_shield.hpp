@@ -96,7 +96,6 @@ public:
         asm volatile("ldmxcsr %0" : : "m"(original_mxcsr_) : "memory");
     }
     
-private:
     // Static method to engage FPU shield (non-RAII usage)
     static SLAB_FORCE_INLINE void engage() noexcept {
         uint32_t mxcsr_val = fpu_control_word::MXCSR_FTZ_DAZ_ON;
