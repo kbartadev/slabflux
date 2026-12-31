@@ -1,4 +1,4 @@
-# SlabFlux Net: Wire Protocol (`slabflux/net/wire_protocol.hpp`)
+# SlabFlux Net: Wire Protocol (`slabflux/transport/wire_protocol.hpp`)
 
 ## 1. Architectural Justification
 To interoperate with external systems, internal deterministic state must be mapped to standardized network bytes. The `wire_protocol` serves as the primary serialization interface, executing branchless, zero-copy transcriptions of abstract C++ contexts into contiguous PCIe binary frames.

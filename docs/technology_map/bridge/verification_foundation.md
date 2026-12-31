@@ -1,5 +1,7 @@
 # Foundation: Formal Verification Architecture (`slabflux/bridge/verification.hpp`)
 
+> **Header status:** No `slabflux/bridge/verification.hpp` header is currently present in `include/`; this document captures the conceptual verification design.
+
 ## 1. Architectural Justification
 In an environment where execution graphs span dozens of namespaces and hardware boundaries, runtime testing is insufficient. The SlabFlux Verification suite is a hermetic compile-time boundary that mathematically enforces the absence of cycles, data races, and illegal phase crossings *before* a binary is ever emitted.
 

@@ -1,5 +1,4 @@
 # SlabFlux Core: Round-Robin Switch (`round_robin_switch.hpp`)
-# Round Robin Switch (`round_robin_switch.hpp`)
 
 ## 1. Architectural Overview
 The `round_robin_switch` is a highly optimized Fan-Out routing node. It deterministically shards high-frequency event streams (like market data ticks or AI stimuli) across a parallel array of downstream worker threads (e.g., `vector_lane_engine` instances) to achieve linear scaling.

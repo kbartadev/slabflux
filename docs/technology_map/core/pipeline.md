@@ -1,5 +1,4 @@
 # SlabFlux Core: Cartesian Dispatch Pipeline (`pipeline.hpp`)
-# Pipeline Integration Header (`pipeline.hpp`)
 
 ## 1. Architectural Overview
 The `pipeline` is a 7D Cartesian Dispatcher that evaluates holonomy path ordering over discrete Event Directed Acyclic Graphs (DAGs). It acts as the backbone routing mechanism for incoming network ticks, dispatching them to domain handlers with zero virtual function overhead.

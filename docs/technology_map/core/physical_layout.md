@@ -1,5 +1,4 @@
 # SlabFlux Core: Physical Layout (`physical_layout.hpp`)
-# Physical Layout (`physical_layout.hpp`)
 
 ## 1. Architectural Overview
 The `physical_layout` module provides the foundational compile-time invariants that govern the memory geometry of all hot-path data structures. It enforces strict alignment and padding rules to guarantee that C++ structs map perfectly to the underlying CPU cache architecture, eliminating False Sharing and cache-line splitting.

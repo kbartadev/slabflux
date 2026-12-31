@@ -1,4 +1,3 @@
-# SlabFlux I/O: uring_egress_stream (`slabflux/io/uring_egress_stream.hpp`)
 # SlabFlux I/O: io_uring Egress Stream (`slabflux/io/uring_egress_stream.hpp`)
 
 ## 1. Architectural Justification

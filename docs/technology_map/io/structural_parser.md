@@ -1,5 +1,7 @@
 # SlabFlux I/O: Structural Parser (`slabflux/io/structural_parser.hpp`)
 
+> **Header status:** No `slabflux/io/structural_parser.hpp` header is currently present in `include/`; see `slabflux/io/header_parser.hpp`, `slabflux/io/simd_parser.hpp`, and `slabflux/transport/` parsers.
+
 ## 1. Architectural Justification
 Provides deep protocol validation for complex or variable-length payloads without resorting to dynamic memory allocation.
 

@@ -1,4 +1,4 @@
-# Foundation: Error Arbiter (`slabflux/compute/error_arbiter.hpp`)
+# Foundation: Error Arbiter (`slabflux/rte/error_arbiter.hpp`)
 
 ## 1. Architectural Justification
 Standard applications `throw` exceptions, which unwind the stack, invoke dynamic memory allocations, and break deterministic time budgets. The `error_arbiter` replaces exceptions with a wait-free, lock-free quarantine ring, ensuring the engine can survive massive data corruption events without stalling.

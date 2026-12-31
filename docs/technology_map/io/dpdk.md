@@ -1,5 +1,7 @@
 # SlabFlux I/O: DPDK Core (`slabflux/io/dpdk.hpp`)
 
+> **Header status:** Umbrella doc: no single `slabflux/io/dpdk.hpp` exists in `include/`; concrete headers are `slabflux/io/dpdk_ingress.hpp`, `slabflux/io/dpdk_egress.hpp`, and `slabflux/io/dpdk_duplex.hpp`.
+
 ## 1. Architectural Justification
 Provides the foundational initialization and memory management for extreme-throughput, kernel-bypassed networking on specialized hardware (e.g., Mellanox, Intel E810). It abstracts the complexities of the DPDK framework, aligning its capabilities with the strict determinism of the SlabFlux execution core.
 

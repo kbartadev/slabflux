@@ -1,5 +1,4 @@
 # SlabFlux Core: Offset Pointers (`offset_ptr.hpp`)
-# Offset Pointer (`offset_ptr.hpp`)
 
 ## 1. Architectural Overview
 In multi-process architectures leveraging Inter-Process Communication (IPC) via shared memory (e.g., `/dev/shm`), raw C++ pointers (`T*`) are lethally dangerous. Because of Address Space Layout Randomization (ASLR), a shared memory segment will be mapped to entirely different virtual addresses in Process A and Process B.

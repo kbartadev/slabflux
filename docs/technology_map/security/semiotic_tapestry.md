@@ -1,5 +1,7 @@
 # Foundation: Semiotic Tapestry (`slabflux/security/semiotic_tapestry.hpp`)
 
+> **Header status:** No `slabflux/security/semiotic_tapestry.hpp` header is currently present in `include/`; this document captures the conceptual telemetry design.
+
 ## 1. Architectural Justification
 In a zero-branch deterministic mesh, treating every micro-anomaly (like a single dropped packet) as a fatal error leads to catastrophic availability loss, while ignoring them entirely invites systemic collapse. The `semiotic_tapestry` acts as a macro-telemetry fabric, mathematically translating isolated Teleological Agnosia events (frays) into systemic situational awareness without stalling the active execution core.
 

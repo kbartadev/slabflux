@@ -1,5 +1,7 @@
 # Foundation: Bimodal Integrity Shield (`slabflux/security/bimodal_integrity_shield.hpp`)
 
+> **Header status:** No `slabflux/security/bimodal_integrity_shield.hpp` header is currently present in `include/`; see `slabflux/net/bimodal_shield_wiring.hpp` and `slabflux/core/integrity_guard.hpp`.
+
 ## 1. Architectural Justification
 Combining two completely orthogonal hardware integrity mechanisms—Symplectic Resonance Fencing (SRF) and Autologous Conflict Isomorphism (ACI)—would traditionally double the CPU cycle overhead. The `bimodal_integrity_shield` solves this by deploying the mechanisms asymmetrically across the thread topology, achieving absolute mathematical security with zero added latency.
 

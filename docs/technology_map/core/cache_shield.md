@@ -1,5 +1,4 @@
 # SlabFlux Core: Cache Shield (`cache_shield.hpp`, `hot_path_alignment.hpp`)
-# Cache Shield (`cache_shield.hpp`)
 
 ## 1. Architectural Overview
 At nanosecond latencies, the physical geometry of C++ structures in memory is more critical than the algorithms operating on them. The `cache_shield` and associated alignment headers enforce strict spatial rules across the entire codebase to protect L1/L2 cache coherency.

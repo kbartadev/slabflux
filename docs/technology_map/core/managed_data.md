@@ -1,5 +1,4 @@
 # SlabFlux Core: Managed Data (`managed_data.hpp`)
-# Managed Data RAII Wrapper (`managed_data.hpp`)
 
 ## 1. Architectural Overview
 In a zero-allocation framework, relying on manual `malloc` and `free` (or raw pointer tracking) leads to inevitable memory leaks and Use-After-Free fatal crashes. The `managed_data<T>` wrapper provides deterministically bounded, RAII-compliant memory ownership exclusively tailored for the lock-free `spsc_pool` and `mpmc_pool` ecosystems.

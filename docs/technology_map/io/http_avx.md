@@ -1,4 +1,4 @@
-# SlabFlux I/O: http_avx (`slabflux/io/http_avx.hpp`)
+# SlabFlux I/O: http_avx (`slabflux/transport/http_avx.hpp`)
 
 ## 1. Architectural Justification
 The `http_avx` component transforms standard text-based parsing into a deterministic, high-velocity pipeline. It replaces conventional byte-by-byte scalar string loops with a branchless state machine powered by Advanced Vector Extensions (AVX2/AVX-512), designed to extract HTTP/1.1 or REST payload boundaries in single-digit processor cycles.

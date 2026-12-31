@@ -3,5 +3,5 @@
 ## 1. Wire Serialization & Transport
 - [Blueprint: Transport](./blueprint_transport.md)
 - [Foundation: Transport](./foundation_transport.md)
-- [Technology Map](./TECHNOLOGY_MAP.md)
-- [Reference Architecture](./REFERENCE.md)
+
+For wire-level HTTP/JSON parsers and producers, see the [Transport Subsystem Index](../transport/transport.index.md).

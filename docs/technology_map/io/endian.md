@@ -1,4 +1,4 @@
-# SlabFlux I/O: Endian Math (`slabflux/io/endian.hpp`)
+# SlabFlux I/O: Endian Math (`slabflux/core/endian.hpp`)
 
 ## 1. Architectural Justification
 High-frequency protocol parsing requires constant conversions between Network Byte Order (Big Endian) and Host Byte Order (Little Endian). Standard library `ntohl()` functions lack vectorized scalability.

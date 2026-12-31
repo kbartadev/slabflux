@@ -1,4 +1,4 @@
-# Foundation: Hybrid Logical Clock (`slabflux/core/hlc_clock.hpp`)
+# Foundation: Hybrid Logical Clock (`slabflux/sys/hlc_clock.hpp`)
 
 ## 1. Architectural Justification
 In a distributed cluster, relying solely on physical wall-clocks (like NTP or PTP) to order transactions is mathematically unsafe due to inherent clock drift and network jitter. The `hlc_clock` provides an absolute, monotonically increasing temporal continuum that preserves causal boundaries independent of hardware drift.

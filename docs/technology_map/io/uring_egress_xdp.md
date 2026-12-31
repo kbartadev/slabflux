@@ -1,4 +1,3 @@
-# SlabFlux I/O: uring_egress_xdp (`slabflux/io/uring_egress_xdp.hpp`)
 # SlabFlux I/O: io_uring Egress XDP (`slabflux/io/uring_egress_xdp.hpp`)
 
 ## 1. Architectural Justification

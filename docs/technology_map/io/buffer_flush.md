@@ -1,4 +1,4 @@
-# SlabFlux I/O: Buffer Flush (`slabflux/io/buffer_flush.hpp`)
+# SlabFlux I/O: Buffer Flush (`slabflux/core/buffer_flush.hpp`)
 
 ## 1. Architectural Justification
 Hardware memory consistency guard. In cross-core and core-to-device communications, ensuring that memory writes hit global visibility in the correct order is paramount.

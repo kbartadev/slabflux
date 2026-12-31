@@ -1,5 +1,7 @@
 # SlabFlux Core: Branchless Engine (`slabflux/core/branchless_engine.hpp`)
 
+> **Header status:** No `slabflux/core/branchless_engine.hpp` header is currently present in `include/`; see `slabflux/compute/engine.hpp` and `slabflux/compute/vector_lane_engine.hpp` for related execution engines.
+
 ## 1. Architectural Justification
 The `branchless_engine` is the sovereign deterministic compute matrix of SlabFlux. It processes high-frequency trading logic and state transitions without incurring branch prediction misprediction penalties that plague traditional execution loops.
 

@@ -1,5 +1,7 @@
 # SlabFlux Net: Transport (`slabflux/net/transport.hpp`)
 
+> **Header status:** Umbrella doc: no single `slabflux/net/transport.hpp` exists in `include/`; concrete transport headers live under `slabflux/transport/`.
+
 ## 1. Architectural Justification
 The `transport` module strictly defines the geometric memory layout and padding boundaries necessary to safely move network payloads across multi-core execution environments. It guarantees structural immunity to L1 CPU cache inefficiencies.
 

@@ -1,4 +1,4 @@
 # SLABFLUX Algorithms Technology Map: Index
 
 ## 1. Mathematical Primitives
-- [Fast ATOI Docs](./fast_atoi.md) | [Blueprint](./blueprint_fast_atoi.md) | [Foundation](./foundation_fast_atoi.md)
+- No algorithm-specific documents are currently populated (previously linked `fast_atoi` placeholder files were empty and removed). See [Math Subsystem Index](../math/math.index.md) and [HW Subsystem Index](./hw.index.md) for related docs.

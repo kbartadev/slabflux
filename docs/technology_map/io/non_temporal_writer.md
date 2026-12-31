@@ -1,4 +1,4 @@
-# SlabFlux I/O: Non-Temporal Writer (`slabflux/io/non_temporal_writer.hpp`)
+# SlabFlux I/O: Non-Temporal Writer (`slabflux/core/non_temporal_writer.hpp`)
 
 ## 1. Architectural Justification
 Writes large sequential streams of data (such as network journals or PCAP captures) without polluting the L1/L2/L3 CPU caches, preserving cache space for the deterministic execution algorithms.

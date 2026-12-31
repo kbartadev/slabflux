@@ -1,5 +1,7 @@
 # Foundation: Trivial Serializer (`slabflux/core/trivial_serializer.hpp`)
 
+> **Header status:** No `slabflux/core/trivial_serializer.hpp` header is currently present in `include/`; this document captures the conceptual zero-copy serialization design.
+
 ## 1. Architectural Justification
 In deterministic environments, serialization frameworks like Protobuf or JSON introduce devastating dynamic memory allocations and CPU branching. The `trivial_serializer` is a mathematically guaranteed zero-overhead encoding mechanism utilizing raw C++ structural layouts.
 

@@ -1,5 +1,7 @@
 # Foundation: AVX-512 Search Backend (`slabflux/compute/avx512_search_backend.hpp`)
 
+> **Header status:** No `slabflux/compute/avx512_search_backend.hpp` header is currently present in `include/`; this document captures the conceptual lookup design.
+
 ## 1. Architectural Justification
 Finding a specific order or instrument in a state matrix traditionally relies on Hash Maps or Binary Trees, both of which involve unpredictable memory chasing (pointer chasing) that destroys performance. The `avx512_search_backend` uses dense, parallelized silicon logic for memory lookups.
 

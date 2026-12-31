@@ -1,5 +1,7 @@
 # SlabFlux Net: Generic Gateway (`slabflux/net/gateway.hpp`)
 
+> **Header status:** Umbrella doc: no single `slabflux/net/gateway.hpp` exists in `include/`; concrete gateway headers include `slabflux/net/demux_gateway.hpp`, `slabflux/net/tcp_gateway.hpp`, `slabflux/net/public_tcp_gateway.hpp`, and `slabflux/core/event_gateway.hpp`.
+
 ## 1. Architectural Justification
 Provides the foundational contract for network routing nodes, establishing strict memory and execution bounds that all protocol-specific gateways (e.g., FIX, FAST, ITCH) must implement.
 

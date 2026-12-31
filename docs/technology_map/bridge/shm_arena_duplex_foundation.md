@@ -1,4 +1,4 @@
-# Foundation: SHM Arena Duplex (`slabflux/bridge/shm_arena_duplex.hpp`)
+# Foundation: SHM Arena Duplex (`slabflux/io/shm_arena_duplex.hpp`)
 
 ## 1. Architectural Justification
 When sharing complex graph data or ASTs across the `/dev/shm` boundary between two Linux processes, Address Space Layout Randomization (ASLR) guarantees that absolute pointers will fail, leading to segmentation faults. The Arena Duplex provides mathematical pointer relativization, neutralizing ASLR without serialization loops.

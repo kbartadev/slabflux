@@ -1,5 +1,7 @@
 # SlabFlux I/O: Hardware Auxiliary (`slabflux/io/hardware_aux.hpp`)
 
+> **Header status:** No `slabflux/io/hardware_aux.hpp` header is currently present in `include/`; see `slabflux/core/hardware_topology.hpp`, `slabflux/core/hardware_barrier.hpp`, and `slabflux/io/hardware_shaper.hpp`.
+
 ## 1. Architectural Justification
 To achieve true determinism and microsecond-level predictability, the operating system's default behavior must be suppressed. The `hardware_aux` module provides a privileged C++ API for silicon-level system isolation, ensuring the deterministic engine is never interrupted by the OS scheduler.
 

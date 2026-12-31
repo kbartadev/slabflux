@@ -1,5 +1,7 @@
 # SlabFlux HW: Cache Demotion (`slabflux/hw/cache_demotion.hpp`)
 
+> **Header status:** No `slabflux/hw/cache_demotion.hpp` header is currently present in `include/`; see `slabflux/core/cache_shield.hpp` and `slabflux/sys/cache_partitioner.hpp` for related cache-control headers.
+
 ## 1. Architectural Justification
 Modern CPU caches utilize LRU (Least Recently Used) policies. In high-throughput network applications, processing a massive burst of incoming data can accidentally evict critical application state (like pricing matrices) from the L1 cache. The cache demotion toolkit explicitly prevents this cache thrashing.
 

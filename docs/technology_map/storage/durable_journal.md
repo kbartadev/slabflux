@@ -1,4 +1,4 @@
-# Foundation: Durable Journal (`slabflux/storage/durable_journal.hpp`)
+# Foundation: Durable Journal (`slabflux/io/durable_journal.hpp`)
 
 ## 1. Architectural Justification
 The `durable_journal` provides an ultra-low latency, zero-copy Write-Ahead Log (WAL) to NVMe block devices. It is the persistence anchor that ensures no acknowledged event is ever lost, without forcing the hot path to yield to OS storage drivers or Page Caches.

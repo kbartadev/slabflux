@@ -1,4 +1,4 @@
-# SlabFlux Net: TCP Stream Defragmenter (`slabflux/net/tcp_stream_defragmenter.hpp`)
+# SlabFlux Net: TCP Stream Defragmenter (`slabflux/transport/tcp_stream_defragmenter.hpp`)
 
 ## 1. Architectural Justification
 Unlike UDP datagrams, TCP arrives as an unstructured, fragmented byte stream. The `tcp_stream_defragmenter` is a zero-allocation sliding-window engine that scans overlapping, chaotic network segments and reconstructs logical application frames cleanly.

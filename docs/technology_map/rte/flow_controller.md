@@ -1,5 +1,4 @@
 # SlabFlux RTE: Flow Controller (`flow_controller.hpp`)
-# Flow Controller (`flow_controller.hpp`)
 
 ## 1. Architectural Overview
 In an asynchronous event-driven system, if the network ingress loop processes packets faster than the compute logic can execute them, lock-free conduits will silently absorb the traffic until they reach physical saturation. This phenomenon (Buffer Bloat) destroys deterministic latency guarantees.
