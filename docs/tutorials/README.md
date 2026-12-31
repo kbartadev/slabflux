@@ -41,7 +41,7 @@ Swap `-fsanitize=address,undefined` for `-fsanitize=thread` to prove **zero data
 - **Hot Path (30 min) — Break 500M msg/s Cross-Core:**  
   Read [`tut.1.7.lockfree_conduit_topologies.md`](./tut.1.7.lockfree_conduit_topologies.md) and [`tut.4.4.numa_affinity_laws.md`](./tut.4.4.numa_affinity_laws.md), then run `benchmarks/spsc_hft_bench.cpp` to see `_mm_pause()` and core pinning drop RTT to **69.7 ns**.
 - **Silicon Mastery — SIMD, Crypto & Durability:**  
-  Dive into [`tut.3.1.vector_lanes.md`](./tut.3.1.vector_lanes.md), [`tut.5.2.durable_journaling.md`](./tut.5.2.durable_journaling.md), and [`tut.8.5.sub_nanosecond_timekeeping.md`](./tut.8.5.sub_nanosecond_timekeeping.md). Inspect [`include/slabflux/security/aes_gcm_hardware.hpp`](../../include/slabflux/security/aes_gcm_hardware.hpp) to see how 4-ZMM VAES+VPCLMULQDQ achieves **18.77 GiB/s**.
+  Dive into [`tut.3.1.vector_lanes.md`](./tut.3.1.vector_lanes.md), [`tut.3.5.vaes_aes_gcm_optimization.md`](./tut.3.5.vaes_aes_gcm_optimization.md) (1.33 → **18.77 GiB/s** AES-128-GCM lab), [`tut.5.2.durable_journaling.md`](./tut.5.2.durable_journaling.md), and [`tut.8.5.sub_nanosecond_timekeeping.md`](./tut.8.5.sub_nanosecond_timekeeping.md).
 
 ---
 

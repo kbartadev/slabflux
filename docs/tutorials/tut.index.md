@@ -88,6 +88,10 @@ This index provides a structured path for engineers to master the deterministic 
 - **File:** [`tut.3.4.snapshot_engines_theory.md`](./tut.3.4.snapshot_engines_theory.md)
 - **Focus:** Context vault snapshots, preallocated slots, async persistence and replay.
 
+### 3.5. Chasing 18.77 GiB/s: AES-128-GCM with VAES & VPCLMULQDQ
+- **File:** [`tut.3.5.vaes_aes_gcm_optimization.md`](./tut.3.5.vaes_aes_gcm_optimization.md)
+- **Focus:** 14.1× verified speedup from 1-block scalar AES-NI to 256B 4-ZMM stitched VAES + VPCLMULQDQ, Horner-8/16 GHASH, and UBSan-clean nonce handling.
+
 ## Track 4: Hardware Isomorphism & Telemetry
 
 ### 4.1. Systolic Dataflow (SSDS) Offload
