@@ -19,7 +19,7 @@ When the Active node faults, the Passive node transitions instantly. Because the
 ### Hands-On: Managing the State Machine
 
 ```cpp
-#include "slabflux/core/failover_orchestrator.hpp"
+#include "slabflux/orchestration/failover_orchestrator.hpp"
 #include "slabflux/workflow/state_machine.hpp"
 #include "slabflux/core/pipeline.hpp"
 #include <iostream>

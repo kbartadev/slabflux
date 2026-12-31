@@ -39,7 +39,7 @@ SLABFLUX provides the `hardware_topology` interface to guarantee that your memor
 
 void initialize_numa_aware_system() {
     // 1. Pin the current thread to a specific CPU core (e.g., Core 4)
-    slabflux::core::hardware_topology::pin_thread_to_core(4);
+    slabflux::core::hardware_topology::pin_thread(4);
     
     // 2. Instruct the OS to allocate the pool strictly on the local NUMA node
     slabflux::core::hardware_topology::enforce_local_numa_allocation();

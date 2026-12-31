@@ -26,7 +26,7 @@ struct alignas(512) AuditRecord {
 };
 
 struct ExecutionJournaler {
-    slabflux::core::durable_journal* journal;
+    slabflux::io::durable_journal* journal;
 
     void on(const AuditRecord& record) {
         // The durable_journal handles the O_DIRECT mapping.
@@ -38,7 +38,7 @@ struct ExecutionJournaler {
 
 int main() {
     // Instantiate the journal pointing to a pre-allocated block device or raw partition
-    slabflux::core::durable_journal main_journal("/dev/nvme0n1p2");
+    slabflux::io::durable_journal main_journal("/dev/nvme0n1p2");
     
     ExecutionJournaler journaler{&main_journal};
     slabflux::core::pipeline<ExecutionJournaler> pipe(journaler);
