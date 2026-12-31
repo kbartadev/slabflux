@@ -4,19 +4,25 @@
 
 cmake_minimum_required(VERSION 3.20)
 
-include(FetchContent)
+# Prefer system-installed Google Benchmark; fall back to FetchContent.
+find_package(benchmark QUIET)
+if(NOT benchmark_FOUND)
+    include(FetchContent)
 
-# Fetch Google Benchmark
-FetchContent_Declare(
-    googlebenchmark
-    URL https://github.com/google/benchmark/archive/refs/tags/v1.8.3.zip
-)
+    FetchContent_Declare(
+        googlebenchmark
+        URL https://github.com/google/benchmark/archive/refs/tags/v1.8.3.zip
+    )
 
-# Disable Google Benchmark�s own GTest tests
-set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
-set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+    # Disable Google Benchmark's own GTest tests
+    set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
 
-FetchContent_MakeAvailable(googlebenchmark)
+    FetchContent_MakeAvailable(googlebenchmark)
+endif()
+
+# Aggregate target to build all benchmarks at once
+add_custom_target(benchmarks)
 
 # -------------------------------------------------------------
 # Collect all benchmark .cpp files
@@ -52,6 +58,10 @@ foreach(BENCH_FILE ${SLABFLUX_BENCH_SOURCES})
     endif()
 
     target_compile_features(${BENCH_NAME} PRIVATE cxx_std_20)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_compile_options(${BENCH_NAME} PRIVATE -Wall -Wextra)
+    endif()
+    add_dependencies(benchmarks ${BENCH_NAME})
 
     # Scan the benchmark source and all headers for MOC annotations
     slabflux_generate_meta(${BENCH_NAME} "${BENCH_TARGET}_meta.hpp" "${BENCH_FILE}" ${ENGINE_HEADERS} ${BENCH_HEADERS})

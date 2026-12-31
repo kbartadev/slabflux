@@ -50,9 +50,11 @@ endif()
 # -------------------------------------------------------------
 # METADATA Generation Function for Downstream Users
 # -------------------------------------------------------------
-include(cmake/slabflux_meta.cmake)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/slabflux_meta.cmake")
+    include(cmake/slabflux_meta.cmake)
+endif()
 
-if(NOT SLABFLUX_ENABLE_META_COMPILER)
+if(NOT SLABFLUX_ENABLE_META_COMPILER OR NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/slabflux_meta.cmake")
     # Override the meta generation macro to generate a harmless dummy header.
     # This ensures perfect compatibility with OFF mode by preventing missing header errors.
     function(slabflux_generate_meta TARGET_NAME OUTPUT_HEADER)
@@ -200,12 +202,14 @@ endif()
 # set(BUILD_SHARED_LIBS OFF)
 
 # Embedding configuration into the binary (X-Macro or Resource Embedding)
-add_custom_command(
-    OUTPUT server_cert.o client_cert.o
-    COMMAND objcopy -I binary -O elf64-x86-64 -B i386 server_cert.der server_cert.o
-    COMMAND objcopy -I binary -O elf64-x86-64 -B i386 client_cert.der client_cert.o
-    DEPENDS server_cert.der client_cert.der
-)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/server_cert.der" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/client_cert.der")
+    add_custom_command(
+        OUTPUT server_cert.o client_cert.o
+        COMMAND objcopy -I binary -O elf64-x86-64 -B i386 server_cert.der server_cert.o
+        COMMAND objcopy -I binary -O elf64-x86-64 -B i386 client_cert.der client_cert.o
+        DEPENDS server_cert.der client_cert.der
+    )
+endif()
 # Note: Bind the generated objects to your target (e.g., target_sources(slabflux PRIVATE server_cert.o client_cert.o))
 
 # Final Flags

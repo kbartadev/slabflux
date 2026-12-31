@@ -1,0 +1,190 @@
+{
+  "context": {
+    "date": "2026-12-31T23:02:12+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_security_crypto_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4854,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [0.235352,0.383789,0.577637],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_SHA256_Hardware/64/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SHA256_Hardware/64/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 13547814,
+      "real_time": 5.1680591348472738e+01,
+      "cpu_time": 5.1660056301333924e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 1.2383759227610176e+09
+    },
+    {
+      "name": "BM_SHA256_Hardware/1024/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_SHA256_Hardware/1024/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1710854,
+      "real_time": 4.0896768923515560e+02,
+      "cpu_time": 4.0895062348978945e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 2.5038652855805488e+09
+    },
+    {
+      "name": "BM_SHA256_Hardware/16384/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_SHA256_Hardware/16384/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 114226,
+      "real_time": 6.1290773466688088e+03,
+      "cpu_time": 6.1288781275716537e+03,
+      "time_unit": "ns",
+      "bytes_per_second": 2.6731592821070862e+09
+    },
+    {
+      "name": "BM_AES128_KeyExpand/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AES128_KeyExpand/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 691821371,
+      "real_time": 1.0087259547811598e+00,
+      "cpu_time": 1.0087017939201528e+00,
+      "time_unit": "ns",
+      "items_per_second": 9.9134952883902657e+08
+    },
+    {
+      "name": "BM_AES128_GCM_Encrypt/64/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AES128_GCM_Encrypt/64/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 12707547,
+      "real_time": 5.5119725230911769e+01,
+      "cpu_time": 5.5116922251005612e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 1.1611088359364331e+09
+    },
+    {
+      "name": "BM_AES128_GCM_Encrypt/1024/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 1,
+      "run_name": "BM_AES128_GCM_Encrypt/1024/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 963612,
+      "real_time": 7.2626810167897702e+02,
+      "cpu_time": 7.2623982162945310e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 1.4099476455495296e+09
+    },
+    {
+      "name": "BM_AES128_GCM_Encrypt/16384/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 2,
+      "run_name": "BM_AES128_GCM_Encrypt/16384/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 60907,
+      "real_time": 1.1464170850592014e+04,
+      "cpu_time": 1.1463762375424836e+04,
+      "time_unit": "ns",
+      "bytes_per_second": 1.4291482753987327e+09
+    },
+    {
+      "name": "BM_AES128_GCM_EncryptDecryptRoundTrip/64/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AES128_GCM_EncryptDecryptRoundTrip/64/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 6425935,
+      "real_time": 1.0892513323016590e+02,
+      "cpu_time": 1.0890886400189224e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 5.8755952921135128e+08
+    },
+    {
+      "name": "BM_AES128_GCM_EncryptDecryptRoundTrip/1024/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 1,
+      "run_name": "BM_AES128_GCM_EncryptDecryptRoundTrip/1024/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 490390,
+      "real_time": 1.4277383551844123e+03,
+      "cpu_time": 1.4275524296988126e+03,
+      "time_unit": "ns",
+      "bytes_per_second": 7.1721824680386627e+08
+    },
+    {
+      "name": "BM_AES128_GCM_EncryptDecryptRoundTrip/16384/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 2,
+      "run_name": "BM_AES128_GCM_EncryptDecryptRoundTrip/16384/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 31052,
+      "real_time": 2.2525515586638747e+04,
+      "cpu_time": 2.2522586918716981e+04,
+      "time_unit": "ns",
+      "bytes_per_second": 7.2735294057900918e+08
+    }
+  ]
+}

@@ -95,7 +95,10 @@ struct alignas(64) flow_event {
 
 template <std::size_t N>
 struct SHandler {
-    void on(flow_event* ev) { ev->val ^= static_cast<int>(N * 0x517cc1b7U); }
+    void on(flow_event* ev) {
+        ev->val ^= static_cast<int>(N * 0x517cc1b7U);
+        benchmark::DoNotOptimize(ev->val);
+    }
 };
 
 template <std::size_t... Is>

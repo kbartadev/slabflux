@@ -1,0 +1,113 @@
+{
+  "context": {
+    "date": "2026-12-31T22:34:33+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_io",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5433,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.82129,1.74414,1.23193],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_header_parsing",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_header_parsing",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 4.6310530997288886e-02,
+      "cpu_time": 4.6278774000000009e-02,
+      "time_unit": "ns",
+      "items_per_second": 2.1608178297895267e+10
+    },
+    {
+      "name": "BM_simd_delimiter",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_simd_delimiter",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8505065800127340e-01,
+      "cpu_time": 1.8482782800000003e-01,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_simd_atoi",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_simd_atoi",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8383786499907728e-01,
+      "cpu_time": 1.8360194799999999e-01,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_network_stack_icmp",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_network_stack_icmp",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 952517013,
+      "real_time": 7.3606744491943155e-01,
+      "cpu_time": 7.3548976074824179e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.3596382347765954e+09
+    },
+    {
+      "name": "BM_journaling_reserve",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_journaling_reserve",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 96637297,
+      "real_time": 7.2488900533320386e+00,
+      "cpu_time": 7.2476367276704732e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.3797601032928962e+08
+    }
+  ]
+}

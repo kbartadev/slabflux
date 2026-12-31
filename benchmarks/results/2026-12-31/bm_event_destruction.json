@@ -1,0 +1,68 @@
+{
+  "context": {
+    "date": "2026-12-31T22:34:11+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_event_destruction",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4988,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [3.35498,1.76172,1.22656],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Slabflux_Lifecycle_Full",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_Lifecycle_Full",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 91578604,
+      "real_time": 7.5860581036815873e+00,
+      "cpu_time": 7.5830279526864155e+00,
+      "time_unit": "ns"
+    },
+    {
+      "name": "BM_Slabflux_Acquisition_Only",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_Acquisition_Only",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 220143290,
+      "real_time": 3.1701104630454742e+00,
+      "cpu_time": 3.1690974183224037e+00,
+      "time_unit": "ns"
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "context": {
+    "date": "2026-12-31T22:33:00+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_axiomatic_vector_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5454,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [0.320312,0.996582,0.957031],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Baseline_SafeArray_Add/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Baseline_SafeArray_Add/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 30777291,
+      "real_time": 2.2542536606036087e+01,
+      "cpu_time": 2.2524341469819419e+01,
+      "time_unit": "ns",
+      "items_per_second": 2.8390771242160511e+09
+    },
+    {
+      "name": "BM_AxiomaticVector_Construct/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AxiomaticVector_Construct/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 26401081,
+      "real_time": 2.8061339760829195e+01,
+      "cpu_time": 2.8051477551241177e+01,
+      "time_unit": "ns",
+      "items_per_second": 2.2807179039019928e+09
+    },
+    {
+      "name": "BM_AxiomaticVector_Add/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AxiomaticVector_Add/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 14813001,
+      "real_time": 4.8396745669335139e+01,
+      "cpu_time": 4.8366832622235037e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.3224029656306272e+09
+    }
+  ]
+}

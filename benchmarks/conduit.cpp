@@ -54,6 +54,7 @@
 #include <benchmark/benchmark.h>
 #include <thread>
 #include <atomic>
+#include <algorithm>
 #include <vector>
 #include "slabflux/core/spsc_conduit.hpp"
 #include "slabflux/core/spsc_ring_conduit.hpp"
@@ -139,8 +140,9 @@ static void BM_MpmcConduit_ContentionThroughput(benchmark::State& state) {
     // Note: In the current mpmc_conduit, Lanes is ignored by logic but valid as a template param.
     static mpmc_conduit<uint64_t, 262144, Lanes> shared_conduit;
 
-    // Physical Affinity: Pinning isolates MESI overhead.
-    hardware_topology::pin_thread(state.thread_index());
+    // Physical Affinity: Pinning isolates MESI overhead without exceeding online cores.
+    const unsigned core_count = std::max(1u, std::thread::hardware_concurrency());
+    hardware_topology::pin_thread(static_cast<int>(state.thread_index() % core_count));
 
     const uint64_t val = 0xFEEDFACE;
     const bool is_producer = (state.thread_index() % 2 == 0);
@@ -171,8 +173,9 @@ static void BM_MpmcShardedConduit_ContentionThroughput(benchmark::State& state) 
     // Distributed Matrix: Sharded lane instance to bypass L3 bus bottlenecks
     static mpmc_sharded_conduit<uint64_t, 262144, Lanes> shared_conduit;
 
-    // Physical Affinity: Pinning isolates MESI overhead and prevents migration jitter
-    hardware_topology::pin_thread(state.thread_index());
+    // Physical Affinity: Pinning isolates MESI overhead and prevents migration jitter.
+    const unsigned core_count = std::max(1u, std::thread::hardware_concurrency());
+    hardware_topology::pin_thread(static_cast<int>(state.thread_index() % core_count));
 
     const uint64_t val = 0xFEEDFACE;
     const bool is_producer = (state.thread_index() % 2 == 0);
@@ -254,7 +257,7 @@ static void BM_MatrixConduit_BatchThroughput_Variable(benchmark::State& state) {
     state.SetItemsProcessed(state.iterations() * batch_size);
     state.counters["items_per_second"] = benchmark::Counter(
         static_cast<double>(batch_size),
-                                                            benchmark::Counter::kIsIterationInvariantRate | benchmark::Counter::kInvert
+        benchmark::Counter::kIsIterationInvariantRate
     );
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-/#
+#
 # SPDX-License-Identifier: LicenseRef-SlabFlux-Source-Available
 #
 # ============================================================================

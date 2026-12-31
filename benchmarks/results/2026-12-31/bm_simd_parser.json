@@ -1,0 +1,115 @@
+{
+  "context": {
+    "date": "2026-12-31T22:37:24+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_simd_parser",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5315,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.49316,1.61377,1.27197],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_SimdParser_FastAtoi4/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SimdParser_FastAtoi4/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8358480599999893e-01,
+      "cpu_time": 1.8344684600000000e-01,
+      "time_unit": "ns",
+      "items_per_second": 5.4470738716798048e+09
+    },
+    {
+      "name": "BM_StdFromChars_Atoi4/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StdFromChars_Atoi4/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8370719700033078e-01,
+      "cpu_time": 1.8348773199999999e-01,
+      "time_unit": "ns",
+      "items_per_second": 5.4434448749343195e+09
+    },
+    {
+      "name": "BM_StdStoi_Atoi4/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StdStoi_Atoi4/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 132165918,
+      "real_time": 5.2875432303264365e+00,
+      "cpu_time": 5.2844962117994738e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.8912374924228525e+08
+    },
+    {
+      "name": "BM_StdFromChars_LongAtoi/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StdFromChars_LongAtoi/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8413247499847785e-01,
+      "cpu_time": 1.8355996199999991e-01,
+      "time_unit": "ns",
+      "items_per_second": 5.4308725280984068e+09
+    },
+    {
+      "name": "BM_StdStoi_LongAtoi/real_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StdStoi_LongAtoi/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 87980412,
+      "real_time": 8.0790620870916285e+00,
+      "cpu_time": 8.0528804979908504e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.2377674403539443e+08
+    }
+  ]
+}

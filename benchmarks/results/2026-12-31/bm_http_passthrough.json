@@ -1,0 +1,55 @@
+{
+  "context": {
+    "date": "2026-12-31T22:34:27+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_http_passthrough",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5452,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.97998,1.75684,1.2334],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_HttpParser_Throughput/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_HttpParser_Throughput/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 20512964,
+      "real_time": 3.3554923510792065e+01,
+      "cpu_time": 3.3555239116102385e+01,
+      "time_unit": "ns",
+      "items_per_second": 2.9801885844811302e+07
+    }
+  ]
+}

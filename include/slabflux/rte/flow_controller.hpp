@@ -95,7 +95,7 @@ namespace slabflux::rte {
         /**
          * @brief Evaluates backpressure status.
          */
-        SLAB_HOT inline bool check_backpressure() noexcept {
+        SLAB_HOT bool check_backpressure() noexcept {
             const size_t current_load = monitored_conduit_.approx_size();
             
             // Injection: Delegate the decision to the statically-resolved control loop.

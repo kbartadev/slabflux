@@ -1,0 +1,70 @@
+{
+  "context": {
+    "date": "2026-12-31T22:35:36+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_pipeline_7d_matrix_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4985,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.87939,1.69629,1.25195],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Dispatch_Baseline_Virtual/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Dispatch_Baseline_Virtual/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 4.5889606997661751e-02,
+      "cpu_time": 4.5890936000000007e-02,
+      "time_unit": "ns",
+      "items_per_second": 6.5374279630524200e+10
+    },
+    {
+      "name": "BM_Dispatch_Slabflux_7DMatrix/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Dispatch_Slabflux_7DMatrix/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 4.5844783002394252e-02,
+      "cpu_time": 4.5840341000000007e-02,
+      "time_unit": "ns",
+      "items_per_second": 6.5438198275326653e+10
+    }
+  ]
+}

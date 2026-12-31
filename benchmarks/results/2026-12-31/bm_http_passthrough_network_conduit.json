@@ -1,0 +1,55 @@
+{
+  "context": {
+    "date": "2026-12-31T22:34:28+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_http_passthrough_network_conduit",
+    "num_cpus": 6,
+    "mhz_per_cpu": 3979,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.97998,1.75684,1.2334],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Slabflux_Absolute_Lean",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_Absolute_Lean",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 33282833,
+      "real_time": 2.1126010607189798e+01,
+      "cpu_time": 2.1121104714854052e+01,
+      "time_unit": "ns",
+      "items_per_second": 4.7346008340970919e+07
+    }
+  ]
+}

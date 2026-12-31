@@ -106,23 +106,13 @@ namespace slabflux::security {
             round_keys[10] = key = key_expansion_step(key, _mm_aeskeygenassist_si128(key, 0x36));
         }
 
-        /**
-         * @brief Fast Galois Hash Reduction.
-         * @details Computes a * b mod (x^128 + x^7 + x^2 + x + 1) natively using CLMUL.
-         */
-        SLAB_FORCE_INLINE static __m128i ghash_mul(__m128i a, __m128i b) noexcept {
-            __m128i tmp3, tmp4, tmp5, tmp6, tmp7, tmp8, tmp9;
-            tmp3 = _mm_clmulepi64_si128(a, b, 0x00);
-            tmp4 = _mm_clmulepi64_si128(a, b, 0x10);
-            tmp5 = _mm_clmulepi64_si128(a, b, 0x01);
-            tmp6 = _mm_clmulepi64_si128(a, b, 0x11);
-            
-            tmp4 = _mm_xor_si128(tmp4, tmp5);
+        SLAB_FORCE_INLINE static __m128i ghash_reduce(__m128i tmp3, __m128i tmp4, __m128i tmp6) noexcept {
+            __m128i tmp5, tmp7, tmp8, tmp9;
             tmp5 = _mm_slli_si128(tmp4, 8);
             tmp4 = _mm_srli_si128(tmp4, 8);
             tmp3 = _mm_xor_si128(tmp3, tmp5);
             tmp6 = _mm_xor_si128(tmp6, tmp4);
-            
+
             tmp7 = _mm_slli_epi32(tmp3, 31);
             tmp8 = _mm_slli_epi32(tmp3, 30);
             tmp9 = _mm_slli_epi32(tmp3, 25);
@@ -132,7 +122,7 @@ namespace slabflux::security {
             tmp7 = _mm_slli_si128(tmp7, 12);
             tmp3 = _mm_xor_si128(tmp3, tmp7);
             tmp6 = _mm_xor_si128(tmp6, tmp8);
-            
+
             tmp7 = _mm_srli_epi32(tmp3, 1);
             tmp8 = _mm_srli_epi32(tmp3, 2);
             tmp9 = _mm_srli_epi32(tmp3, 7);
@@ -144,6 +134,154 @@ namespace slabflux::security {
             tmp6 = _mm_xor_si128(tmp6, tmp8);
             tmp6 = _mm_xor_si128(tmp6, tmp3);
             return tmp6;
+        }
+
+        /**
+         * @brief Fast Galois Hash Reduction.
+         * @details Computes a * b mod (x^128 + x^7 + x^2 + x + 1) natively using CLMUL.
+         */
+        SLAB_FORCE_INLINE static __m128i ghash_mul(__m128i a, __m128i b) noexcept {
+            __m128i tmp3 = _mm_clmulepi64_si128(a, b, 0x00);
+            __m128i tmp4 = _mm_xor_si128(_mm_clmulepi64_si128(a, b, 0x10), _mm_clmulepi64_si128(a, b, 0x01));
+            __m128i tmp6 = _mm_clmulepi64_si128(a, b, 0x11);
+            return ghash_reduce(tmp3, tmp4, tmp6);
+        }
+
+        /**
+         * @brief 8-way aggregated GHASH step: computes
+         *        ((((...(s^c0)*H ^ c1)*H ...) ^ c7)*H)
+         *        with a single Galois reduction per 128 bytes.
+         *        Uses AVX-512 VPCLMULQDQ (2 ZMM vectors) when available.
+         */
+        SLAB_FORCE_INLINE static __m128i ghash_8blocks(
+            __m128i s,
+            const __m128i c[8],
+            const __m128i h_pow[8]
+        ) noexcept {
+#if defined(__VPCLMULQDQ__) && defined(__AVX512F__) && defined(__AVX512VL__)
+            const __m512i v_c0 = _mm512_inserti64x2(
+                                    _mm512_inserti64x2(
+                                        _mm512_inserti64x2(_mm512_castsi128_si512(_mm_xor_si128(s, c[0])), c[1], 1),
+                                        c[2], 2),
+                                    c[3], 3);
+            const __m512i v_c1 = _mm512_inserti64x2(
+                                    _mm512_inserti64x2(
+                                        _mm512_inserti64x2(_mm512_castsi128_si512(c[4]), c[5], 1),
+                                        c[6], 2),
+                                    c[7], 3);
+            const __m512i v_h0 = _mm512_inserti64x2(
+                                    _mm512_inserti64x2(
+                                        _mm512_inserti64x2(_mm512_castsi128_si512(h_pow[7]), h_pow[6], 1),
+                                        h_pow[5], 2),
+                                    h_pow[4], 3);
+            const __m512i v_h1 = _mm512_inserti64x2(
+                                    _mm512_inserti64x2(
+                                        _mm512_inserti64x2(_mm512_castsi128_si512(h_pow[3]), h_pow[2], 1),
+                                        h_pow[1], 2),
+                                    h_pow[0], 3);
+
+            __m512i lo512  = _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x00),
+                                              _mm512_clmulepi64_epi128(v_c1, v_h1, 0x00));
+            __m512i mid512 = _mm512_xor_si512(
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x10),
+                                                 _mm512_clmulepi64_epi128(v_c0, v_h0, 0x01)),
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c1, v_h1, 0x10),
+                                                 _mm512_clmulepi64_epi128(v_c1, v_h1, 0x01)));
+            __m512i hi512  = _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x11),
+                                              _mm512_clmulepi64_epi128(v_c1, v_h1, 0x11));
+
+            auto xor_reduce_512 = [](__m512i v) noexcept -> __m128i {
+                __m256i lo256 = _mm256_xor_si256(_mm512_castsi512_si256(v), _mm512_extracti64x4_epi64(v, 1));
+                return _mm_xor_si128(_mm256_castsi256_si128(lo256), _mm256_extracti128_si256(lo256, 1));
+            };
+
+            return ghash_reduce(xor_reduce_512(lo512), xor_reduce_512(mid512), xor_reduce_512(hi512));
+#else
+            const __m128i x0 = _mm_xor_si128(s, c[0]);
+            __m128i lo  = _mm_clmulepi64_si128(x0, h_pow[7], 0x00);
+            __m128i mid = _mm_xor_si128(_mm_clmulepi64_si128(x0, h_pow[7], 0x10),
+                                        _mm_clmulepi64_si128(x0, h_pow[7], 0x01));
+            __m128i hi  = _mm_clmulepi64_si128(x0, h_pow[7], 0x11);
+
+            #pragma GCC unroll 7
+            for (int i = 1; i < 8; ++i) {
+                const __m128i h = h_pow[7 - i];
+                lo  = _mm_xor_si128(lo,  _mm_clmulepi64_si128(c[i], h, 0x00));
+                mid = _mm_xor_si128(mid, _mm_xor_si128(_mm_clmulepi64_si128(c[i], h, 0x10),
+                                                       _mm_clmulepi64_si128(c[i], h, 0x01)));
+                hi  = _mm_xor_si128(hi,  _mm_clmulepi64_si128(c[i], h, 0x11));
+            }
+            return ghash_reduce(lo, mid, hi);
+#endif
+        }
+
+        /**
+         * @brief 8-way interleaved AES-128 block encryption for CTR mode.
+         *        Uses AVX-512 VAES (2 ZMM registers) when available.
+         */
+        SLAB_FORCE_INLINE static void aes128_ctr_8blocks(
+            __m128i& counter,
+            const __m128i* round_keys,
+            __m128i out_ks[8]
+        ) noexcept {
+            const __m128i one = _mm_set_epi32(0, 0, 0, 1 << 24);
+#if defined(__VAES__) && defined(__AVX512F__) && defined(__AVX512VL__)
+            const __m128i c1 = _mm_add_epi32(counter, one);
+            const __m128i c2 = _mm_add_epi32(c1, one);
+            const __m128i c3 = _mm_add_epi32(c2, one);
+            const __m128i c4 = _mm_add_epi32(c3, one);
+            const __m128i c5 = _mm_add_epi32(c4, one);
+            const __m128i c6 = _mm_add_epi32(c5, one);
+            const __m128i c7 = _mm_add_epi32(c6, one);
+            counter = _mm_add_epi32(c7, one);
+
+            const __m512i rk0 = _mm512_broadcast_i64x2(round_keys[0]);
+            __m512i b0 = _mm512_xor_si512(
+                _mm512_inserti64x2(
+                    _mm512_inserti64x2(
+                        _mm512_inserti64x2(_mm512_castsi128_si512(c1), c2, 1),
+                        c3, 2),
+                    c4, 3),
+                rk0);
+            __m512i b1 = _mm512_xor_si512(
+                _mm512_inserti64x2(
+                    _mm512_inserti64x2(
+                        _mm512_inserti64x2(_mm512_castsi128_si512(c5), c6, 1),
+                        c7, 2),
+                    counter, 3),
+                rk0);
+
+            for (int r = 1; r < 10; ++r) {
+                const __m512i rk = _mm512_broadcast_i64x2(round_keys[r]);
+                b0 = _mm512_aesenc_epi128(b0, rk);
+                b1 = _mm512_aesenc_epi128(b1, rk);
+            }
+            const __m512i rk10 = _mm512_broadcast_i64x2(round_keys[10]);
+            b0 = _mm512_aesenclast_epi128(b0, rk10);
+            b1 = _mm512_aesenclast_epi128(b1, rk10);
+
+            _mm512_storeu_si512(reinterpret_cast<__m512i*>(out_ks),     b0);
+            _mm512_storeu_si512(reinterpret_cast<__m512i*>(out_ks + 4), b1);
+#else
+            __m128i b[8];
+            #pragma GCC unroll 8
+            for (int i = 0; i < 8; ++i) {
+                counter = _mm_add_epi32(counter, one);
+                b[i] = _mm_xor_si128(counter, round_keys[0]);
+            }
+            for (int r = 1; r < 10; ++r) {
+                const __m128i rk = round_keys[r];
+                #pragma GCC unroll 8
+                for (int i = 0; i < 8; ++i) {
+                    b[i] = _mm_aesenc_si128(b[i], rk);
+                }
+            }
+            const __m128i rk10 = round_keys[10];
+            #pragma GCC unroll 8
+            for (int i = 0; i < 8; ++i) {
+                out_ks[i] = _mm_aesenclast_si128(b[i], rk10);
+            }
+#endif
         }
 
         /**
@@ -203,6 +341,168 @@ namespace slabflux::security {
             // 2. Hardware AES-CTR Decryption Pipeline & GHASH Verification
             size_t offset = 0;
             const __m128i one = _mm_set_epi32(0, 0, 0, 1<<24); // Big-endian 1
+
+            if (ciphertext_len >= 128) {
+                __m128i h_pow[8];
+                h_pow[0] = H;
+                for (int i = 1; i < 8; ++i) h_pow[i] = ghash_mul(h_pow[i - 1], H);
+
+#if defined(__VAES__) && defined(__VPCLMULQDQ__) && defined(__AVX512F__) && defined(__AVX512VL__)
+                const __m512i bswap512 = _mm512_broadcast_i64x2(bswap_mask);
+                const __m512i v_h0 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(h_pow[7]), h_pow[6], 1), h_pow[5], 2), h_pow[4], 3);
+                const __m512i v_h1 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(h_pow[3]), h_pow[2], 1), h_pow[1], 2), h_pow[0], 3);
+                const __m512i v_state_mask = _mm512_castsi128_si512(ghash_state);
+
+                __m512i rk512[11];
+                for (int r = 0; r < 11; ++r) rk512[r] = _mm512_broadcast_i64x2(round_keys[r]);
+
+                const __m128i c1 = _mm_add_epi32(counter, one);
+                const __m128i c2 = _mm_add_epi32(c1, one);
+                const __m128i c3 = _mm_add_epi32(c2, one);
+                const __m128i c4 = _mm_add_epi32(c3, one);
+                const __m128i c5 = _mm_add_epi32(c4, one);
+                const __m128i c6 = _mm_add_epi32(c5, one);
+                const __m128i c7 = _mm_add_epi32(c6, one);
+                const __m128i c8 = _mm_add_epi32(c7, one);
+                __m512i ctr0 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(c1), c2, 1), c3, 2), c4, 3);
+                __m512i ctr1 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(c5), c6, 1), c7, 2), c8, 3);
+                const __m512i inc8 = _mm512_broadcast_i64x2(_mm_set_epi32(0, 0, 0, 8 << 24));
+                const __m512i inc16 = _mm512_broadcast_i64x2(_mm_set_epi32(0, 0, 0, 16 << 24));
+                auto xr = [](__m512i v) noexcept -> __m128i {
+                    __m256i l = _mm256_xor_si256(_mm512_castsi512_si256(v), _mm512_extracti64x4_epi64(v, 1));
+                    return _mm_xor_si128(_mm256_castsi256_si128(l), _mm256_extracti128_si256(l, 1));
+                };
+
+                if (offset + 256 <= ciphertext_len) {
+                    __m128i h_pow16[8];
+                    const __m128i h8 = h_pow[7];
+                    for (int i = 0; i < 8; ++i) h_pow16[i] = ghash_mul(h_pow[i], h8);
+                    const __m512i v_h2 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                        _mm512_castsi128_si512(h_pow16[7]), h_pow16[6], 1), h_pow16[5], 2), h_pow16[4], 3);
+                    const __m512i v_h3 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                        _mm512_castsi128_si512(h_pow16[3]), h_pow16[2], 1), h_pow16[1], 2), h_pow16[0], 3);
+                    __m512i ctr2 = _mm512_add_epi32(ctr0, inc8);
+                    __m512i ctr3 = _mm512_add_epi32(ctr1, inc8);
+
+                    while (offset + 256 <= ciphertext_len) {
+                        __m512i b0 = _mm512_xor_si512(ctr0, rk512[0]);
+                        __m512i b1 = _mm512_xor_si512(ctr1, rk512[0]);
+                        __m512i b2 = _mm512_xor_si512(ctr2, rk512[0]);
+                        __m512i b3 = _mm512_xor_si512(ctr3, rk512[0]);
+                        __m512i cb0 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset));
+                        __m512i cb1 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 64));
+                        __m512i cb2 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 128));
+                        __m512i cb3 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 192));
+
+                        #pragma GCC unroll 9
+                        for (int r = 1; r < 10; ++r) {
+                            b0 = _mm512_aesenc_epi128(b0, rk512[r]);
+                            b1 = _mm512_aesenc_epi128(b1, rk512[r]);
+                            b2 = _mm512_aesenc_epi128(b2, rk512[r]);
+                            b3 = _mm512_aesenc_epi128(b3, rk512[r]);
+                        }
+                        b0 = _mm512_aesenclast_epi128(b0, rk512[10]);
+                        b1 = _mm512_aesenclast_epi128(b1, rk512[10]);
+                        b2 = _mm512_aesenclast_epi128(b2, rk512[10]);
+                        b3 = _mm512_aesenclast_epi128(b3, rk512[10]);
+
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset),       _mm512_xor_si512(cb0, b0));
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 64),  _mm512_xor_si512(cb1, b1));
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 128), _mm512_xor_si512(cb2, b2));
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 192), _mm512_xor_si512(cb3, b3));
+
+                        __m512i vc0 = _mm512_xor_si512(_mm512_shuffle_epi8(cb0, bswap512), _mm512_castsi128_si512(ghash_state));
+                        __m512i vc1 = _mm512_shuffle_epi8(cb1, bswap512);
+                        __m512i vc2 = _mm512_shuffle_epi8(cb2, bswap512);
+                        __m512i vc3 = _mm512_shuffle_epi8(cb3, bswap512);
+
+                        __m512i lo512 = _mm512_xor_si512(
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc0, v_h2, 0x00), _mm512_clmulepi64_epi128(vc1, v_h3, 0x00)),
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc2, v_h0, 0x00), _mm512_clmulepi64_epi128(vc3, v_h1, 0x00)));
+                        __m512i mid512 = _mm512_xor_si512(
+                            _mm512_xor_si512(
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc0, v_h2, 0x10), _mm512_clmulepi64_epi128(vc0, v_h2, 0x01)),
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc1, v_h3, 0x10), _mm512_clmulepi64_epi128(vc1, v_h3, 0x01))),
+                            _mm512_xor_si512(
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc2, v_h0, 0x10), _mm512_clmulepi64_epi128(vc2, v_h0, 0x01)),
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc3, v_h1, 0x10), _mm512_clmulepi64_epi128(vc3, v_h1, 0x01))));
+                        __m512i hi512 = _mm512_xor_si512(
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc0, v_h2, 0x11), _mm512_clmulepi64_epi128(vc1, v_h3, 0x11)),
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc2, v_h0, 0x11), _mm512_clmulepi64_epi128(vc3, v_h1, 0x11)));
+
+                        ghash_state = ghash_reduce(xr(lo512), xr(mid512), xr(hi512));
+
+                        ctr0 = _mm512_add_epi32(ctr0, inc16);
+                        ctr1 = _mm512_add_epi32(ctr1, inc16);
+                        ctr2 = _mm512_add_epi32(ctr2, inc16);
+                        ctr3 = _mm512_add_epi32(ctr3, inc16);
+                        offset += 256;
+                    }
+                }
+
+                while (offset + 128 <= ciphertext_len) {
+                    __m512i b0 = _mm512_xor_si512(ctr0, rk512[0]);
+                    __m512i b1 = _mm512_xor_si512(ctr1, rk512[0]);
+                    __m512i cb0 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset));
+                    __m512i cb1 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 64));
+
+                    #pragma GCC unroll 9
+                    for (int r = 1; r < 10; ++r) {
+                        b0 = _mm512_aesenc_epi128(b0, rk512[r]);
+                        b1 = _mm512_aesenc_epi128(b1, rk512[r]);
+                    }
+                    b0 = _mm512_aesenclast_epi128(b0, rk512[10]);
+                    b1 = _mm512_aesenclast_epi128(b1, rk512[10]);
+
+                    _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset),      _mm512_xor_si512(cb0, b0));
+                    _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 64), _mm512_xor_si512(cb1, b1));
+
+                    __m512i v_c0 = _mm512_xor_si512(_mm512_shuffle_epi8(cb0, bswap512), _mm512_castsi128_si512(ghash_state));
+                    __m512i v_c1 = _mm512_shuffle_epi8(cb1, bswap512);
+
+                    __m512i lo512  = _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x00),
+                                                      _mm512_clmulepi64_epi128(v_c1, v_h1, 0x00));
+                    __m512i mid512 = _mm512_xor_si512(
+                        _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x10),
+                                         _mm512_clmulepi64_epi128(v_c0, v_h0, 0x01)),
+                        _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c1, v_h1, 0x10),
+                                         _mm512_clmulepi64_epi128(v_c1, v_h1, 0x01)));
+                    __m512i hi512  = _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x11),
+                                                      _mm512_clmulepi64_epi128(v_c1, v_h1, 0x11));
+
+                    auto xr = [](__m512i v) noexcept -> __m128i {
+                        __m256i l = _mm256_xor_si256(_mm512_castsi512_si256(v), _mm512_extracti64x4_epi64(v, 1));
+                        return _mm_xor_si128(_mm256_castsi256_si128(l), _mm256_extracti128_si256(l, 1));
+                    };
+                    ghash_state = ghash_reduce(xr(lo512), xr(mid512), xr(hi512));
+
+                    ctr0 = _mm512_add_epi32(ctr0, inc8);
+                    ctr1 = _mm512_add_epi32(ctr1, inc8);
+                    offset += 128;
+                }
+                counter = _mm_sub_epi32(_mm512_extracti64x2_epi64(ctr1, 3), _mm_set_epi32(0, 0, 0, 8 << 24));
+#else
+                while (offset + 128 <= ciphertext_len) {
+                    __m128i ks[8];
+                    aes128_ctr_8blocks(counter, round_keys, ks);
+
+                    __m128i c_swapped[8];
+                    #pragma GCC unroll 8
+                    for (int i = 0; i < 8; ++i) {
+                        __m128i cb = _mm_loadu_si128(reinterpret_cast<const __m128i*>(in_out_buffer + offset + i * 16));
+                        c_swapped[i] = _mm_shuffle_epi8(cb, bswap_mask);
+                        __m128i pb = _mm_xor_si128(cb, ks[i]);
+                        _mm_storeu_si128(reinterpret_cast<__m128i*>(in_out_buffer + offset + i * 16), pb);
+                    }
+                    ghash_state = ghash_8blocks(ghash_state, c_swapped, h_pow);
+                    offset += 128;
+                }
+#endif
+            }
 
             while (offset < ciphertext_len) {
                 counter = _mm_add_epi32(counter, one); // Increment CTR
@@ -307,6 +607,173 @@ namespace slabflux::security {
             // 2. Hardware AES-CTR Encryption Pipeline & GHASH Accumulation
             size_t offset = 0;
             const __m128i one = _mm_set_epi32(0, 0, 0, 1<<24); // Big-endian 1
+
+            if (plaintext_length >= 128) {
+                __m128i h_pow[8];
+                h_pow[0] = H;
+                for (int i = 1; i < 8; ++i) h_pow[i] = ghash_mul(h_pow[i - 1], H);
+
+#if defined(__VAES__) && defined(__VPCLMULQDQ__) && defined(__AVX512F__) && defined(__AVX512VL__)
+                const __m512i bswap512 = _mm512_broadcast_i64x2(bswap_mask);
+                const __m512i v_h0 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(h_pow[7]), h_pow[6], 1), h_pow[5], 2), h_pow[4], 3);
+                const __m512i v_h1 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(h_pow[3]), h_pow[2], 1), h_pow[1], 2), h_pow[0], 3);
+
+                __m512i rk512[11];
+                for (int r = 0; r < 11; ++r) rk512[r] = _mm512_broadcast_i64x2(round_keys[r]);
+
+                const __m128i c1 = _mm_add_epi32(counter, one);
+                const __m128i c2 = _mm_add_epi32(c1, one);
+                const __m128i c3 = _mm_add_epi32(c2, one);
+                const __m128i c4 = _mm_add_epi32(c3, one);
+                const __m128i c5 = _mm_add_epi32(c4, one);
+                const __m128i c6 = _mm_add_epi32(c5, one);
+                const __m128i c7 = _mm_add_epi32(c6, one);
+                const __m128i c8 = _mm_add_epi32(c7, one);
+                __m512i ctr0 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(c1), c2, 1), c3, 2), c4, 3);
+                __m512i ctr1 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                    _mm512_castsi128_si512(c5), c6, 1), c7, 2), c8, 3);
+                const __m512i inc8 = _mm512_broadcast_i64x2(_mm_set_epi32(0, 0, 0, 8 << 24));
+                const __m512i inc16 = _mm512_broadcast_i64x2(_mm_set_epi32(0, 0, 0, 16 << 24));
+                auto xr = [](__m512i v) noexcept -> __m128i {
+                    __m256i l = _mm256_xor_si256(_mm512_castsi512_si256(v), _mm512_extracti64x4_epi64(v, 1));
+                    return _mm_xor_si128(_mm256_castsi256_si128(l), _mm256_extracti128_si256(l, 1));
+                };
+
+                if (offset + 256 <= plaintext_length) {
+                    __m128i h_pow16[8];
+                    const __m128i h8 = h_pow[7];
+                    for (int i = 0; i < 8; ++i) h_pow16[i] = ghash_mul(h_pow[i], h8);
+                    const __m512i v_h2 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                        _mm512_castsi128_si512(h_pow16[7]), h_pow16[6], 1), h_pow16[5], 2), h_pow16[4], 3);
+                    const __m512i v_h3 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
+                        _mm512_castsi128_si512(h_pow16[3]), h_pow16[2], 1), h_pow16[1], 2), h_pow16[0], 3);
+                    __m512i ctr2 = _mm512_add_epi32(ctr0, inc8);
+                    __m512i ctr3 = _mm512_add_epi32(ctr1, inc8);
+
+                    while (offset + 256 <= plaintext_length) {
+                        __m512i b0 = _mm512_xor_si512(ctr0, rk512[0]);
+                        __m512i b1 = _mm512_xor_si512(ctr1, rk512[0]);
+                        __m512i b2 = _mm512_xor_si512(ctr2, rk512[0]);
+                        __m512i b3 = _mm512_xor_si512(ctr3, rk512[0]);
+                        __m512i pb0 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset));
+                        __m512i pb1 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 64));
+                        __m512i pb2 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 128));
+                        __m512i pb3 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 192));
+
+                        #pragma GCC unroll 9
+                        for (int r = 1; r < 10; ++r) {
+                            b0 = _mm512_aesenc_epi128(b0, rk512[r]);
+                            b1 = _mm512_aesenc_epi128(b1, rk512[r]);
+                            b2 = _mm512_aesenc_epi128(b2, rk512[r]);
+                            b3 = _mm512_aesenc_epi128(b3, rk512[r]);
+                        }
+                        b0 = _mm512_aesenclast_epi128(b0, rk512[10]);
+                        b1 = _mm512_aesenclast_epi128(b1, rk512[10]);
+                        b2 = _mm512_aesenclast_epi128(b2, rk512[10]);
+                        b3 = _mm512_aesenclast_epi128(b3, rk512[10]);
+
+                        __m512i cb0 = _mm512_xor_si512(pb0, b0);
+                        __m512i cb1 = _mm512_xor_si512(pb1, b1);
+                        __m512i cb2 = _mm512_xor_si512(pb2, b2);
+                        __m512i cb3 = _mm512_xor_si512(pb3, b3);
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset),       cb0);
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 64),  cb1);
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 128), cb2);
+                        _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 192), cb3);
+
+                        __m512i vc0 = _mm512_xor_si512(_mm512_shuffle_epi8(cb0, bswap512), _mm512_castsi128_si512(ghash_state));
+                        __m512i vc1 = _mm512_shuffle_epi8(cb1, bswap512);
+                        __m512i vc2 = _mm512_shuffle_epi8(cb2, bswap512);
+                        __m512i vc3 = _mm512_shuffle_epi8(cb3, bswap512);
+
+                        __m512i lo512 = _mm512_xor_si512(
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc0, v_h2, 0x00), _mm512_clmulepi64_epi128(vc1, v_h3, 0x00)),
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc2, v_h0, 0x00), _mm512_clmulepi64_epi128(vc3, v_h1, 0x00)));
+                        __m512i mid512 = _mm512_xor_si512(
+                            _mm512_xor_si512(
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc0, v_h2, 0x10), _mm512_clmulepi64_epi128(vc0, v_h2, 0x01)),
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc1, v_h3, 0x10), _mm512_clmulepi64_epi128(vc1, v_h3, 0x01))),
+                            _mm512_xor_si512(
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc2, v_h0, 0x10), _mm512_clmulepi64_epi128(vc2, v_h0, 0x01)),
+                                _mm512_xor_si512(_mm512_clmulepi64_epi128(vc3, v_h1, 0x10), _mm512_clmulepi64_epi128(vc3, v_h1, 0x01))));
+                        __m512i hi512 = _mm512_xor_si512(
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc0, v_h2, 0x11), _mm512_clmulepi64_epi128(vc1, v_h3, 0x11)),
+                            _mm512_xor_si512(_mm512_clmulepi64_epi128(vc2, v_h0, 0x11), _mm512_clmulepi64_epi128(vc3, v_h1, 0x11)));
+
+                        ghash_state = ghash_reduce(xr(lo512), xr(mid512), xr(hi512));
+
+                        ctr0 = _mm512_add_epi32(ctr0, inc16);
+                        ctr1 = _mm512_add_epi32(ctr1, inc16);
+                        ctr2 = _mm512_add_epi32(ctr2, inc16);
+                        ctr3 = _mm512_add_epi32(ctr3, inc16);
+                        offset += 256;
+                    }
+                }
+
+                while (offset + 128 <= plaintext_length) {
+                    __m512i b0 = _mm512_xor_si512(ctr0, rk512[0]);
+                    __m512i b1 = _mm512_xor_si512(ctr1, rk512[0]);
+                    __m512i pb0 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset));
+                    __m512i pb1 = _mm512_loadu_si512(reinterpret_cast<const __m512i*>(in_out_buffer + offset + 64));
+
+                    #pragma GCC unroll 9
+                    for (int r = 1; r < 10; ++r) {
+                        b0 = _mm512_aesenc_epi128(b0, rk512[r]);
+                        b1 = _mm512_aesenc_epi128(b1, rk512[r]);
+                    }
+                    b0 = _mm512_aesenclast_epi128(b0, rk512[10]);
+                    b1 = _mm512_aesenclast_epi128(b1, rk512[10]);
+
+                    __m512i cb0 = _mm512_xor_si512(pb0, b0);
+                    __m512i cb1 = _mm512_xor_si512(pb1, b1);
+                    _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset),      cb0);
+                    _mm512_storeu_si512(reinterpret_cast<__m512i*>(in_out_buffer + offset + 64), cb1);
+
+                    __m512i v_c0 = _mm512_xor_si512(_mm512_shuffle_epi8(cb0, bswap512), _mm512_castsi128_si512(ghash_state));
+                    __m512i v_c1 = _mm512_shuffle_epi8(cb1, bswap512);
+
+                    __m512i lo512  = _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x00),
+                                                      _mm512_clmulepi64_epi128(v_c1, v_h1, 0x00));
+                    __m512i mid512 = _mm512_xor_si512(
+                        _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x10),
+                                         _mm512_clmulepi64_epi128(v_c0, v_h0, 0x01)),
+                        _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c1, v_h1, 0x10),
+                                         _mm512_clmulepi64_epi128(v_c1, v_h1, 0x01)));
+                    __m512i hi512  = _mm512_xor_si512(_mm512_clmulepi64_epi128(v_c0, v_h0, 0x11),
+                                                      _mm512_clmulepi64_epi128(v_c1, v_h1, 0x11));
+
+                    auto xr = [](__m512i v) noexcept -> __m128i {
+                        __m256i l = _mm256_xor_si256(_mm512_castsi512_si256(v), _mm512_extracti64x4_epi64(v, 1));
+                        return _mm_xor_si128(_mm256_castsi256_si128(l), _mm256_extracti128_si256(l, 1));
+                    };
+                    ghash_state = ghash_reduce(xr(lo512), xr(mid512), xr(hi512));
+
+                    ctr0 = _mm512_add_epi32(ctr0, inc8);
+                    ctr1 = _mm512_add_epi32(ctr1, inc8);
+                    offset += 128;
+                }
+                counter = _mm_sub_epi32(_mm512_extracti64x2_epi64(ctr1, 3), _mm_set_epi32(0, 0, 0, 8 << 24));
+#else
+                while (offset + 128 <= plaintext_length) {
+                    __m128i ks[8];
+                    aes128_ctr_8blocks(counter, round_keys, ks);
+
+                    __m128i c_swapped[8];
+                    #pragma GCC unroll 8
+                    for (int i = 0; i < 8; ++i) {
+                        __m128i pb = _mm_loadu_si128(reinterpret_cast<const __m128i*>(in_out_buffer + offset + i * 16));
+                        __m128i cb = _mm_xor_si128(pb, ks[i]);
+                        c_swapped[i] = _mm_shuffle_epi8(cb, bswap_mask);
+                        _mm_storeu_si128(reinterpret_cast<__m128i*>(in_out_buffer + offset + i * 16), cb);
+                    }
+                    ghash_state = ghash_8blocks(ghash_state, c_swapped, h_pow);
+                    offset += 128;
+                }
+#endif
+            }
 
             while (offset < plaintext_length) {
                 counter = _mm_add_epi32(counter, one); // Increment CTR

@@ -1,0 +1,160 @@
+{
+  "context": {
+    "date": "2026-12-31T22:34:47+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_physical_performance",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5440,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.88623,1.80664,1.26074],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_HugeSlabPool_Allocation/real_time/threads:1",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_HugeSlabPool_Allocation/real_time/threads:1",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 79052968,
+      "real_time": 8.6466093215498905e+00,
+      "cpu_time": 8.6424039006353333e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.1565227048106663e+08
+    },
+    {
+      "name": "BM_HugeSlabPool_Allocation/real_time/threads:2",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_HugeSlabPool_Allocation/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 160792854,
+      "real_time": 4.3317562576398538e+00,
+      "cpu_time": 8.6603234432296343e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.3085324762590575e+08
+    },
+    {
+      "name": "BM_HugeSlabPool_Allocation/real_time/threads:4",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_HugeSlabPool_Allocation/real_time/threads:4",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 4,
+      "iterations": 319821852,
+      "real_time": 2.1746700965007206e+00,
+      "cpu_time": 8.6938003004247495e+00,
+      "time_unit": "ns",
+      "items_per_second": 4.5983986334713858e+08
+    },
+    {
+      "name": "BM_HugeSlabPool_Allocation/real_time/threads:8",
+      "family_index": 0,
+      "per_family_instance_index": 3,
+      "run_name": "BM_HugeSlabPool_Allocation/real_time/threads:8",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 8,
+      "iterations": 485356688,
+      "real_time": 1.4441270854596850e+00,
+      "cpu_time": 8.9887203346830162e+00,
+      "time_unit": "ns",
+      "items_per_second": 6.9245983270349550e+08
+    },
+    {
+      "name": "BM_Conduit_Bus_Throughput/real_time/threads:2",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Conduit_Bus_Throughput/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 26920616,
+      "real_time": 2.7418028528851398e+01,
+      "cpu_time": 5.4799888754402957e+01,
+      "time_unit": "ns",
+      "items_per_second": 3.6472352450422235e+07
+    },
+    {
+      "name": "BM_VectorLane_Propagate/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLane_Propagate/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 229635132,
+      "real_time": 3.0627458781030819e+00,
+      "cpu_time": 3.0628326940844572e+00,
+      "time_unit": "ns",
+      "items_per_second": 3.2650439827523404e+08
+    },
+    {
+      "name": "BM_Write_Path_NT/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Write_Path_NT/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 4.4261761392001063e+01,
+      "cpu_time": 4.4261902079999999e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 1.4459433603012013e+09
+    },
+    {
+      "name": "BM_Write_Path_Standard_Memcpy/real_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Write_Path_Standard_Memcpy/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8333835000521506e-01,
+      "cpu_time": 1.8334261100000049e-01,
+      "time_unit": "ns",
+      "bytes_per_second": 3.4908135694566644e+11
+    }
+  ]
+}

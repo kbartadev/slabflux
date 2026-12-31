@@ -1,0 +1,130 @@
+{
+  "context": {
+    "date": "2026-12-31T22:37:48+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_vector_lane_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5453,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.56494,1.61377,1.28125],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_VectorLane256_Shadowed/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLane256_Shadowed/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 204360812,
+      "real_time": 3.4248144208805629e+00,
+      "cpu_time": 3.4229121383604602e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.8687143925172096e+10
+    },
+    {
+      "name": "BM_VectorLane256_Unshadowed/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLane256_Unshadowed/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 202120987,
+      "real_time": 3.4613978013264317e+00,
+      "cpu_time": 3.4607369891776742e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.8489640218606125e+10
+    },
+    {
+      "name": "BM_VectorLane512_Shadowed/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLane512_Shadowed/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 188180961,
+      "real_time": 3.7208396496618166e+00,
+      "cpu_time": 3.7188082326776937e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.7200418729631874e+10
+    },
+    {
+      "name": "BM_VectorLane512_Unshadowed/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLane512_Unshadowed/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 187631296,
+      "real_time": 3.7277693642458454e+00,
+      "cpu_time": 3.7266890114109779e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.7168444114017139e+10
+    },
+    {
+      "name": "BM_VectorLaneEngine_Decay_Shadowed/real_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLaneEngine_Decay_Shadowed/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 248967639,
+      "real_time": 2.8250982490092396e+00,
+      "cpu_time": 2.8228628580921740e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.2654079383768253e+10
+    },
+    {
+      "name": "BM_VectorLaneEngine_Decay_Unshadowed/real_time",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "BM_VectorLaneEngine_Decay_Unshadowed/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 248906145,
+      "real_time": 2.8132067089040822e+00,
+      "cpu_time": 2.8123918194145028e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.2749839106182121e+10
+    }
+  ]
+}

@@ -81,7 +81,7 @@ static void BM_Slabflux_WrapAround(benchmark::State& state) {
         }
     }
 
-    state.SetItemsProcessed(N);
+    state.SetItemsProcessed(state.iterations() * static_cast<int64_t>(N));
 }
 
 

@@ -1,0 +1,70 @@
+{
+  "context": {
+    "date": "2026-12-31T23:04:06+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_pipeline_vault_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5364,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [0.37207,0.409668,0.564941],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_ContextVault_Access/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_ContextVault_Access/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 3.6840037199726794e-01,
+      "cpu_time": 3.6808589199999991e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.0857752336986414e+10
+    },
+    {
+      "name": "BM_StdTuple_Baseline_Access/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StdTuple_Baseline_Access/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 3.6869499200111022e-01,
+      "cpu_time": 3.6832845600000008e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.0849076029727995e+10
+    }
+  ]
+}

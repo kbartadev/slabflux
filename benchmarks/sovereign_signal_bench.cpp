@@ -71,6 +71,7 @@ static void BM_SovereignSignal_Vaporization_Path(benchmark::State& state) {
 
     for (auto _ : state) {
         state.PauseTiming();
+        signal = sovereign_signal<payload>(p);
         signal.seal(++lsn);
         // Induce structural corruption (Cosmic Ray / UAF Simulation)
         reinterpret_cast<uint8_t*>(&signal)[10] ^= 0xFF; 

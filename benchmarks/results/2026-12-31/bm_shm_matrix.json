@@ -1,0 +1,145 @@
+{
+  "context": {
+    "date": "2026-12-31T22:37:19+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_shm_matrix",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4979,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.53613,1.62451,1.27393],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_shm_duplex_throughput",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_duplex_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 55655241,
+      "real_time": 1.2613424187702128e+01,
+      "cpu_time": 1.2609591700447405e+01,
+      "time_unit": "ns",
+      "items_per_second": 2.5377506869524255e+09
+    },
+    {
+      "name": "BM_shm_bridge_throughput",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_bridge_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 921024843,
+      "real_time": 7.6836336324947541e-01,
+      "cpu_time": 7.6835547855032182e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.3014809263633137e+09
+    },
+    {
+      "name": "BM_shm_ingress_throughput",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_ingress_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 33987817,
+      "real_time": 1.9706482237352105e+01,
+      "cpu_time": 1.9706475999914908e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.6238316784867156e+09
+    },
+    {
+      "name": "BM_shm_egress_throughput",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_egress_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 31254452,
+      "real_time": 2.2969913470375470e+01,
+      "cpu_time": 2.2969814764309422e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.3931326973398895e+09
+    },
+    {
+      "name": "BM_shm_arena_translation",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_arena_translation",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 6.5418065099947853e-01,
+      "cpu_time": 6.5418497299999956e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.5286196431785061e+09
+    },
+    {
+      "name": "BM_shm_journal_duplex_throughput",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_journal_duplex_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 6.0985688999790000e-01,
+      "cpu_time": 6.0986353100000024e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.6397110979242988e+09
+    },
+    {
+      "name": "BM_shm_inline_nt_stores",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_inline_nt_stores",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 73163749,
+      "real_time": 1.0090043335574887e+01,
+      "cpu_time": 1.0089996317711925e+01,
+      "time_unit": "ns",
+      "items_per_second": 3.1714580454134927e+09
+    }
+  ]
+}

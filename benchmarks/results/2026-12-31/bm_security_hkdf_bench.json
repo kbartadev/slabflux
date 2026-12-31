@@ -1,0 +1,85 @@
+{
+  "context": {
+    "date": "2026-12-31T23:04:03+01:00",
+    "host_name": "sandbox",
+    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_security_hkdf_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4747,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [0.37207,0.409668,0.564941],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_HMAC_SHA256_Hardware/64/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_HMAC_SHA256_Hardware/64/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 7754900,
+      "real_time": 9.0201601826001237e+01,
+      "cpu_time": 9.0153722162761625e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 7.0952176795547271e+08
+    },
+    {
+      "name": "BM_HMAC_SHA256_Hardware/1024/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_HMAC_SHA256_Hardware/1024/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1563733,
+      "real_time": 4.4738928448566259e+02,
+      "cpu_time": 4.4728255271200408e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 2.2888344345958872e+09
+    },
+    {
+      "name": "BM_HMAC_SHA256_Hardware/4096/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_HMAC_SHA256_Hardware/4096/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 439689,
+      "real_time": 1.5909821123475388e+03,
+      "cpu_time": 1.5909185765393268e+03,
+      "time_unit": "ns",
+      "bytes_per_second": 2.5745104034867101e+09
+    }
+  ]
+}
