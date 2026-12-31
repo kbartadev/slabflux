@@ -79,10 +79,12 @@ namespace slabflux::security {
         };
 
         /**
-         * @brief Intel SHA-NI 64-byte Block Compressor.
-         * @details Compresses a 512-bit block into the 256-bit state using purely hardware ops.
+         * @brief Intel SHA-NI Multi-Block Compressor (keeps ABEF/CDGH state in registers).
+         * @details Eliminates per-block state pack/unpack and store/load overhead across contiguous blocks.
          */
-        static SLAB_HOT void compress_block(uint32_t state[8], const uint8_t* block) noexcept {
+        static SLAB_HOT void compress_blocks(uint32_t state[8], const uint8_t* data, size_t num_blocks) noexcept {
+            if (SL_EXPECT_FALSE(num_blocks == 0)) return;
+
             __m128i tmp = _mm_shuffle_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[0])), 0xB1); // CDAB
             __m128i state1 = _mm_shuffle_epi32(_mm_loadu_si128(reinterpret_cast<const __m128i*>(&state[4])), 0x1B); // EFGH
             __m128i state0 = _mm_alignr_epi8(tmp, state1, 8); // ABEF
@@ -90,16 +92,7 @@ namespace slabflux::security {
 
             // SHA256 relies on big-endian words. We must swap bytes on x86 processors.
             const __m128i shuf_mask = _mm_set_epi8(12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3);
-            __m128i msg0 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(block + 0)), shuf_mask);
-            __m128i msg1 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(block + 16)), shuf_mask);
-            __m128i msg2 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(block + 32)), shuf_mask);
-            __m128i msg3 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(block + 48)), shuf_mask);
 
-            __m128i abcd = state0;
-            __m128i efgh = state1;
-            __m128i wk;
-
-            // 16-Round Unrolled Hardware Macros
             #define SHA256_RNDS(m, k) \
                 wk = _mm_add_epi32(m, _mm_load_si128(reinterpret_cast<const __m128i*>(&K256[k]))); \
                 state1 = _mm_sha256rnds2_epu32(state1, state0, wk); \
@@ -110,29 +103,42 @@ namespace slabflux::security {
                 m0 = _mm_add_epi32(m0, _mm_alignr_epi8(m3, m2, 4)); \
                 m0 = _mm_sha256msg2_epu32(m0, m3);
 
-            // Rounds 0 - 15 (Direct from Message Block)
-            SHA256_RNDS(msg0, 0); SHA256_RNDS(msg1, 4);
-            SHA256_RNDS(msg2, 8); SHA256_RNDS(msg3, 12);
-            
-            // Rounds 16 - 63 (Hardware Message Scheduling)
-            SHA256_MSG(msg0, msg1, msg2, msg3); SHA256_RNDS(msg0, 16);
-            SHA256_MSG(msg1, msg2, msg3, msg0); SHA256_RNDS(msg1, 20);
-            SHA256_MSG(msg2, msg3, msg0, msg1); SHA256_RNDS(msg2, 24);
-            SHA256_MSG(msg3, msg0, msg1, msg2); SHA256_RNDS(msg3, 28);
-            
-            SHA256_MSG(msg0, msg1, msg2, msg3); SHA256_RNDS(msg0, 32);
-            SHA256_MSG(msg1, msg2, msg3, msg0); SHA256_RNDS(msg1, 36);
-            SHA256_MSG(msg2, msg3, msg0, msg1); SHA256_RNDS(msg2, 40);
-            SHA256_MSG(msg3, msg0, msg1, msg2); SHA256_RNDS(msg3, 44);
-            
-            SHA256_MSG(msg0, msg1, msg2, msg3); SHA256_RNDS(msg0, 48);
-            SHA256_MSG(msg1, msg2, msg3, msg0); SHA256_RNDS(msg1, 52);
-            SHA256_MSG(msg2, msg3, msg0, msg1); SHA256_RNDS(msg2, 56);
-            SHA256_MSG(msg3, msg0, msg1, msg2); SHA256_RNDS(msg3, 60);
+            while (num_blocks--) {
+                __m128i msg0 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(data + 0)), shuf_mask);
+                __m128i msg1 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(data + 16)), shuf_mask);
+                __m128i msg2 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(data + 32)), shuf_mask);
+                __m128i msg3 = _mm_shuffle_epi8(_mm_loadu_si128(reinterpret_cast<const __m128i*>(data + 48)), shuf_mask);
 
-            // Feed-forward addition (incorporating the previous state block)
-            state0 = _mm_add_epi32(state0, abcd);
-            state1 = _mm_add_epi32(state1, efgh);
+                __m128i abcd = state0;
+                __m128i efgh = state1;
+                __m128i wk;
+
+                // Rounds 0 - 15 (Direct from Message Block)
+                SHA256_RNDS(msg0, 0); SHA256_RNDS(msg1, 4);
+                SHA256_RNDS(msg2, 8); SHA256_RNDS(msg3, 12);
+
+                // Rounds 16 - 63 (Hardware Message Scheduling)
+                SHA256_MSG(msg0, msg1, msg2, msg3); SHA256_RNDS(msg0, 16);
+                SHA256_MSG(msg1, msg2, msg3, msg0); SHA256_RNDS(msg1, 20);
+                SHA256_MSG(msg2, msg3, msg0, msg1); SHA256_RNDS(msg2, 24);
+                SHA256_MSG(msg3, msg0, msg1, msg2); SHA256_RNDS(msg3, 28);
+
+                SHA256_MSG(msg0, msg1, msg2, msg3); SHA256_RNDS(msg0, 32);
+                SHA256_MSG(msg1, msg2, msg3, msg0); SHA256_RNDS(msg1, 36);
+                SHA256_MSG(msg2, msg3, msg0, msg1); SHA256_RNDS(msg2, 40);
+                SHA256_MSG(msg3, msg0, msg1, msg2); SHA256_RNDS(msg3, 44);
+
+                SHA256_MSG(msg0, msg1, msg2, msg3); SHA256_RNDS(msg0, 48);
+                SHA256_MSG(msg1, msg2, msg3, msg0); SHA256_RNDS(msg1, 52);
+                SHA256_MSG(msg2, msg3, msg0, msg1); SHA256_RNDS(msg2, 56);
+                SHA256_MSG(msg3, msg0, msg1, msg2); SHA256_RNDS(msg3, 60);
+
+                // Feed-forward addition (incorporating the previous state block)
+                state0 = _mm_add_epi32(state0, abcd);
+                state1 = _mm_add_epi32(state1, efgh);
+
+                data += 64;
+            }
 
             // Rearrange back from ABEF/CDGH to ABCD/EFGH
             tmp = _mm_shuffle_epi32(state0, 0x1B); // FEBA
@@ -145,6 +151,14 @@ namespace slabflux::security {
 
             #undef SHA256_RNDS
             #undef SHA256_MSG
+        }
+
+        /**
+         * @brief Intel SHA-NI 64-byte Block Compressor.
+         * @details Compresses a 512-bit block into the 256-bit state using purely hardware ops.
+         */
+        static SLAB_HOT void compress_block(uint32_t state[8], const uint8_t* block) noexcept {
+            compress_blocks(state, block, 1);
         }
 
         /**
@@ -201,9 +215,11 @@ namespace slabflux::security {
                     length = 0;
                 }
             }
-            while (pos + 64 <= len) {
-                sha256_hardware::compress_block(h, data + pos);
-                pos += 64;
+            size_t rem = len - pos;
+            if (rem >= 64) {
+                size_t num_blocks = rem >> 6;
+                sha256_hardware::compress_blocks(h, data + pos, num_blocks);
+                pos += num_blocks << 6;
             }
             if (pos < len) {
                 std::memcpy(buffer, data + pos, len - pos);
