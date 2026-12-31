@@ -772,3 +772,13 @@ Measured back-to-back on the exact same machine, pinned physical cores `0` and `
 | **AES-128-GCM (16 KiB encrypt)** | **18.77 GiB/s** (`20.16 GB/s`) | **25.30 GiB/s** (`27.17 GB/s`) | **74% of OpenSSL 3.5.6** (**14.1×** faster than original SlabFlux) |
 
 *(OpenSSL 3.5.6 caches `H` and `H¹..H¹⁶` across calls and uses hand-tuned AVX-512 assembly; SlabFlux recomputes `H` and `H¹..H¹⁶` inside every `encrypt_in_place` call.)*
+
+### 3. Comparative Methodology, Scope & Reproduction Commands
+
+- **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
+- **What is comparable vs. what is not:**
+  - `spsc_ring_conduit` vs. `seastar::smp::submit_to` compares a **minimal SPSC ring primitive** against a **full reactor task-submission primitive** (future/continuation lifecycle, reactor polling, `linux-aio` backend). On max tail jitter in this un-isolated run, **Seastar recorded a lower max spike** (`22,372 ns` vs. `38,672 ns`).
+  - `aes_gcm_hardware` vs. `OpenSSL 3.5.6` compares **pure header-only C++20 without cached GHASH powers** against **hand-tuned AVX-512 assembly with cached `H¹..H¹⁶`**. **OpenSSL 3.5.6 wins on AES-128-GCM** (`25.30` vs. `18.77 GiB/s`).
+  - **OpenSSL commands used:** `openssl speed -evp aes-128-gcm -bytes 16384 -seconds 2` and `openssl speed -evp sha256 -bytes 16384 -seconds 2`.
+  - **Seastar command used:** `seastar_vs_slabflux --smp 2 --cpuset 0,1 --memory 512M --poll-mode --overprovisioned` (built with `-DCMAKE_BUILD_TYPE=Release -DSeastar_IO_URING=OFF -DSeastar_DPDK=OFF -DSeastar_LTTNG=OFF`).
+- **Trademark & independence notice:** Seastar and OpenSSL are independent open-source projects (Apache-2.0) with no affiliation with or endorsement of SlabFlux. All comparisons are factual, reproducible technical measurements on identical hardware.
