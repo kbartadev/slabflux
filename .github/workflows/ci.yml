@@ -63,6 +63,13 @@ jobs:
             -Iinclude slabflux-bench/workloads/b06_memory/b06_memory.cpp -lpthread -o b06_memory
           ./b06_memory
 
+      - name: Run HFT stack verification (LOB + Risk + ITCH/OUCH, ASan + UBSan)
+        run: |
+          ${{ matrix.cxx }} -std=c++20 -O2 -g -Wall -Wextra -Wformat=2 -Wundef \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Iinclude tests/hft/verify_hft_stack.cpp -o verify_hft_stack
+          ./verify_hft_stack
+
       - name: Run hot-path verification (TSan)
         run: |
           ${{ matrix.cxx }} -std=c++20 -O2 -g -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
