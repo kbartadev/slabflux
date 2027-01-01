@@ -203,27 +203,29 @@ namespace slabflux::core {
     // -------------------------------------------------------------------------
     // 2. Full Top-Down Topological Unrolling
     // -------------------------------------------------------------------------
+    template <std::size_t IH, std::size_t NH, typename HandlerList, typename EventDag, typename AllContexts, typename Phase, typename PipelineStorage, typename EventInstance, typename VaultInstance>
+    SLAB_FORCE_INLINE void unroll_pipeline_handlers(PipelineStorage& pipe, EventInstance& ev, VaultInstance& vault, bool& halted) noexcept {
+        if constexpr (IH < NH) {
+            if (halted) return;
+
+            using H = list_at_t<IH, HandlerList>;
+            if constexpr (phase_filter<H>::template accept<Phase>()) {
+                auto& h = pipe.template get<H>();
+
+                // Compile-time unrolling over Event DAG to find the exact most-derived match,
+                // short-circuiting instantiation to shield unconstrained templates.
+                constexpr std::size_t NE = list_size<EventDag>::value;
+                unroll_event_dag<0, NE, H, EventDag, AllContexts, VaultInstance, EventInstance, decltype(h)>(h, ev, vault, halted);
+            }
+            unroll_pipeline_handlers<IH + 1, NH, HandlerList, EventDag, AllContexts, Phase>(pipe, ev, vault, halted);
+        }
+    }
+
     template <typename HandlerList, typename EventDag, typename AllContexts, typename Phase, typename PipelineStorage, typename EventInstance, typename VaultInstance>
     SLAB_FORCE_INLINE void unroll_pipeline(PipelineStorage& pipe, EventInstance& ev, VaultInstance& vault) noexcept {
         constexpr std::size_t NH = list_size<HandlerList>::value;
-        constexpr std::size_t NE = list_size<EventDag>::value;
-
         bool halted = false;
-
-        [&]<std::size_t... IH>(std::index_sequence<IH...>) {
-            ( [&]{
-                if (halted) return;
-
-                using H = list_at_t<IH, HandlerList>;
-                if constexpr (phase_filter<H>::template accept<Phase>()) {
-                    auto& h = pipe.template get<H>();
-
-                    // Compile-time unrolling over Event DAG to find the exact most-derived match,
-                    // short-circuiting instantiation to shield unconstrained templates.
-                    unroll_event_dag<0, NE, H, EventDag, AllContexts, VaultInstance, EventInstance, decltype(h)>(h, ev, vault, halted);
-                }
-            }(), ... );
-        }(std::make_index_sequence<NH>{});
+        unroll_pipeline_handlers<0, NH, HandlerList, EventDag, AllContexts, Phase>(pipe, ev, vault, halted);
     }
 
     // -------------------------------------------------------------------------
