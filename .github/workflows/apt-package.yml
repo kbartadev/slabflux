@@ -19,6 +19,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y debhelper dpkg-dev pkg-config g++ cmake
 
+      - name: Run rootless APT package & compilation test suite
+        run: ./scripts/test_apt_package.sh
+
       - name: Build libslabflux-dev .deb
         run: ./scripts/build_deb.sh dist
 
