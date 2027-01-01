@@ -111,11 +111,13 @@ namespace slabflux::transport {
                             if (h.name == ":method") { out_ev.method = h.value; }
                             else if (h.name == ":path") { out_ev.uri = h.value; }
                             else if (h.name == ":authority") {
+                                if (out_ev.header_count >= std::size(out_ev.headers)) return status::ERROR;
                                 out_ev.headers[out_ev.header_count].key = "Host";
                                 out_ev.headers[out_ev.header_count].value = h.value;
                                 out_ev.header_count++;
                             }
                             else if (!h.name.empty() && h.name[0] != ':') {
+                                if (out_ev.header_count >= std::size(out_ev.headers)) return status::ERROR;
                                 out_ev.headers[out_ev.header_count].key = h.name;
                                 out_ev.headers[out_ev.header_count].value = h.value;
                                 out_ev.header_count++;
@@ -141,12 +143,14 @@ namespace slabflux::transport {
                             return status::OK; 
                         }
                     } else {
+                        if (hpack_data.size() > 65536u) return status::ERROR;
                         expecting_continuation_ = true;
                         continuation_stream_id_ = stream_id;
                         header_accumulator_.assign(hpack_data.data(), hpack_data.size());
                     }
                 } else if (type == 0x09) { // CONTINUATION (0x09)
                     if (stream_id != continuation_stream_id_) return status::ERROR;
+                    if (header_accumulator_.size() + payload.size() > 65536u) return status::ERROR;
                     
                     header_accumulator_.append(payload.data(), payload.size());
                     if (flags & 0x04) { // END_HEADERS
@@ -170,11 +174,13 @@ namespace slabflux::transport {
                             if (h.name == ":method") { out_ev.method = h.value; }
                             else if (h.name == ":path") { out_ev.uri = h.value; }
                             else if (h.name == ":authority") {
+                                if (out_ev.header_count >= std::size(out_ev.headers)) return status::ERROR;
                                 out_ev.headers[out_ev.header_count].key = "Host";
                                 out_ev.headers[out_ev.header_count].value = h.value;
                                 out_ev.header_count++;
                             }
                             else if (!h.name.empty() && h.name[0] != ':') {
+                                if (out_ev.header_count >= std::size(out_ev.headers)) return status::ERROR;
                                 out_ev.headers[out_ev.header_count].key = h.name;
                                 out_ev.headers[out_ev.header_count].value = h.value;
                                 out_ev.header_count++;
@@ -208,6 +214,7 @@ namespace slabflux::transport {
                         if (data_payload.size() < 1u + pad_len) return status::ERROR;
                         data_payload = data_payload.substr(1, data_payload.size() - 1 - pad_len);
                     }
+                    if (body_accumulator_.size() + data_payload.size() > 16u * 1024u * 1024u) return status::ERROR;
                     body_accumulator_.append(data_payload);
                     
                     if (flags & 0x01) { // END_STREAM

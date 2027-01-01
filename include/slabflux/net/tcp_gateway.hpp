@@ -510,7 +510,8 @@ namespace slabflux::net {
 
                             uint16_t udp_csum = tcp_wire_engine::compute_checksum(udp_hdr, udp_len, pseudo_sum);
                             
-                            if (udp_checksum == 0 || udp_csum == 0 || udp_csum == 0xFFFF) {
+                            if (SL_EXPECT_FALSE(udp_checksum == 0)) GW_DROP("udp6 zero checksum");
+                    if (udp_csum == 0 || udp_csum == 0xFFFF) {
                                 if constexpr (requires { defragmenter_.on_udp(std::declval<inbound_udp_frame>()); }) {
                                     inbound_udp_frame frame{
                                         data + 14 + ip_hlen + 8,
@@ -877,6 +878,7 @@ namespace slabflux::net {
             const auto* hdr = reinterpret_cast<const raw_tcp_ipv6_frame*>(data);
 
             if (SL_EXPECT_FALSE((reinterpret_cast<const uint8_t*>(&hdr->ipv6_src[0]))[0] == 0xFF)) GW_DROP("ipv6 mcast src");
+            if (SL_EXPECT_FALSE(hdr->ipv6_src[0] == hdr->ipv6_dst[0] && hdr->ipv6_src[1] == hdr->ipv6_dst[1])) GW_DROP("ipv6 land attack");
 
             uint16_t ipv6_plen = core::endian::network_to_host16(hdr->ipv6_plen);
             if (SL_EXPECT_FALSE(length < 54u + ipv6_plen)) GW_DROP("ipv6 hw trunc");
@@ -887,21 +889,22 @@ namespace slabflux::net {
 
             if (nxt_hdr == 0) { // Hop-by-Hop Options
                 if (SL_EXPECT_FALSE(logical_len < l4_offset + 8)) GW_DROP("ipv6 hbh trunc");
-                nxt_hdr = data[l4_offset];
-                uint32_t ext_len = (data[l4_offset + 1] + 1) * 8;
+                nxt_hdr = static_cast<uint8_t>(data[l4_offset]);
+                uint32_t ext_len = (static_cast<uint8_t>(data[l4_offset + 1]) + 1u) * 8u;
                 if (SL_EXPECT_FALSE(logical_len < l4_offset + ext_len)) GW_DROP("ipv6 hbh bounds");
                 l4_offset += ext_len;
             }
 
             // CRITICAL FIX: IPv6 Extension Header Chaining (RFC 8200)
-            // Iteratively process extension headers, advancing l4_offset.
-            // Any unrecognized or malformed extension header chain will be dropped.
+            // Iteratively process extension headers with unsigned length and bounded hop count.
+            int ext_hops = 0;
             while (nxt_hdr != 6 && nxt_hdr != 17 && nxt_hdr != 58 && nxt_hdr != 59) { // TCP, UDP, ICMPv6, No Next Header
+                if (SL_EXPECT_FALSE(++ext_hops > 8)) GW_DROP("ipv6 ext hdr hop limit");
                 if (l4_offset + 8 > logical_len) GW_DROP("ipv6 ext hdr trunc"); // Min extension header size
                 
                 // Next Header byte is at offset 0 of the current extension header
-                uint8_t current_ext_hdr_type = data[l4_offset];
-                uint32_t current_ext_hdr_len = (data[l4_offset + 1] + 1) * 8; // Length in 8-octet units
+                uint8_t current_ext_hdr_type = static_cast<uint8_t>(data[l4_offset]);
+                uint32_t current_ext_hdr_len = (static_cast<uint8_t>(data[l4_offset + 1]) + 1u) * 8u; // Length in 8-octet units
                 
                 if (l4_offset + current_ext_hdr_len > logical_len) GW_DROP("ipv6 ext hdr bounds");
                 nxt_hdr = current_ext_hdr_type;
@@ -931,7 +934,8 @@ namespace slabflux::net {
                     
                     uint16_t udp_csum = tcp_wire_engine::compute_checksum(udp_hdr, udp_len, pseudo_sum);
                     
-                    if (udp_checksum == 0 || udp_csum == 0 || udp_csum == 0xFFFF) {
+                    if (SL_EXPECT_FALSE(udp_checksum == 0)) GW_DROP("udp6 zero checksum");
+                    if (udp_csum == 0 || udp_csum == 0xFFFF) {
                         if constexpr (requires { defragmenter_.on_udp_ipv6(std::declval<inbound_udp_ipv6_frame>()); }) {
                             inbound_udp_ipv6_frame frame{
                                 data + l4_offset + 8,

@@ -130,8 +130,12 @@ namespace slabflux::transport {
                 
                 // Check for overflow and prevent infinite 0x80 loops (CVE-2016-1581)
                 if (m >= 63) return false;
+                uint64_t low = static_cast<uint64_t>(byte & 0x7F);
+                if (m >= 56 && low > (UINT64_MAX >> m)) return false;
+                uint64_t add = low << m;
+                if (value > UINT64_MAX - add) return false;
 
-                value += static_cast<uint64_t>(byte & 0x7F) << m;
+                value += add;
                 if ((byte & 0x80) == 0) {
                     out_value = value;
                     return true;
