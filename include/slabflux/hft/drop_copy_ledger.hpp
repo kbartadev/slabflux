@@ -1,0 +1,105 @@
+/*
+ * SPDX-License-Identifier: LicenseRef-SlabFlux-Source-Available
+ * @file drop_copy_ledger.hpp
+ * @brief Zero-allocation immutable Drop-Copy / Regulatory Audit Ring (MiFID II / CAT style).
+ * @details Fixed 64-byte cache-aligned audit records with monotonic sequence numbers,
+ * caller-supplied hardware/monotonic timestamps, risk decision codes, and FNV-1a integrity tags.
+ */
+
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <cstring>
+
+#include "slabflux/core/hot_path_alignment.hpp"
+#include "slabflux/hft/limit_order_book.hpp"
+#include "slabflux/hft/pre_trade_risk.hpp"
+
+namespace slabflux::hft {
+
+    struct alignas(64) audit_record {
+        uint64_t seq_num{0};
+        uint64_t timestamp_ns{0};
+        uint64_t order_id{0};
+        int64_t  price{0};
+        uint32_t qty{0};
+        side_t   side{side_t::BUY};
+        risk_reject_reason risk_code{risk_reject_reason::ACCEPTED};
+        uint16_t flags{0};
+        char     symbol[8]{};
+        uint32_t integrity_hash{0};
+        uint32_t reserved{0};
+        uint64_t pad{0};
+    };
+    static_assert(sizeof(audit_record) == 64, "audit_record must fit in a single 64B cache line");
+
+    [[nodiscard]] SLAB_FORCE_INLINE uint32_t compute_audit_hash(const audit_record& rec) noexcept {
+        // Hash first 48 bytes (all payload fields before integrity_hash).
+        const auto* p = reinterpret_cast<const uint8_t*>(&rec);
+        uint32_t h = 2166136261u;
+        for (std::size_t i = 0; i < 48; ++i) {
+            h ^= p[i];
+            h *= 16777619u;
+        }
+        return h;
+    }
+
+    /**
+     * @brief Fixed-capacity immutable circular audit ledger for drop-copy & post-trade replay.
+     */
+    template <std::size_t Capacity = 4096>
+    class alignas(64) drop_copy_ledger {
+        static_assert((Capacity & (Capacity - 1)) == 0, "Capacity must be a power of 2");
+        static constexpr std::size_t MASK = Capacity - 1;
+
+        std::array<audit_record, Capacity> ring_{};
+        uint64_t next_seq_{1};
+
+    public:
+        drop_copy_ledger() noexcept = default;
+
+        SLAB_FORCE_INLINE uint64_t record(
+            uint64_t timestamp_ns,
+            uint64_t order_id,
+            const char symbol[8],
+            side_t side,
+            int64_t price,
+            uint32_t qty,
+            risk_reject_reason risk_code,
+            uint16_t flags = 0) noexcept {
+
+            const uint64_t seq = next_seq_++;
+            audit_record& slot = ring_[seq & MASK];
+            slot = {};
+            slot.seq_num = seq;
+            slot.timestamp_ns = timestamp_ns;
+            slot.order_id = order_id;
+            slot.price = price;
+            slot.qty = qty;
+            slot.side = side;
+            slot.risk_code = risk_code;
+            slot.flags = flags;
+            if (symbol) std::memcpy(slot.symbol, symbol, 8);
+            slot.integrity_hash = compute_audit_hash(slot);
+            return seq;
+        }
+
+        [[nodiscard]] SLAB_FORCE_INLINE const audit_record* get(uint64_t seq) const noexcept {
+            if (seq == 0 || seq >= next_seq_) return nullptr;
+            if (next_seq_ - seq > Capacity) return nullptr;
+            return &ring_[seq & MASK];
+        }
+
+        [[nodiscard]] SLAB_FORCE_INLINE bool verify_record(uint64_t seq) const noexcept {
+            const audit_record* r = get(seq);
+            if (!r) return false;
+            return r->seq_num == seq && r->integrity_hash == compute_audit_hash(*r);
+        }
+
+        [[nodiscard]] SLAB_FORCE_INLINE uint64_t count() const noexcept {
+            return next_seq_ - 1;
+        }
+    };
+
+} // namespace slabflux::hft

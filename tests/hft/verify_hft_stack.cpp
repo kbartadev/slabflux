@@ -6,8 +6,11 @@
 #include <cstring>
 #include <new>
 
+#include "slabflux/hft/drop_copy_ledger.hpp"
+#include "slabflux/hft/fix_codec.hpp"
 #include "slabflux/hft/itch_ouch_codec.hpp"
 #include "slabflux/hft/limit_order_book.hpp"
+#include "slabflux/hft/mold_soup_codec.hpp"
 #include "slabflux/hft/pre_trade_risk.hpp"
 
 using namespace slabflux::hft;
@@ -125,9 +128,51 @@ int main() {
     assert(encode_ouch_cancel(ord.token, 0, cancel_buf) == 19);
     assert(cancel_buf[0] == 'X');
 
+    // 6. FIX 4.4 NewOrderSingle encode -> decode -> checksum tamper rejection
+    uint8_t fix_buf[256]{};
+    const std::size_t flen = encode_fix_new_order_single(
+        "BUYER1", "EXCH1", 42, "ORD42", "AAPL", '1', 250, 185000, fix_buf);
+    assert(flen > 0);
+    fix_view fv{};
+    assert(decode_fix(std::string_view(reinterpret_cast<const char*>(fix_buf), flen), fv));
+    assert(fv.msg_type == "D" && fv.cl_ord_id == "ORD42" && fv.symbol == "AAPL");
+    assert(fv.side == '1' && fv.order_qty == 250 && fv.price_ticks == 185000 && fv.checksum_ok == 1);
+    fix_buf[20] ^= 0x01; // tamper payload byte
+    assert(!decode_fix(std::string_view(reinterpret_cast<const char*>(fix_buf), flen), fv));
+
+    // 7. MoldUDP64 framing + SoupBinTCP round-trip
+    uint8_t mold_pkt[20 + 2 + 36]{};
+    std::memcpy(mold_pkt, "SES0000001", 10);
+    write_be64(mold_pkt + 10, 100ULL);
+    mold_pkt[18] = 0; mold_pkt[19] = 1; // 1 message
+    mold_pkt[20] = 0; mold_pkt[21] = 36;
+    std::memcpy(mold_pkt + 22, add_bid, 36);
+    uint64_t seen_seq = 0;
+    uint16_t decoded_msgs = for_each_moldudp64_message(mold_pkt, [&](std::span<const uint8_t> m, uint64_t seq) {
+        itch_event inner{};
+        assert(decode_itch(m, inner) && inner.order_ref == 1001ULL);
+        seen_seq = seq;
+    });
+    assert(decoded_msgs == 1 && seen_seq == 100ULL);
+    assert(for_each_moldudp64_message(std::span<const uint8_t>(mold_pkt, 25), [](auto, auto){}) == 0xFFFFu);
+
+    uint8_t soup_buf[64]{};
+    const std::size_t slen = encode_soupbintcp('U', ouch_buf, soup_buf);
+    assert(slen == 3 + 49);
+    soup_packet sp{};
+    assert(decode_soupbintcp(std::span<const uint8_t>(soup_buf, slen), sp));
+    assert(sp.type == 'U' && sp.payload.size() == 49 && sp.consumed_bytes == slen);
+
+    // 8. Drop-copy / regulatory audit ledger (64B record, integrity verified)
+    drop_copy_ledger<256> ledger;
+    const uint64_t aseq = ledger.record(123456789ULL, 1001ULL, "AAPL    ", side_t::BUY, 185000, 250,
+                                        risk_reject_reason::ACCEPTED, 0x01);
+    assert(aseq == 1 && ledger.count() == 1 && ledger.verify_record(aseq));
+    assert(ledger.get(99) == nullptr);
+
     g_trap.store(false, std::memory_order_release);
     assert(g_allocs.load(std::memory_order_relaxed) == 0);
 
-    std::printf("[PASS] ITCH 5.0 decode -> LOB -> pre_trade_risk -> OUCH 4.2 encode (0 heap allocs)\n");
+    std::printf("[PASS] Full HFT stack: ITCH 5.0 / OUCH 4.2 / FIX 4.4 / MoldUDP64 / SoupBinTCP / LOB / Risk / Drop-Copy (0 heap allocs)\n");
     return 0;
 }
