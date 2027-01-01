@@ -370,50 +370,62 @@ L_HEADER_KEY:
                 }
 
 #if defined(__AVX512F__) && defined(__AVX512BW__)
-                // Fused AVX-512 header-line fast path: handles headers up to 64B in a single ZMM load.
+                // Fused AVX-512 multi-header window drain: parse all complete headers inside a single 64B load.
                 if (SL_EXPECT_TRUE(pos == token_start && buffer.size() - pos >= 64)) {
                     const __m512i v = _mm512_loadu_si512(buffer.data() + pos);
                     uint64_t cmask = _mm512_cmpeq_epi8_mask(v, _mm512_set1_epi8(':'));
                     uint64_t nmask = _mm512_cmpeq_epi8_mask(v, _mm512_set1_epi8('\n'));
-                    if (SL_EXPECT_TRUE(cmask && nmask)) {
+                    uint64_t bmask = _mm512_cmpgt_epi8_mask(_mm512_set1_epi8(33), v) |
+                                     _mm512_cmpgt_epi8_mask(v, _mm512_set1_epi8(126));
+                    size_t drained = 0;
+                    int rem = 64;
+                    while (cmask && nmask) {
                         int ci = __builtin_ctzll(cmask);
                         int ni = __builtin_ctzll(nmask);
-                        if (SL_EXPECT_TRUE(ci > 0 && ci < ni)) {
-                            uint64_t bmask = _mm512_cmpgt_epi8_mask(_mm512_set1_epi8(33), v) |
-                                             _mm512_cmpgt_epi8_mask(v, _mm512_set1_epi8(126));
-                            uint64_t before_c = (1ull << ci) - 1ull;
-                            if (SL_EXPECT_FALSE(bmask & before_c)) return parser_status::ERROR;
-                            if (SL_EXPECT_FALSE(frame.header_count >= http_frame::MAX_HEADERS)) return parser_status::ERROR;
-                            const char* key_ptr = buffer.data() + pos;
-                            const size_t key_len = static_cast<size_t>(ci);
-                            const char* vs = buffer.data() + pos + static_cast<size_t>(ci) + 1;
-                            size_t vl = static_cast<size_t>(ni - ci - 1);
-                            if (SL_EXPECT_TRUE(vl > 0 && vs[vl - 1] == '\r')) --vl;
-                            while (vl > 0 && (vs[0] == ' ' || vs[0] == '\t')) { ++vs; --vl; }
-                            while (vl > 0 && (vs[vl - 1] == ' ' || vs[vl - 1] == '\t')) { --vl; }
-                            std::string_view key(key_ptr, key_len);
-                            std::string_view val(vs, vl);
-                            frame.headers[frame.header_count].key = key;
-                            frame.headers[frame.header_count].value = val;
-                            if (SL_EXPECT_FALSE(key_len == 14 && iequals(key, "Content-Length"))) {
-                                if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
-                                auto [p, ec] = std::from_chars(val.data(), val.data() + val.size(), frame.content_length);
-                                if (SL_EXPECT_FALSE(ec != std::errc{} || p != val.data() + val.size() || frame.content_length > http_frame::MAX_BODY_SIZE)) return parser_status::ERROR;
-                                frame.has_content_length = true;
-                            } else if (SL_EXPECT_FALSE(key_len == 17 && iequals(key, "Transfer-Encoding"))) {
-                                if (SL_EXPECT_TRUE(iequals(val, "chunked"))) {
-                                    if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
-                                    frame.is_chunked = true;
-                                } else {
-                                    return parser_status::ERROR;
-                                }
-                            }
-                            frame.header_count++;
-                            pos += static_cast<size_t>(ni) + 1;
-                            token_start = pos;
-                            continue;
+                        if (SL_EXPECT_FALSE(ci <= 0 || ci >= ni)) break;
+                        uint64_t before_c = (1ull << ci) - 1ull;
+                        if (SL_EXPECT_FALSE(bmask & before_c)) {
+                            if (buffer[pos] == '\r' || buffer[pos] == '\n') break;
+                            return parser_status::ERROR;
                         }
+                        if (SL_EXPECT_FALSE(frame.header_count >= http_frame::MAX_HEADERS)) return parser_status::ERROR;
+                        const char* key_ptr = buffer.data() + pos;
+                        const size_t key_len = static_cast<size_t>(ci);
+                        const char* vs = buffer.data() + pos + static_cast<size_t>(ci) + 1;
+                        size_t vl = static_cast<size_t>(ni - ci - 1);
+                        if (SL_EXPECT_TRUE(vl > 0 && vs[vl - 1] == '\r')) --vl;
+                        while (vl > 0 && (vs[0] == ' ' || vs[0] == '\t')) { ++vs; --vl; }
+                        while (vl > 0 && (vs[vl - 1] == ' ' || vs[vl - 1] == '\t')) { --vl; }
+                        std::string_view key(key_ptr, key_len);
+                        std::string_view val(vs, vl);
+                        frame.headers[frame.header_count].key = key;
+                        frame.headers[frame.header_count].value = val;
+                        if (SL_EXPECT_FALSE(key_len == 14 && iequals(key, "Content-Length"))) {
+                            if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
+                            auto [p, ec] = std::from_chars(val.data(), val.data() + val.size(), frame.content_length);
+                            if (SL_EXPECT_FALSE(ec != std::errc{} || p != val.data() + val.size() || frame.content_length > http_frame::MAX_BODY_SIZE)) return parser_status::ERROR;
+                            frame.has_content_length = true;
+                        } else if (SL_EXPECT_FALSE(key_len == 17 && iequals(key, "Transfer-Encoding"))) {
+                            if (SL_EXPECT_TRUE(iequals(val, "chunked"))) {
+                                if (SL_EXPECT_FALSE(frame.has_content_length || frame.is_chunked)) return parser_status::ERROR;
+                                frame.is_chunked = true;
+                            } else {
+                                return parser_status::ERROR;
+                            }
+                        }
+                        frame.header_count++;
+                        const int step = ni + 1;
+                        pos += static_cast<size_t>(step);
+                        token_start = pos;
+                        ++drained;
+                        rem -= step;
+                        if (rem <= 0) break;
+                        cmask >>= step;
+                        nmask >>= step;
+                        bmask >>= step;
+                        if (buffer[pos] == '\r' || buffer[pos] == '\n') break;
                     }
+                    if (SL_EXPECT_TRUE(drained > 0)) continue;
                 }
 #endif
 #if defined(__AVX2__)
