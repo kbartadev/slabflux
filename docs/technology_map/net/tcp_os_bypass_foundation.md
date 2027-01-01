@@ -1,18 +1,24 @@
 # Foundation: User-Space TCP/IP & OS-Bypass Sockets
 
-## 1. Architectural Justification
-Standard operating system TCP/IP stacks (Linux, BSD) are designed for general-purpose fairness, relying heavily on hardware interrupts, spinlocks, and complex `sk_buff` allocations. When deploying high-frequency trading (HFT) applications over Kernel-Bypass interfaces (like DPDK or AF_XDP), falling back to the OS for TCP stream reassembly entirely negates the latency benefits of DMA polling.
+## 1. Theoretical & Hardware Foundation
+- **Wait-Free / Lock-Free User-Space L2 Resolution:** Bypassing the kernel network stack requires user-space ARP resolution without mutexes or dynamic allocation. `arp_matrix` tiles each `arp_entry` to a single 64-byte L1 cache line and uses a `seqlock` (`memory_order_acquire` / `memory_order_release` with `_mm_pause()`) over an $O(1)$ bounded linear-probing table (8 slots, power-of-two capacity).
+- **Hardware-Native Envelope Integrity (AVX-512CD & BITALG):** Rather than relying on software-only checksums or locking queues for payload validation, `autologous_isomorphism` uses AVX-512CD `_mm512_conflict_epi32` (`VPCONFLICTD`) to verify a 512-bit temporal collision graph and branchlessly revoke `type_id_` to `0` on corruption, while `autotelic_chrysalis` uses AVX-512 BITALG `_mm512_bitshuffle_epi64_mask` (`VPSHUFBITQMB`) to fold anchor or payload bit-shearing faults into an 8-bit fray signature.
+- **Derivative-Based Predictive Load Shedding:** In OS-bypass polling loops, dropping packets only after a ring is 100% full induces tail-latency spikes. `load_shedding_router` tracks egress occupancy velocity in Q16 fixed-point arithmetic using `__rdtsc()` and an integer IIR EWMA ($\alpha = 0.25$), shedding load preemptively when occupancy exceeds 70% and queue growth velocity exceeds `1 << 14`.
 
-The SlabFlux User-Space TCP/IP subsystem replaces the OS stack with a strictly deterministic, bounded, and wait-free execution manifold. It guarantees that TCP state transitions, congestion control, and stream fragmentation execute completely within the L1/L2 cache footprint of the Sovereign Core, eliminating context switches and Ring 0 transitions.
+## 2. Grounding in Codebase
+- **Headers:**
+  - [`include/slabflux/net/arp_matrix.hpp`](../../../include/slabflux/net/arp_matrix.hpp)
+  - [`include/slabflux/net/autologous_isomorphism.hpp`](../../../include/slabflux/net/autologous_isomorphism.hpp)
+  - [`include/slabflux/net/autotelic_chrysalis.hpp`](../../../include/slabflux/net/autotelic_chrysalis.hpp)
+  - [`include/slabflux/net/backpressure_monitor.hpp`](../../../include/slabflux/net/backpressure_monitor.hpp)
+- **Verified Symbols & Invariants:**
+  - `slabflux::net::arp_entry` (`alignas(64)`, `static_assert(sizeof(arp_entry) == 64)`) and `template<size_t Capacity = 4096> class alignas(64) slabflux::net::arp_matrix` (`insert`, `resolve`).
+  - `template <typename T> class alignas(64) slabflux::net::autologous_isomorphism`: Enforces `sizeof(T) <= 32` and `std::is_trivially_copyable_v<T>`; provides `embed_symmetry(uint32_t sequence_clock)` and `extract_and_decouple(uint32_t sequence_clock)`.
+  - `template <typename T> class alignas(64) slabflux::net::autotelic_chrysalis`: Enforces `sizeof(T) <= 64` and `std::is_trivially_copyable_v<T>`; provides `weave(uint64_t chronological_heartbeat)`, `execute_silicon_shearing(uint64_t expected_heartbeat)`, `fold_fray(__mmask64)`, and `raw_strand()`.
+  - `template<typename IngressConduit, typename EgressConduit> class slabflux::net::load_shedding_router`: `route_incoming_packet(const void* raw_data)` performs Q16 EWMA backpressure shedding before calling `ingress_.try_push(raw_data)`.
 
-## 2. Hardware Implementation Directives
-- **Invariant-Driven State Machines:** Textbook TCP stacks utilize massive, deeply nested `switch(state)` blocks that thrash the CPU branch predictor. SlabFlux flattens the TCP lifecycle into an 8-bit `phase_mask`, executing state transitions (e.g., `SYN_RCVD` $\to$ `ESTABLISHED`) via $O(1)$ bitwise operations.
-- **Structural Header Fusion:** Rather than chaining packet headers via linked lists, SlabFlux dictates a rigid 64-byte memory geometry (`raw_tcp_ipv4_frame`). This ensures that generating outbound Ethernet, IPv4, and TCP headers requires exactly one L1 cache-line transaction.
-- **Mathematical Window Aliasing:** Instead of running isolated TCP congestion algorithms (like CUBIC) with separate buffers, the TCP Advertised Window (`rwnd`) is dynamically mapped to the physical available capacity of the internal Wait-Free conduits (`spsc_ring_conduit`). If the pipeline stalls, the network window naturally closes, creating a perfect zero-allocation backpressure loop.
-- **Tick-Driven RTO:** Operating system timer interrupts (`timerfd`) induce microsecond jitter. SlabFlux integrates Jacobson/Karels RTT/RTO math directly into the Sovereign Core's existing Temporal Tick, evaluating retransmissions sequentially on the hot path without floating-point arithmetic.
-
-## 3. Bibliography & Proofs
+## 3. References
 1. **Peter, S., Li, J., Zhang, I., Ports, D. R., Woos, D., Krishnamurthy, A., ... & Anderson, T.** (2014). *Arrakis: The operating system is the control plane*. OSDI. (Proves that removing the OS from the data plane and managing TCP directly in user space yields massive latency reductions).
 2. **Honda, N., Huici, F., Raiciu, C., & Handley, M.** (2014). *mTCP: a Highly Scalable User-level TCP Stack for Multicore Systems*. USENIX NSDI. (Architectural proofs on lock contention in Linux VFS/sockets and the necessity of user-space TCP flow control).
-3. **Postel, J.** (1981). *Transmission Control Protocol*. RFC 793. (The foundational specification of TCP semantics, which SlabFlux respects on the wire while replacing its internal implementation).
-4. **Paxson, V., & Allman, M.** (2000). *Computing TCP's Retransmission Timer*. RFC 6298. (The mathematical foundation for the integer-only RTO/RTT variance tracking implemented in SlabFlux).
+3. **Postel, J.** (1981). *Transmission Control Protocol*. RFC 793.
+4. **Paxson, V., & Allman, M.** (2000). *Computing TCP's Retransmission Timer*. RFC 6298.

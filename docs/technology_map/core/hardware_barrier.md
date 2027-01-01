@@ -1,18 +1,23 @@
-# SlabFlux Core: Hardware Barrier (`hardware_barrier.hpp`)
+# SlabFlux Core: Hardware Barrier ([`hardware_barrier.hpp`](../../../include/slabflux/core/hardware_barrier.hpp))
 
 ## 1. Architectural Overview
-In lock-free systems utilizing `mpmc_conduit` and `spsc_pool`, compiler-level memory ordering (`std::memory_order_release`) is sometimes insufficient, as modern superscalar CPUs (x86-64, ARM) actively reorder instructions in hardware. 
-The `hardware_barrier` module provides explicit, zero-overhead wrappers for silicon-level memory fencing.
+Compilers and out-of-order CPUs reorder loads and stores across weakly ordered boundaries, and a C++ `std::atomic_thread_fence` alone may not serialize hardware-visible memory operations against memory-mapped I/O, DMA descriptors, or non-temporal stores. In `slabflux::core`, `hardware_barrier` addresses this by providing `hardware_barrier::seq_cst_fence()`, a stateless inline utility that pairs `std::atomic_thread_fence(std::memory_order_seq_cst)` with an explicit x86-64 `_mm_mfence()` instruction. Engineers use it at critical synchronization boundaries—such as persistent/eternal memory commits or hardware descriptor handoffs—where strict total load/store ordering must be enforced at both the compiler and CPU pipeline levels.
 
-## 2. Silicon Isolation Boundaries
-To guarantee that a payload is physically flushed to the L1/L2 cache before a sequence ticket is updated, the module exposes direct assembly bindings:
-- **`sfence()` (Store Fence)**: Mathematically guarantees that all memory writes issued prior to the fence are globally visible before any subsequent writes are executed. Crucial for publishing network frames to the NIC TX rings.
-- **`lfence()` (Load Fence)**: Prevents speculative execution from reading memory ahead of a validated atomic sequence flag, stopping Phantom Reads.
-- **`mfence()` (Full Barrier)**: A heavy, full pipeline serialization. Used exclusively during `failover_orchestrator` state transitions to force a cluster-wide timeline synchronization.
+## 2. Data Structures, Memory Layout & Alignment
+- **`struct hardware_barrier`**: Stateless utility struct with zero member fields (`sizeof(hardware_barrier) == 1`).
 
-## 3. Compiler Fencing
-Alongside hardware fences, the module provides `compiler_barrier()`.
-- It utilizes `asm volatile("" ::: "memory")` to force GCC and Clang to spill all registers to RAM and reload them, explicitly preventing the optimizer from caching atomic pointer states across loop boundaries in the `stall_free_nexus`.
+## 3. Algorithms, Concurrency & Invariants
+- **`seq_cst_fence()`**:
+  - Calls `std::atomic_thread_fence(std::memory_order_seq_cst)` to establish a compiler-level and C++ memory-model sequentially consistent barrier.
+  - Explicitly follows with `_mm_mfence()` to serialize all prior and subsequent load and store operations in the hardware execution pipeline before proceeding.
 
-## 4. Deterministic State Publishing
-By decoupling the hardware fences from generic `std::atomic` operations, developers can build bulk-commit mechanics: writing 64 items to a `slab_allocator`, and issuing a single `sfence()` before bumping the counter once, saving dozens of CPU clock cycles per batch.
+## 4. Public API & Usage
+- `static inline void seq_cst_fence() noexcept` — Executes `std::atomic_thread_fence(std::memory_order_seq_cst)` followed by `_mm_mfence()`.
+
+```cpp
+slabflux::core::hardware_barrier::seq_cst_fence();
+```
+
+## 5. Linked Headers & Related Docs
+- [`include/slabflux/core/hardware_barrier.hpp`](../../../include/slabflux/core/hardware_barrier.hpp)
+- Related: [Eternal Memory](eternal_memory.md)

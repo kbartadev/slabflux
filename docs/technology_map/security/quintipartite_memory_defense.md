@@ -1,5 +1,9 @@
 # SlabFlux Security: The Quintipartite Memory Defense Architecture
 
+## Background & Purpose
+- **Why It Exists (The Problem):** Conventional memory safety (bounds checks, RTTI, stack canaries, `std::shared_ptr` reference counting, and exception unwinding) relies on branching and heap or atomic overhead that thrash L1 caches and violate sub-microsecond determinism. Conversely, stacking every cryptographic or SIMD integrity proof at every pipeline stage would exhaust CPU execution ports and blow the latency budget.
+- **What It Is For & Where It Fits:** Defines SlabFlux's overarching five-pillar security model, its **Asymmetric Deployment Invariant** across pipeline boundaries (`sovereign_signal` at NIC ingress, `autologous_isomorphism` on cross-thread queues, `minkowski_lattice` / `mdl_state_array` for data at rest, `autotelic_chrysalis` / `egress_shield_wiring` at egress, and `panoptic_reticle` for OS/MMU integrity), and the compile-time `FailurePolicy` contract (`teleological_agnosia_policy`, `error_arbiter_policy`, `strict_exception_policy`). Use this document to understand how the individual security headers compose without stacking latency.
+
 ## 1. The Death of Traditional Memory Safety
 In standard C++ architectures, memory safety is achieved through scalar bounds checking (`std::vector::at`), RTTI dynamic casting, stack canaries, or garbage collection. In a sub-microsecond deterministic environment, these mechanisms are fatal. They introduce branch mispredictions, thrash the L1 instruction cache, and require OS-level exception unwinding when they fail.
 

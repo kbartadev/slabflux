@@ -1,4 +1,8 @@
-# SlabFlux Transport: Zero-Allocation JSON Producer (`json_producer.hpp`)
+# SlabFlux Transport: Zero-Allocation JSON Producer ([`json_producer.hpp`](../../../include/slabflux/transport/json_producer.hpp))
+
+## Background & Purpose
+- **Why It Exists (The Problem):** Standard JSON libraries (such as RapidJSON or `nlohmann::json`) construct heap-allocated DOM trees or intermediate `std::string` objects before serialization, causing allocator jitter, cache thrashing, and scalar character-escaping bottlenecks on hot paths.
+- **What It Is For & Where It Fits:** `json_producer` is a zero-allocation, in-place RFC 8259 JSON serializer in `slabflux::transport` that writes directly into caller-owned cache-aligned buffers (such as `AF_XDP` slots or `io_uring` submission buffers), using `json_simd_utils.hpp` for SIMD string escaping and a flat `comma_mask_` bitmask for branch-minimal nesting state. It sits on the outbound application-to-transport serialization path. Use it when emitting structured JSON payloads directly into pre-allocated egress buffers without heap allocation.
 
 ## 1. Architectural Overview
 Standard JSON libraries (e.g., RapidJSON, nlohmann::json) frequently rely on constructing intermediary DOM (Document Object Model) trees on the heap before serializing them into strings. In ultra-low-latency execution environments, this non-deterministic memory allocation destroys hardware caches and stalls pipelines.
@@ -8,7 +12,7 @@ The `json_producer` bypasses intermediate representations entirely. It is a stri
 ## 2. SIMD-Accelerated String Escaping
 A significant bottleneck in JSON serialization is the requirement to scan user-provided strings for control characters (`< 32`), quotes (`"`), or backslashes (`\`) that must be escaped. 
 
-SlabFlux utilizes `json_simd_utils.hpp` to eradicate scalar scanning:
+SlabFlux utilizes [`json_simd_utils.hpp`](../../../include/slabflux/transport/json_simd_utils.hpp) to eradicate scalar scanning:
 - Strings are scanned in 32-byte (AVX2) or 64-byte (AVX-512) strides using the `vptest` (`_mm_testz`) instruction.
 - If no dangerous characters are detected within the vector, the producer performs a single, branchless `std::memcpy` of the entire chunk, operating at bare-metal memory bandwidth speeds.
 - Escaping logic is only invoked exactly when `tzcnt` pinpoints a forbidden character, mathematically bounding the worst-case serialization latency.
@@ -48,3 +52,15 @@ void emit_market_update(char* hardware_ring_slot, size_t slot_size) {
 
 ## 5. Security & Invariants
 Every append operation is guarded by a branch-predicted `ensure_capacity` check (`SL_EXPECT_FALSE`). If dynamic data attempts to breach the physical bounds of the allocated network slot, the producer instantly short-circuits to prevent memory corruption.
+
+## API & Symbols Reference
+- `SL_EXPECT_TRUE()`
+- `comma_check()`
+- `push_comma_state()`
+- `pop_comma_state()`
+- `reset()`
+- `constexpr()`
+- `add_null()`
+
+## Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

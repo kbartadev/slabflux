@@ -1,14 +1,14 @@
 # Header Coverage Audit (`include/slabflux/` vs `docs/technology_map/`)
 
-Snapshot comparing all **393** `.hpp` headers under `include/slabflux/` (including the 4 top-level umbrella headers) against `docs/technology_map/` (by filename or stem mention).
+Snapshot comparing all **399** `.hpp`/`.h` headers under `include/slabflux/` (including the 4 top-level umbrella headers) against `docs/technology_map/`.
 
-- **Covered:** 393 / 393 (100.0%)
-- **Not yet mentioned:** 0 / 393
-- **Status:** All headers in `include/slabflux/` are documented in `docs/technology_map/`.
+- **Covered:** 399 / 399 (100.0%)
+- **Not yet mentioned:** 0 / 399
+- **Status:** All headers in `include/slabflux/` are documented and linked in `docs/technology_map/`.
 
 | Subsystem | Covered | Remaining | Total headers | Coverage |
 | :--- | :---: | :---: | :---: | :---: |
-| `(top-level)` | 4 | 0 | 4 | 100% |
+| `(top-level)` ([`core.hpp`](../../include/slabflux/core.hpp), [`integrity_seal.hpp`](../../include/slabflux/integrity_seal.hpp), [`meta.hpp`](../../include/slabflux/meta.hpp), [`sovereign_core.hpp`](../../include/slabflux/sovereign_core.hpp)) | 4 | 0 | 4 | 100% |
 | [`ai`](./ai/ai.index.md) | 2 | 0 | 2 | 100% |
 | [`automation`](./automation/automation.index.md) | 5 | 0 | 5 | 100% |
 | [`bridge`](./bridge/bridge.index.md) | 12 | 0 | 12 | 100% |
@@ -18,7 +18,7 @@ Snapshot comparing all **393** `.hpp` headers under `include/slabflux/` (includi
 | [`debug`](./debug/debug.index.md) | 1 | 0 | 1 | 100% |
 | [`dist`](./dist/dist.index.md) | 8 | 0 | 8 | 100% |
 | [`domain`](./domain/domain.index.md) | 2 | 0 | 2 | 100% |
-| [`hft`](./hft/hft.index.md) | 4 | 0 | 4 | 100% |
+| [`hft`](./hft/hft.index.md) | 10 | 0 | 10 | 100% |
 | [`hw`](./hw/hw.index.md) | 5 | 0 | 5 | 100% |
 | [`io`](./io/io.index.md) | 40 | 0 | 40 | 100% |
 | [`logic`](./logic/logic.index.md) | 1 | 0 | 1 | 100% |

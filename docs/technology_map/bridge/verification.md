@@ -1,5 +1,9 @@
 # SlabFlux Core: Formal Verification Architecture
 
+## Background & Purpose
+- **Why It Exists (The Problem):** Runtime unit tests cannot exhaustively prove that large, template-composed execution graphs are free of cyclic inheritance, priority contradictions, or cross-phase handler conflicts; discovering structural bugs at runtime on a hot path risks non-deterministic dispatch or silent side-effect bleed.
+- **What It Is For & Where It Fits:** Provides compile-time static verification (`verify_phase_mutual_exclusivity` in `slabflux/pipeline/phase_engine.hpp`, `topology::count_descendants`, `topology::topological_sort`) alongside the adversarial `meta_compiler_test` CTest target (`CMakeLists.txt`). Engineers use it to enforce pipeline topology and phase invariants at compile time and in CI before binaries are deployed.
+
 ## 1. Architectural Overview
 In an environment where execution graphs span dozens of namespaces and hardware boundaries, runtime testing is insufficient. The SlabFlux Verification suite is a hermetic compile-time boundary that mathematically enforces the absence of cycles, data races, and illegal phase crossings *before* a binary is ever emitted.
 

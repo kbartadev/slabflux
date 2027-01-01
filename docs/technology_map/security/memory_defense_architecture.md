@@ -1,5 +1,9 @@
 # SlabFlux Memory Defense Architecture
 
+## Background & Purpose
+- **Why It Exists (The Problem):** Traditional C++ memory-safety and fault-detection mechanisms—bounds-checked containers, RTTI, stack canaries, atomic reference counting, and scalar CRC loops—cause branch mispredictions, cache thrashing, lock/atomic contention, and multi-microsecond exception-unwinding stalls that break sub-microsecond deterministic budgets.
+- **What It Is For & Where It Fits:** Serves as the architectural overview and boundary map for SlabFlux's five-tier, hardware-accelerated defense pipeline from PCIe/network ingress to execution silicon: Outer Perimeter (`sovereign_signal.hpp`), In-Transit Queues (`autologous_isomorphism.hpp`), Data at Rest (`mdl_state_array.hpp`), Computational & Arithmetic (`numerical_sanitizer.hpp`, `divergence_analyzer.hpp`), and Structural & Execution (`panoptic_reticle.hpp`, `kinetic_inscription.hpp`). Use this document to identify which defense layer and failure reaction applies at each pipeline boundary.
+
 SlabFlux utilizes a multi-tiered, hardware-accelerated defense strategy that spans from the PCIe ingress boundaries all the way down to the execution silicon.
 
 ## Architecture Chart

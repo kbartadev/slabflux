@@ -1,10 +1,10 @@
-# 🗺️ Technology Map Index
+# Technology Map Index
 
 This directory serves as the master structural index for the **SLABFLUX** subsystem layout, component relationships, and internal dependency constraints. Each architectural module is isolated into its own domain tracking technical specifications, data flows, and API boundary configurations. See [Header Coverage Audit](./header_coverage.md) for the exact comparison against `include/slabflux/`.
 
 ---
 
-## 🔲 Subsystem Navigation Matrix
+## Subsystem Navigation Matrix
 | Subsystem Layer | Architectural Directive | Technology Blueprint | Foundation |
 | :--- | :--- | :---: | :---: |
 | [**Core**](./core/core.index.md) | Low-level clock steering, HugePage memory management, and SPSC/MPMC conduits. | [Blueprint](./core/blueprint_core.md) | [Foundation](./core/foundation_core.md) |
@@ -41,7 +41,7 @@ This directory serves as the master structural index for the **SLABFLUX** subsys
 
 ---
 
-## 🏗️ Detailed Module Breakdown
+## Detailed Module Breakdown
 
 ### 1. Core Platform Layer (`slabflux::core`)
 The foundation of the runtime loop execution engine. Handles lock-free memory layout reclamation, thread scheduling bypass mechanics, and high-frequency communication pipelines.

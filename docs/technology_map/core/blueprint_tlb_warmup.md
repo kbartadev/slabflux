@@ -1,9 +1,19 @@
 # Blueprint: TLB Warmup & Memory Pre-Faulting
 
-## Architectural Overview
-The TLB Warmup subsystem completely eliminates non-deterministic latency spikes caused by on-demand paging and Translation Lookaside Buffer (TLB) misses during the hot-path execution.
+**Header:** [`include/slabflux/core/tlb_warmup.hpp`](../../../include/slabflux/core/tlb_warmup.hpp)
 
-## Core Logic & Mechanisms
-- **Aggressive Pre-Faulting**: During engine ignition, the allocator forcibly writes zero-bytes across the entirety of the allocated HugePage slabs. This forces the OS kernel to physically map the virtual addresses to RAM immediately.
-- **mmap() Locking**: Utilizes `MAP_POPULATE` and `MAP_LOCKED` system flags to guarantee that allocated pages are never swapped out to disk by the kernel's memory management subsystem.
-- **TLB Cache Pinning**: By continuously accessing these pre-warmed boundaries in background threads before the network ingress goes live, the physical page addresses are locked into the CPU's hardware TLB cache, ensuring O(1) physical memory resolution.
+## 1. Architectural Role
+The TLB warmup utility primes CPU Translation Lookaside Buffer (TLB) entries and L1 data cache lines across pre-allocated 2MB HugePage memory regions prior to hot-path execution, reducing initial page-walk and cache-miss latency spikes.
+
+## 2. Core Components & API Quick-Reference
+- **`static inline void prime_tlb(void* base, size_t size) noexcept`** (`namespace slabflux::core`)
+  - Iterates over `[base, base + size)` in 2MB (`2 * 1024 * 1024`) strides.
+  - At each stride `i`:
+    - Issues `_mm_prefetch` (`_MM_HINT_T0`) at offsets `i`, `i + 4096`, and `i + 8192`.
+    - Performs a `volatile char sink = *(p + i);` read to force physical address translation and residency without branch stalls.
+  - Executes `_mm_mfence()` upon completion.
+
+## 3. Integration & Constraints
+- **Read-Only Priming**: `prime_tlb` performs a `volatile` read, not a write; it assumes the backing memory has already been allocated/mapped (e.g., via `hardware_topology::allocate_on_local_node` or `string_matrix_pool::initialize`).
+- **ISA**: Requires x86 SSE/prefetch intrinsics (`<immintrin.h>`, `<xmmintrin.h>`).
+- **Header**: [`include/slabflux/core/tlb_warmup.hpp`](../../../include/slabflux/core/tlb_warmup.hpp).

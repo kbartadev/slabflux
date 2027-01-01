@@ -1,7 +1,7 @@
-# SlabFlux Net: Virtual TCP Socket (`virtual_tcp_socket.hpp`)
+# SlabFlux Net: Virtual TCP Socket ([`virtual_tcp_socket.hpp`](../../../include/slabflux/net/virtual_tcp_socket.hpp))
 
 ## 1. Architectural Overview
-The `virtual_tcp_socket` acts as the primary API façade for Business Logic and Layer 7 protocol engines (like HTTP and JSON producers). It externally mimics the semantics of standard POSIX sockets (`connect`, `send`, `recv`, `close`), providing complete abstraction over the raw wire, while internally functioning as a 100% user-space, zero-syscall pipeline.
+Standard POSIX sockets (`connect`, `send`, `recv`, `close`) incur syscall transitions, kernel socket buffer copies, and OS thread blocking when the peer's receive window or congestion window is exhausted. `virtual_tcp_socket` eliminates this overhead by acting as the user-space, zero-syscall socket façade for Business Logic and Layer 7 protocol engines (such as HTTP and JSON producers). It externally mimics the semantics of standard POSIX sockets while internally operating as a 100% user-space pipeline: wrapping a `tcp_transmission_control_block` pointer, it enforces congestion and flow-control backpressure (`usable_window` from `snd_wnd` and `snd_nxt - snd_una`), delegates outbound slicing directly to `slabflux::transport::tcp_stream_fragmenter` into `tx_unacked_ring`, pops inbound bytes from `rx_stream_ring` via `recv()`, and initiates teardown (`PHASE_FIN_WAIT1`) for `tcp_flow_engine` via `close()`.
 
 ## 2. Invariant-Driven Congestion Mapping
 A classic problem in user-space TCP is synchronizing the application's write speed with the network's congestion window (`cwnd`) and the peer's advertised receive window (`rwnd`).
@@ -31,3 +31,21 @@ While the SlabFlux architecture typically pushes parsed data directly to handler
 
 ## 5. Active and Passive Teardown
 Invoking `close()` performs an immediate bitmask transition on the TCB to `PHASE_FIN_WAIT1`. The underlying TCP Flow Engine detects this state during its next polling cycle, organically synthesizing and transmitting a `FIN` packet to gracefully collapse the remote connection according to RFC standards.
+
+## API & Symbols Reference
+- `is_valid()`
+- `get_remote_ipv6()`
+- `connect_ipv6()`
+- `is_established()`
+- `can_receive()`
+- `get_remote_ipv4()`
+- `configure_tls_session_ticket()`
+- `get_pending_psk()`
+- `clear_pending_psk()`
+- `set_keepalive()`
+
+## Internal Dependencies
+- [`slabflux/net/tcp_flow_engine.hpp`](../../../include/slabflux/net/tcp_flow_engine.hpp)
+- [`slabflux/transport/tcp_stream_fragmenter.hpp`](../../../include/slabflux/transport/tcp_stream_fragmenter.hpp)
+- [`slabflux/net/tcp_transmission_control_block.hpp`](../../../include/slabflux/net/tcp_transmission_control_block.hpp)
+- [`slabflux/net/tcp_wire_engine.hpp`](../../../include/slabflux/net/tcp_wire_engine.hpp)

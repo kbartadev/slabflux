@@ -1,9 +1,9 @@
-# SlabFlux Net: TCP Wire Engine & Encapsulation (`tcp_wire_engine.hpp`)
+# SlabFlux Net: TCP Wire Engine & Encapsulation ([`tcp_wire_engine.hpp`](../../../include/slabflux/net/tcp_wire_engine.hpp))
 
 ## 1. Architectural Overview
-Standard operating systems assemble network packets dynamically. They allocate `sk_buff` (Linux) or `mbuf` (BSD) structures on the heap, and link various protocol headers (Ethernet, IP, TCP) via pointer chains. This fragmentation destroys spatial locality and guarantees L1 cache misses during transmission.
+Standard operating systems assemble network packets dynamically, allocating `sk_buff` (Linux) or `mbuf` (BSD) descriptors on the heap and linking Ethernet, IP, and TCP headers via pointer chains. This fragmentation destroys spatial locality, causes scatter-gather overhead, and guarantees L1 cache misses during transmission, while scalar 1's complement checksum loops (`while (len > 1)`) create branch-heavy bottlenecks on the hot path.
 
-The `tcp_wire_engine` is a pure structural overlay. It enforces a strict memory geometry where all Layer 2, Layer 3, and Layer 4 headers are fused into a single contiguous block.
+The `tcp_wire_engine` eliminates both bottlenecks as a pure structural overlay. It enforces a single-cache-line (`alignas(64)`) 64-byte geometry (`raw_tcp_ipv4_frame`) that fuses Layer 2, Layer 3, and Layer 4 headers into one contiguous block, paired with auto-vectorizable branchless checksum synthesis (`compute_checksum`). `tcp_gateway` (via zero-copy `reinterpret_cast` on `matrix_nexus` DMA rings), `tcp_flow_engine`, and `tcp_temporal_wheel` all rely on it for O(1) packet parsing and outbound header construction.
 
 ## 2. 64-Byte Structural Fusion
 ```cpp
@@ -29,3 +29,6 @@ The `tcp_wire_engine::compute_checksum` method replaces this with an auto-vector
 
 ## 4. Zero-Copy Integration
 Because `raw_tcp_ipv4_frame` is a standard POD (Plain Old Data) type, it is never instantiated dynamically. The `tcp_gateway` simply casts (`reinterpret_cast`) the raw DMA ring pointers received from `matrix_nexus` directly to this struct. This allows O(1) protocol validation without copying a single byte from the network interface.
+
+## Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

@@ -1,4 +1,8 @@
-# Systolic Spatial Dataflow Substrate (`evaluating_cell.hpp`)
+# Systolic Spatial Dataflow Substrate ([`evaluating_cell.hpp`](../../../include/slabflux/hw/evaluating_cell.hpp))
+
+## Background & Purpose
+- **Why It Exists (The Problem):** Classical SIMT GPU execution relies on CPU-initiated kernel launches (2–10 µs dispatch latency), global command queues, `memcpy` transfers, warp-level barriers (`__syncthreads()`), and shared program counters that serialize execution when threads diverge.
+- **What It Is For & Where It Fits:** `evaluating_cell` and `spatial_register` (`slabflux::hw`) implement a persistent, data-driven GPU evaluation graph in VRAM. Each 128-byte `spatial_register` aligns to a GPU L2 cache sector to prevent false sharing, while each `evaluating_cell` runs `continuous_evaluation_loop()` as an independent state machine triggered by monotonic 8-bit `phase_tag` updates. It serves as the device-side counterpart to host-side offloading bridges such as `isomorphic_matrix_bridge`.
 
 The autonomous GPU-side execution model of the **SlabFlux** architecture completely breaks with the Von Neumann principle and the classical SIMT (Single Instruction, Multiple Threads) paradigm. The system discards kernel launches, the grid/block/warp hierarchy, command queues, and `memcpy`-based data movement.
 
@@ -42,3 +46,6 @@ Synchronization is based on the principle of **Monotonic Phase Matching**:
 1. **Zero Kernel-Launch Latency:** With classical drivers, sending a CPU-built command and waking up the GPU hardware dispatcher consumes microseconds (2-10 µs). SSDS cells run statically and continuously, making hardware startup latency mathematically zero.
 2. **No Warp Divergence:** In SIMT architectures, threads are locked in a 32/64 warp. If a thread branches, the warp must serialize instructions. SSDS Evaluating Cells are independent state machines without a shared Program Counter, so branches never degrade the silicon utilization of the ALUs.
 3. **VRAM Bus Conservation:** During idle cycles, the instruction pipeline is deliberately blocked with a hardware instruction delay (`asm volatile("":::"memory")` – e.g., `s_sleep` or `nanosleep`), which radically reduces memory controller saturation during polling phases.
+
+## API & Symbols Reference
+- `continuous_evaluation_loop()`

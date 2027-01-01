@@ -1,54 +1,32 @@
-# Blueprint: Compile-Time Tag Demuxing & Vectorized Routing (Deep Dive)
+# Blueprint: Compile-Time Tag Demuxing & Vectorized Routing
 
-## 1. Architectural Overview
-In high-throughput environments (e.g., reading from an `io_uring` CQE ring or an SPSC lock-free conduit), events arrive as raw, untyped memory addresses (`void*`). Identifying the physical C++ structure and routing it to the appropriate execution logic is traditionally a massive bottleneck involving `dynamic_cast`, RTTI, or complex `switch/case` trees.
+**Header:** [`include/slabflux/core/demuxer.hpp`](../../../include/slabflux/core/demuxer.hpp)
 
-The `demuxer.hpp` subsystem completely decouples the transport layer from the execution layer using mathematical fold expressions and hardware bit-packing, achieving O(1) branchless routing.
+## 1. Architectural Role
+Decouples untyped transport tokens (`tagged_pointer` from [`memory.hpp`](../../../include/slabflux/core/memory.hpp)) from strongly-typed `pipeline` dispatch without RTTI or `dynamic_cast`, using C++20 concepts and fold expressions for O(1) branchless routing and 4-wide AVX2 SIMD unrolling.
 
-## 2. The `tagged_pointer` Transport Token
-Instead of passing naked `void*` pointers or heap-allocated envelopes, SlabFlux relies on the `tagged_pointer`. It exploits the unused upper bits of standard x86-64 memory addresses (which currently only use 48 bits for addressing) to embed structural type information directly into the pointer itself.
+## 2. Core Components & API Quick-Reference
 
-```text
-=========================================================
-   64-BIT TAGGED POINTER LAYOUT (Cache-Line Independent)
-=========================================================
-[ Bits 63 - 48 ]  [ Bits 47 - 0                             ]
-[ 16-Bit Tag ID]  [ 48-Bit Physical Memory Address (void*)  ]
-=========================================================
-```
-* **O(1) Unpacking**: Retrieving the Tag ID and the Address is achieved in a single CPU cycle via bitwise shifting (`ptr >> 48`) and masking (`ptr & 0x0000FFFFFFFFFFFF`), completely avoiding memory dereferencing or cache misses.
+- **`tagged_pointer` ([`memory.hpp`](../../../include/slabflux/core/memory.hpp))**:
+  - 8-byte wrapper (`uint64_t data{0}`) packing a 16-bit tag in bits `[63:48]` and a 48-bit canonical pointer in bits `[47:0]`.
+  - `tagged_pointer::pack(uint16_t tag, void* ptr)`
+  - `tag()` -> `uint16_t` (`data >> 48`)
+  - `ptr()` / `get_address()` -> `void*` (sign-extends bit 47 via `static_cast<int64_t>(data << 16) >> 16` to preserve canonical kernel/mmap addresses).
+- **`DemuxableEvent` concept ([`demuxer.hpp`](../../../include/slabflux/core/demuxer.hpp))**:
+  - Requires `{ T::ID } -> std::convertible_to<uint16_t>`.
+- **`template <DemuxableEvent... SupportedEvents> struct demuxer`**:
+  - `template <typename PipelineType> static SLAB_FORCE_INLINE void route(tagged_pointer tp, PipelineType& pipe) noexcept`:
+    - `static_assert`s that `pipe.dispatch(e)` is valid for every `SupportedEvents&`.
+    - Evaluates a non-short-circuiting comma fold expression over `SupportedEvents...` checking `current_tag == SupportedEvents::ID` and calling `pipe.dispatch(*reinterpret_cast<SupportedEvents*>(payload))`.
+    - In non-`NDEBUG` builds, logs unknown tags to `std::cerr`.
+  - `template <typename PipelineType> struct instance`:
+    - `explicit instance(PipelineType& p)`
+    - `SLAB_FORCE_INLINE void dispatch(tagged_pointer tp) noexcept` — Calls `demuxer<SupportedEvents...>::route(tp, pipe)`.
+    - `SLAB_FORCE_INLINE void dispatch_simd(__m256i vec) noexcept` — Stores 4 `tagged_pointer`s to an `alignas(32)` stack array via `_mm256_store_si256` and dispatches them in a `#pragma GCC unroll 4` loop.
 
-## 3. Branchless Dispatch via Fold Expressions
-When the `demuxer` receives a `tagged_pointer`, it must resolve the 16-bit ID into a strongly-typed C++ function call on the `pipeline`. 
-
-Instead of generating a massive, branch-prediction-destroying `if-else` block, the Demuxer leverages C++17 Fold Expressions over the variadic `SupportedEvents...` pack.
-
-### 3.1. Synthesizing CMOV (Conditional Move)
-```cpp
-((current_tag == SupportedEvents::ID ? (
-    pipe.dispatch(*reinterpret_cast<SupportedEvents*>(payload)), true
-) : false) || ...);
-```
-Because the `SupportedEvents::ID` values are strictly `static constexpr`, the compiler evaluates this sequence at compile-time. On modern Clang/GCC compilers, this ternary expansion is heavily optimized into:
-1. **Jump Tables (Computed Gotos)**: If the IDs are tightly packed.
-2. **Conditional Moves (`CMOV`)**: For smaller type packs, utilizing predicative execution that prevents the CPU instruction pipeline from ever flushing due to branch mispredictions.
-
-## 4. Vectorized SIMD Unrolling (`dispatch_simd`)
-In extreme ingestion scenarios (like draining a highly active `io_uring` completion queue), processing pointers one by one is sub-optimal. The Demuxer supports raw hardware vectorization using AVX-2 instructions.
-
-### 4.1. The 256-bit SIMD Array
-The `dispatch_simd` interface accepts a `__m256i` vector register containing exactly four 64-bit `tagged_pointer` structures loaded simultaneously from main memory.
-
-```cpp
-SLAB_FORCE_INLINE void dispatch_simd(__m256i vec) noexcept {
-    alignas(32) tagged_pointer tps[4];
-    _mm256_store_si256(reinterpret_cast<__m256i*>(tps), vec);
-    
-    #pragma GCC unroll 4
-    for (int i = 0; i < 4; ++i) {
-        dispatch(tps[i]);
-    }
-}
-```
-* **`_mm256_store_si256`**: Performs a single 256-bit aligned store, moving all 4 transport tokens into L1 cache instantly.
-* **`#pragma GCC unroll 4`**: Forces the compiler to physically write out the `dispatch(tps[i])` calls sequentially. This exposes the four consecutive route evaluations to the compiler's instruction scheduler, allowing it to interleave the pipeline logic across available superscalar execution ports.
+## 3. Integration & Constraints
+- **Canonical Address Preservation**: `tagged_pointer::ptr()` uses arithmetic right-shift (`<< 16 >> 16`) rather than simple masking so negative/high-half canonical addresses remain valid.
+- **Compile-Time Contract**: All `SupportedEvents` must expose a `static constexpr` (or `uint16_t`-convertible) `ID` and have a matching `dispatch(Event&)` overload on `PipelineType`.
+- **Headers**:
+  - [`include/slabflux/core/demuxer.hpp`](../../../include/slabflux/core/demuxer.hpp)
+  - [`include/slabflux/core/memory.hpp`](../../../include/slabflux/core/memory.hpp)

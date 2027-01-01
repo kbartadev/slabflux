@@ -1,35 +1,44 @@
-# Asymmetric Dispersion Matrix Queue (`asymmetric_dispersion_queue.hpp`)
+# Asymmetric Dispersion Matrix Queue ([`asymmetric_dispersion_queue.hpp`](../../../include/slabflux/core/asymmetric_dispersion_queue.hpp))
 
-## 1. Az Aszimmetria Hardveres Kihasználása
-A legtöbb MPSC (Multi-Producer Single-Consumer) queue implementáció indokolatlanul bünteti a Consumer szálat azzal, hogy több-olvasós (Multi-Consumer) szinkronizációs primitíveket használ, például folyamatosan frissített `tail` indexeket vagy atomi CAS (Compare-And-Swap) utasításokat. A `asymmetric_dispersion_queue` felismeri az MPSC felállás strukturális aszimmetriáját, és a Consumer oldalról minden drága hardveres utasítást száműz.
+## 1. Architectural Overview
+Conventional MPSC (Multi-Producer Single-Consumer) queues—such as mutex-guarded queues or single-ring-buffer atomics—force both producers and the single consumer to contend on shared head/tail cache lines and execute expensive `LOCK CMPXCHG` (CAS) instructions. Under high producer concurrency, this causes cache-line bouncing (false sharing), bus locking, and modulo-division stalls on the consumer's hot path, unnecessarily penalizing the consumer with multi-reader synchronization primitives such as continuously updated `tail` indices.
 
-### Architekturális Koncepció
-Világelső teljesítményű MPSC (Multi-Producer Single-Consumer) queue. Kihasználja a struktúra eleve aszimmetrikus mivoltát.
+`asymmetric_dispersion_queue` is a wait-free-producer, zero-CAS lock-free-consumer MPSC pointer queue in `slabflux::core` built atop `physical_layout.hpp` and `hot_path_alignment.hpp`. By exploiting the structural asymmetry of the MPSC setup, it banishes all expensive CAS instructions from the consumer side: producers disperse across cache-line-aligned rows while the single consumer drains entries using plain acquire-loads and release-stores with predicated rotation. This design is suited for high-throughput fan-in channels where multiple worker or I/O threads feed a single logic or consumer thread.
 
-## 2. Producer: Diszperzív Térbeli Pásztázás
-A Producerek a mátrixon vízszintesen, L1-cache vonalakba rendezett sorokon (Rows) pásztáznak. Szinkronizációjuk a `compare_exchange_strong` műveletre épül, amely garantálja, hogy egy üres (`VACUUM`) cellát pontosan egy szál foglalhat el (`PLASMA`). 
-Mivel a kezdő soraik szál-szinten szét vannak szórva (Dispersion), a Producerek egymástól fizikailag izolált memóriaterületeket írnak, elkerülve a False Sharing-et a több processzoros rendszereken. A push művelet Wait-Free: nincsenek CAS spinloop-ok.
+## 2. Producer: Dispersive Spatial Scanning
+Producers scan horizontally across the matrix on rows aligned to L1 cache lines. Their synchronization relies on `compare_exchange_strong`, which guarantees that an empty (`VACUUM`) cell can be claimed by at most one thread (`PLASMA`).
+Because their starting rows are dispersed per thread, Producers write to physically isolated memory regions, avoiding False Sharing on multi-processor systems. The push operation is Wait-Free: there are no CAS spinloops.
 
-### Szinkronizációs Modell
-- **Producer:** Vízszintes pásztázással (`compare_exchange_strong`) keres egy szabad `nullptr` slotot, ha sikertelen, továbblép a következő sorra. Wait-Free.
-- **Consumer:** Mivel a Producerek sosem írják felül a már meglévő `T*` értékeket, a Consumer **Zéró-CAS** módszerrel operál. Sima `load(acquire)`-rel kiolvassa, majd `store(release)`-zel nullázza a cellát. Lock-Free.
+### Synchronization Model
+- **Producer:** Searches for a free `nullptr` slot via horizontal scanning (`compare_exchange_strong`); if unsuccessful, advances to the next row. Wait-Free.
+- **Consumer:** Since Producers never overwrite existing `T*` values, the Consumer operates with a **Zero-CAS** method: it reads with a plain `load(acquire)` and clears the cell with `store(release)`. Lock-Free.
 
-Eliminálja a Consumer oldalról az összes atomi Compare-And-Swap utasítást, drasztikusan növelve az aszimmetrikus csatornák szalagsebességét.
+Eliminates all atomic Compare-And-Swap instructions from the Consumer side, drastically increasing the throughput of asymmetric channels.
 
-## 3. Consumer: Zéró-CAS (Lock-Free) Extrakció
-A queue valódi áttörését a Consumer olvasási ciklusa adja. Mivel a Producerek *kizárólag* `nullptr`-t írnak felül `T*`-ra, de sosem írnak felül meglévő `T*`-t, a Consumer axiomatikusan biztonságban van, ha egy cellát `PLASMA` állapotban talál. Nincs szüksége `LOCK CMPXCHG` (CAS) utasításra a memóriacella "lezárásához".
+## 3. Consumer: Zero-CAS (Lock-Free) Extraction
+The queue's core breakthrough comes from the Consumer read cycle. Because Producers *only* overwrite `nullptr` with `T*` and never overwrite an existing `T*`, the Consumer is axiomatically safe when it finds a cell in the `PLASMA` state. It does not need a `LOCK CMPXCHG` (CAS) instruction to "lock" the memory cell.
 
-Az olvasás fizikája:
-1. **Acquire Load:** A Consumer egy egyszerű `load(std::memory_order_acquire)` utasítással lekéri a pointert (x86-on ez egy sima `MOV` utasítás, zéró barrier overheaddel).
-2. **Release Store:** Miután kinyerte a pointert, a Consumer a cellát egy `store(nullptr, std::memory_order_release)` utasítással visszaminősíti `VACUUM` állapotba. Ezen a ponton a Producerek ismét láthatják üresként.
+The physics of reading:
+1. **Acquire Load:** The Consumer fetches the pointer using a simple `load(std::memory_order_acquire)` instruction (on x86 this is a plain `MOV` instruction with zero barrier overhead).
+2. **Release Store:** After extracting the pointer, the Consumer demotes the cell back to the `VACUUM` state via a `store(nullptr, std::memory_order_release)` instruction. At this point, Producers can see it as empty again.
 
-Ez a Zéró-CAS modell meggátolja, hogy a Consumer szál lezárja a CPU memóriabuszát, ami aszimmetrikus forgatókönyvekben (pl. hálózati csomagok feldolgozása egyetlen logika által) hatalmas sávszélesség-többletet (throughput) eredményez.
+This Zero-CAS model prevents the Consumer thread from locking the CPU memory bus, yielding substantial throughput gains in asymmetric scenarios (e.g., network packet processing by a single logic thread).
 
-## 4. Elágazásmentes (Branchless) Rotáció
-Az indexek határon történő átfordulása a klasszikus megoldásokban modulo operátorral (`col % COLS`) vagy feltételes ugrásokkal (`if (col >= COLS) col = 0;`) történik.
-Az ADM modell predikációs (CMOV barát) szubtrakciót alkalmaz:
+## 4. Branchless Rotation
+In classic implementations, index wrap-around at boundaries is done using the modulo operator (`col % COLS`) or conditional jumps (`if (col >= COLS) col = 0;`).
+The ADM model uses predicated (CMOV-friendly) subtraction:
 ```cpp
 std::size_t col = (c_col_ + c);
 if (col >= COLS) col -= COLS;
 ```
-Ez garantálja, hogy a rotáció nem akasztja meg az ALU Integer osztó (Divider) áramköreit.
+This guarantees that rotation does not stall the ALU integer divider circuits.
+
+## API & Symbols Reference
+- `struct cache_row`
+- `cache_row()`
+- `producer_seed()`
+- `pop()`
+
+## Internal Dependencies
+- [`slabflux/core/physical_layout.hpp`](../../../include/slabflux/core/physical_layout.hpp)
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

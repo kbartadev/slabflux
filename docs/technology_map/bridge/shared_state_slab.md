@@ -1,18 +1,48 @@
-# SlabFlux Bridge: Shared State Slab (`shared_state_slab.hpp`)
+# SlabFlux Bridge: Shared State Slab ([`shared_state_buffer.hpp`](../../../include/slabflux/bridge/shared_state_buffer.hpp))
+
+> **Header status:** `shared_state_slab` is defined in [`include/slabflux/bridge/shared_state_buffer.hpp`](../../../include/slabflux/bridge/shared_state_buffer.hpp) under `namespace slabflux::bridge` (there is no `shared_state_slab.hpp`).
 
 ## 1. Architectural Overview
-In multi-process topologies, read-only analytics clients (like risk engines or web dashboards) need access to the live execution state without locking or slowing down the primary trading engine. The `shared_state_slab` provides a wait-free, zero-copy memory mirror across process boundaries.
+Sharing state arrays between compute lanes and external observers over standard heap allocations (`new` or `std::vector`) risks cross-NUMA memory access penalties, cache-line false sharing, and hardware integer division (`%`) overhead on every ring index computation.
 
-## 2. Double-Buffered Epoch Memory
-The slab utilizes an Epoch-based Double Buffering architecture inside `/dev/shm`:
-- **Active Buffer**: The memory block actively being read by external observer processes.
-- **Back Buffer**: The memory block actively being mutated by the deterministic `branchless_engine`.
+`shared_state_slab<T, LaneCount>` (defined in `shared_state_buffer.hpp`) solves this by providing a 64-byte cache-aligned, zero-copy, NUMA-local state container allocated on the calling CPU's local NUMA node via `numa_alloc_onnode`. It pairs a power-of-two `T states[LaneCount]` array with an atomic `published_lsn` retirement marker for lock-free tracking and branchless bitmask indexing (`index_of`), serving as the state bridge between the compute core and external engine observers.
 
-## 3. O(1) State Publishing
-When the deterministic engine finishes a processing cycle and wishes to publish its state:
-1. It executes an atomic `memory_order_release` toggle, swapping the Active and Back buffer pointers.
-2. External readers using `std::atomic::load(memory_order_acquire)` instantly see the new pointer and seamlessly transition to reading the newly finalized state block.
-3. The engine immediately begins overwriting the old Active buffer (which is now the Back buffer) on the next tick.
+## 2. Data Structures, Memory Layout & Alignment
 
-## 4. Dirty-Read Prevention
-To guarantee that readers never read a partially updated matrix, the `shared_state_slab` integrates tightly with the `sovereign_observer` SeqLock logic. Observers check the epoch marker before and after reading the memory slab. If the engine swapped the buffers mid-read, the observer detects the sequence change and retries the copy, ensuring absolute visual consistency across the IPC boundary.
+### `template<typename T, size_t LaneCount> struct alignas(64) shared_state_slab`
+64-byte cache-line-aligned container:
+- `static constexpr size_t MASK = LaneCount - 1`: Bitmask for `O(1)` ring projection.
+- `T states[LaneCount]`: Contiguous array of state entries populated by compute lanes.
+- `std::atomic<uint64_t> published_lsn{0}`: Last Logical Sequence Number (LSN) retired to the slab.
+
+## 3. Algorithms, Concurrency & Invariants
+- **Power-of-Two Lane Invariant:** Enforced at compile time via `static_assert((LaneCount & (LaneCount - 1)) == 0, "LaneCount must be a power of 2 for masked index computations")`.
+- **O(1) Branchless Indexing (`index_of`):** Computes `static_cast<size_t>(sequence & MASK)` in `constexpr` time, eliminating integer division (`%`) on the hot path.
+- **NUMA-Pinned Allocation (`create`):** Queries the calling thread's CPU and NUMA node via `sched_getcpu()` and `numa_node_of_cpu()`, allocates `sizeof(shared_state_slab)` on that node using `numa_alloc_onnode()`, and placement-constructs the slab in place.
+- **LSN Publication:** `published_lsn` is an `std::atomic<uint64_t>` initialized to `0` for atomic reader/writer coordination.
+
+## 4. Public API & Usage
+
+```cpp
+namespace slabflux::bridge {
+
+template<typename T, size_t LaneCount>
+struct alignas(64) shared_state_slab {
+    static_assert((LaneCount & (LaneCount - 1)) == 0,
+                  "LaneCount must be a power of 2 for masked index computations");
+    static constexpr size_t MASK = LaneCount - 1;
+
+    T states[LaneCount];
+    std::atomic<uint64_t> published_lsn{0};
+
+    [[nodiscard]] static constexpr size_t index_of(uint64_t sequence) noexcept;
+    static shared_state_slab* create();
+};
+
+} // namespace slabflux::bridge
+```
+
+## 5. Linked Headers & Related Docs
+- **Header**: [`include/slabflux/bridge/shared_state_buffer.hpp`](../../../include/slabflux/bridge/shared_state_buffer.hpp)
+- **Internal Dependencies**: `<numa.h>`, `<sched.h>`, `<atomic>`
+- **Related Docs**: [bridge.index.md](./bridge.index.md)

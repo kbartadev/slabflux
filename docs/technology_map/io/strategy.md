@@ -1,12 +1,31 @@
-# SlabFlux Core: Strategy Primitive (`slabflux/io/strategy.hpp`)
+# SlabFlux Core: Strategy Primitive ([`slabflux/io/strategy.hpp`](../../../include/slabflux/io/strategy.hpp))
 
-## 1. Architectural Justification
-Defines the abstract interface for deterministic execution algorithms. It enforces strict mathematical isolation between state mutation (business logic) and physical I/O orchestration, ensuring the trading or business logic remains pure and testable.
+## Background & Purpose
+- **Why It Exists (The Problem):** Using untyped booleans or raw integer flags to select between kernel-assisted and kernel-bypass I/O transports is error-prone and obscures compile-time or initialization-time configuration.
+- **What It Is For & Where It Fits:** `slabflux::io::strategy.hpp` defines `enum class io_backend` (`io_uring_kernel` and `af_xdp_bypass`), the strongly typed backend-selection primitive used to configure whether a SlabFlux Nexus instance binds to Linux `io_uring` (`SQPOLL` + `DEFER_TASKRUN`) or `AF_XDP` Zero-Copy (`UMEM`). Use it when parameterizing or initializing SlabFlux I/O components by transport backend.
 
-## 2. Structural Directives
-- **Pure Functions Only**: Strategy tick handlers receive standard C++ structs and return `void`. They are strictly prohibited from making network calls, allocating memory, reading files, or querying physical OS clocks.
-- **Wait-Free Boundaries**: The strategy executes strictly within the context of the SPSC conduit poll loop. Its outbound states are pushed to egress multiplexers without yielding the thread.
-- **Cache-Hot Proximity**: Strategy members are structurally padded using `alignas(64)` to ensure internal vectors and pricing matrices do not trigger L1 cache evictions against networking data.
+## 1. Architectural Overview
+`slabflux/io/strategy.hpp` defines the I/O backend selection primitive in `namespace slabflux::io`. It provides the strongly typed `io_backend` enumeration used to configure which kernel/hardware interface layer a SlabFlux Nexus instance binds to at initialization or compile time: either Linux `io_uring` kernel-assisted polling or `AF_XDP` zero-copy kernel bypass.
 
-## 3. Execution Integration
-The strategy component forms the core of the `branchless_engine`. It acts as the ultimate consumer of the `network_conduit` matrix. When an inbound `sovereign_signal` completes its journey through parsers and demuxes, it is transformed into a pure typed state transition that triggers the strategy's deterministic tick.
+## 2. Data Structures, Memory Layout & Alignment
+- **`enum class io_backend`** (in `namespace slabflux::io`):
+  - `io_uring_kernel`: Selects Linux `io_uring` (`SQPOLL` + `DEFER_TASKRUN` configuration) for general high-throughput asynchronous I/O.
+  - `af_xdp_bypass`: Selects `AF_XDP` Zero-Copy (`UMEM`) for lowest-latency hardware NIC DMA kernel bypass.
+
+No classes, structs, alignment attributes, or compile-time `static_assert` constraints are defined in this header.
+
+## 3. Algorithms, Concurrency & Invariants
+This header contains only a pure scoped enumeration (`enum class io_backend`) with no runtime state, memory ordering, or execution logic.
+
+## 4. Public API & Signatures
+```cpp
+namespace slabflux::io {
+    enum class io_backend {
+        io_uring_kernel,
+        af_xdp_bypass
+    };
+}
+```
+
+## 5. Internal Dependencies
+None.

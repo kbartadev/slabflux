@@ -1,21 +1,40 @@
-# SlabFlux Sys: Integrity Seal (`integrity_seal.hpp`, `integrity_guard.hpp`)
+# SlabFlux Sys: Integrity Seal ([`integrity_seal.hpp`](../../../include/slabflux/integrity_seal.hpp), [`integrity_guard.hpp`](../../../include/slabflux/core/integrity_guard.hpp))
+
+## Background & Purpose
+
+- **Why It Exists (The Problem):** In replicated or deterministic engines operating over raw memory-mapped and zero-copy buffers, silent memory corruption, cosmic-ray bit flips, or logic divergence between nodes can go undetected until state corruption compounds. Computing cryptographic hashes (e.g., SHA-256) on every hot-path cycle, however, is far too expensive for sub-microsecond budgets.
+- **What It Is For & Where It Fits:** `integrity_seal` maintains a lightweight, single-threaded rolling 64-bit checksum (`running_hash_`) updated each cycle via the hardware SSE4.2 `_mm_crc32_u64` instruction over the current Log Sequence Number (`lsn`) and `state_delta`. Downstream verification logic in `slabflux::security::judge` (`judge::verify`) compares `integrity_seal` instances across replicas to detect state divergence immediately. Alongside `integrity_guard` (which provides memory-bounds canary protection), engineers should use `integrity_seal` on the deterministic compute thread whenever cycle-by-cycle state equivalence must be verified cheaply.
 
 ## 1. Architectural Overview
-Because the SlabFlux deterministic core heavily utilizes raw memory mapping, `reinterpret_cast` protocol unpacking, and lock-free zero-copy buffers, the risk of "Phantom Reads" (reading memory before the DMA engine has fully written it) or "Bit Rot" (cosmic ray bit flips in RAM) is significant.
-The `integrity_seal` is the cryptographically secure verification layer protecting the causal mesh boundaries.
+Namespace: `slabflux::core`
 
-## 2. Hardware CRC32 Hash Validation
-Software-based hashing algorithms (like MurmurHash or SHA-256) consume too many CPU cycles for line-rate HFT operations. 
-The `integrity_seal` integrates natively with the CPU's SSE4.2 silicon:
-- It utilizes the `_mm_crc32_u64` hardware intrinsic to compute a rolling hash across critical data structures (e.g., `sovereign_signal` or network payloads) at a rate of 1 byte per CPU cycle.
-- The signature is generated upon ingress and appended to the payload. 
-- Before the `branchless_engine` commits the data to its internal state matrix, it re-calculates and verifies the CRC32 in a single instruction.
+Because the SlabFlux deterministic core relies on raw memory mapping, zero-copy buffers, and deterministic state transitions, silent data corruption or divergence across nodes must be detected immediately. `integrity_seal` maintains a lightweight rolling 64-bit hardware CRC32C checksum over each cycle's Log Sequence Number (LSN) and state delta.
 
-## 3. Magic Canary Bounds
-Buffer overflows in lock-free arrays can silently overwrite neighboring slots, destroying causality without triggering a segfault.
-The `integrity_guard` flanks all critical Hot-Path allocations (`alignas(64)`) with 64-bit Magic Canaries (e.g., `0xDEADBEEFCAFEBABE`).
-- During idle polling cycles, the `integrity_validator` executes a branchless SIMD scan over the bounds.
-- If a canary is overwritten, the system instantly invokes the `error_arbiter` to initiate a localized quarantine or cluster failover before the corruption propagates.
+A companion module, `integrity_guard` (`integrity_guard.hpp`), provides memory-bounds canary protection around hot-path allocations.
 
-## 4. Intel TDX Integration (Future Support)
-The architecture is designed to support Trust Domain Extensions (TDX) and Software Guard Extensions (SGX). The seal acts as the placeholder where hardware-enforced memory encryption enclaves will anchor, preventing even root-level OS introspection tools from reading the proprietary trading algorithms or AI weight matrices residing in physical RAM.
+## 2. Data Structures, Memory Layout & Alignment
+### `class integrity_seal`
+- `uint64_t running_hash_{0xBAADF00D};` — Rolling 64-bit integrity accumulator initialized to `0xBAADF00D`.
+
+No special alignment attributes or dynamic allocations are used; the class occupies 8 bytes.
+
+## 3. Algorithms, Concurrency & Invariants
+### Hardware CRC32 Rolling Hash
+`update(uint64_t lsn, uint64_t state_delta) noexcept` folds both 64-bit inputs sequentially into `running_hash_` using the SSE4.2 `_mm_crc32_u64` intrinsic:
+1. `running_hash_ = _mm_crc32_u64(running_hash_, lsn);`
+2. `running_hash_ = _mm_crc32_u64(running_hash_, state_delta);`
+
+`integrity_seal` is non-atomic and intended for single-threaded ownership on the deterministic compute thread.
+
+## 4. Public API & Signatures
+```cpp
+namespace slabflux::core {
+    class integrity_seal {
+    public:
+        inline void update(uint64_t lsn, uint64_t state_delta) noexcept;
+        inline uint64_t get_seal() const noexcept;
+    };
+}
+```
+- `update(uint64_t lsn, uint64_t state_delta) noexcept` — Folds `lsn` and `state_delta` into `running_hash_` via `_mm_crc32_u64`.
+- `get_seal() const noexcept` — Returns the current 64-bit rolling `running_hash_`.

@@ -1,8 +1,17 @@
 # Blueprint: Rank-Aware Allocator
 
-## Architectural Overview
-Exploits the physical layout of modern DIMM modules, interleaving memory allocations across different hardware memory channels and ranks to maximize aggregate RAM bandwidth.
+**Header:** [`include/slabflux/core/rank_aware_allocator.hpp`](../../../include/slabflux/core/rank_aware_allocator.hpp)
 
-## Core Logic & Mechanisms
-- **Channel Interleaving**: Distributes adjacent structures in the pool across multiple physical memory controllers rather than packing them linearly, effectively parallelizing the hardware's data bus capacity.
-- **Bandwidth Saturation**: Directly combats the memory-wall bottleneck during massive AVX-512 vector sweeps, where processing speed eclipses the ability of a single RAM stick to feed the CPU execution units.
+## 1. Architectural Role
+Mitigates physical DRAM bank and rank contention in the memory controller by spacing large buffer allocations across fixed 256 MiB address strides within the pre-allocated HugePage region.
+
+## 2. Core Components & API Quick-Reference
+- **External Dependency**:
+  - `extern "C" void* get_hugepage_base();` — Supplies the base virtual address of the HugePage backing region.
+- **Class `rank_aware_allocator`** (`namespace slabflux::core`):
+  - `static void* allocate_isolated_buffer(size_t size)` — Returns `static_cast<char*>(get_hugepage_base()) + current_offset` and advances `current_offset` by `1024 * 1024 * 256` (256 MiB) per call.
+
+## 3. Integration & Constraints
+- **Fixed Stride**: Every allocation advances the internal offset by 256 MiB regardless of the requested `size` parameter; callers must ensure the HugePage region is sized to accommodate `256 MiB * num_allocations` plus the final buffer size.
+- **Lifecycle & Threading**: Monotonic bump-stride allocator with no `free`/reclamation method. `current_offset` is a non-atomic `static uintptr_t`, so `allocate_isolated_buffer()` must only be called during single-threaded initialization.
+- **Header**: [`include/slabflux/core/rank_aware_allocator.hpp`](../../../include/slabflux/core/rank_aware_allocator.hpp)

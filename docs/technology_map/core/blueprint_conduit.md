@@ -1,8 +1,29 @@
 # Blueprint: conduit.hpp
 
-## Architectural Overview
-The primary lock-free bus infrastructure transferring raw pointers and mathematical bounds across distinct execution threads without initiating operating-system context switches.
+**Header:** [`include/slabflux/core/conduit.hpp`](../../../include/slabflux/core/conduit.hpp)
 
-## Core Logic & Mechanisms
-- **Sovereign Pointer Transmission**: Restricts data payload transfers strictly to hardware-aligned pointer exchanges (`try_push`, `pop`), preserving pristine L1 cache integrity.
-- **Deterministic Backpressure**: Conduits enforce rigid capacity boundaries. Failing to reserve space natively bubbles overload logic back to the producer thread, enforcing explicit packet-dropping rather than causing OOM crashes.
+## 1. Architectural Role
+Defines the `Conduit` C++20 concept and unified `conduit` alias used across the SlabFlux transport layer, ensuring all SPSC and MPMC ring implementations expose a consistent lock-free ingress/egress contract without OS context switches.
+
+## 2. Core Components & API Quick-Reference
+
+- **Included Implementations**:
+  - `slabflux/core/spsc_conduit.hpp`
+  - `slabflux/core/spsc_ring_conduit.hpp`
+  - `slabflux/core/mpmc_conduit.hpp`
+- **`template <typename C, typename T> concept Conduit`**:
+  - **Ingress**:
+    - `{ c.push(item) } -> std::convertible_to<bool>` — Blocking spin-wait push.
+    - `{ c.try_push(item) } -> std::convertible_to<bool>` — Non-blocking push.
+    - `{ c.on_raw_frame(item, res) } -> std::convertible_to<bool>` — Direct ingress hook.
+  - **Egress**:
+    - `{ c.pop() } -> std::same_as<T>` — Blocking pop returning `T`.
+    - `{ c.try_pop(out) } -> std::convertible_to<bool>` — Non-blocking pop into `T& out`.
+    - `{ c.pop_batch(batch, count) } -> std::convertible_to<size_t>` — Batch drain into `T* batch`.
+- **Primary Alias**:
+  - `template <typename T, std::size_t Capacity, std::size_t NumLanes = 1> using conduit = mpmc_conduit<T, Capacity, NumLanes>;`
+
+## 3. Integration & Constraints
+- **Bounded Capacity**: Conduits enforce fixed compile-time capacity; `try_push` returns `false` when saturated so producers can apply explicit backpressure or drop policies.
+- **Default Safety**: `conduit<T, Capacity, NumLanes>` defaults to `mpmc_conduit` with `NumLanes = 1` for multi-producer/multi-consumer safety.
+- **Header**: [`include/slabflux/core/conduit.hpp`](../../../include/slabflux/core/conduit.hpp)

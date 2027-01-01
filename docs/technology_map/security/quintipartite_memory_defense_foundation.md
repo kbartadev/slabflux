@@ -1,58 +1,25 @@
 # SlabFlux Security: The Quintipartite Memory Defense Architecture
 
-## 1. The Death of Traditional Memory Safety
-In standard C++ architectures, memory safety is achieved through scalar bounds checking (`std::vector::at`), RTTI dynamic casting, stack canaries, or garbage collection. In a sub-microsecond deterministic environment, these mechanisms are fatal. They introduce branch mispredictions, thrash the L1 instruction cache, and require OS-level exception unwinding when they fail.
+## 1. Theoretical & Hardware Foundation
+In low-latency C++ systems, traditional runtime checks (bounds-checked containers, RTTI casts, exceptions) introduce unpredictable branches and error-handling overhead. SlabFlux's security architecture pairs hardware-accelerated cryptography (`aes_gcm_hardware`) and SPKI whitelisting (`client_spki_whitelist`) with a five-pillar hardware-assisted integrity model that validates ingress, cross-thread, at-rest, egress, and execution-environment invariants using SIMD intrinsics and out-of-band hardware telemetry:
 
-SlabFlux abandons traditional software-level memory safety entirely. Instead, it implements the **Quintipartite Memory Defense**—a 5-tiered, zero-branching, hardware-accelerated matrix that physically proves memory integrity using spacetime geometry, instruction-level collision graphs, and topological vector math.
+- **Pillar I — Symplectic Resonance Fencing (`sovereign_signal`):** Validates incoming frames via AVX-512 VNNI dot-product convolution (`_mm512_dpbusds_epi32`) over `origin_signature ^ temporal_timestamp` and the payload, comparing all 16 32-bit lanes against `expected_resonance` with `_mm512_cmpeq_epi32_mask` (`match_mask == 0xFFFF`).
+- **Pillar II — Autologous Conflict Isomorphism (`autologous_isomorphism`):** Protects cross-thread payloads (`sizeof(T) <= 32`, trivially copyable) by pairing `core_data_` with a clock-entangled permutation `echo_chamber_`. Extraction validates both the `_mm512_conflict_epi32` (`VPCONFLICTD`) collision graph and full-vector equality via `_mm512_cmpeq_epi32_mask`, branchlessly revoking `out_type_id` to `0x0` on mismatch.
+- **Pillar III — Minkowski Data Lattice (`mdl_state_array`):** Protects at-rest floating-point state arrays (`Capacity % 8 == 0`) by storing a paired `parity_matrix_` (`-(Data * Tensor)`). Reads recompute `s^2 = _mm256_fmadd_ps(v_data, spatial_tensor_, v_parity)`, compare against zero via `_mm256_cmp_ps_mask(..., _CMP_EQ_OQ)`, and zero corrupted lanes with `_mm256_maskz_mov_epi32`. (`mdl_state_array<uint32_t, Capacity>` is declared as a stub specialization.)
+- **Pillar IV — Autotelic Chrysalis (`autotelic_chrysalis`, `egress_shield_wiring`):** Validates outbound payloads using AVX-512 BITALG `_mm512_bitshuffle_epi64_mask` (`VPSHUFBITQMB`) against `ecdysian_anchor` and `expected_fray` (returning `true` when `__AVX512BITALG__` is not defined). `egress_shield_wiring` dispatches through a 256-entry `aphasic_horizon_` function-pointer table where index `0` transmits and indices `1..255` invoke `engrave_anomaly`.
+- **Pillar V — Panoptic Reticle (`semiotic_tapestry`, `panoptic_reticle`):** Records anomalies via indirect `call` into a `PROT_READ | PROT_EXEC` `0xC3` (`RET`) tapestry captured by the CPU's Last Branch Record (`MSR_LASTBRANCH_0_TO_IP = 0x6C0` via `/dev/cpu/%d/msr`), verifies 4 KiB page residency via `::mincore()`, and checks executable segment integrity via `_mm_crc32_u64`.
 
----
+## 2. Grounding in Codebase
+- [`include/slabflux/security/aes_gcm_hardware.hpp`](../../../include/slabflux/security/aes_gcm_hardware.hpp): `tls_session_keys`, `aes_gcm_hardware` (`expand_key`, `ghash_mul`, `ghash_reduce`, `key_table`, `encrypt_in_place`, `decrypt_in_place`).
+- [`include/slabflux/security/autologous_isomorphism.hpp`](../../../include/slabflux/security/autologous_isomorphism.hpp): `autologous_isomorphism<T>::embed_symmetry`, `extract_and_decouple`.
+- [`include/slabflux/security/autotelic_chrysalis.hpp`](../../../include/slabflux/security/autotelic_chrysalis.hpp): `autotelic_chrysalis<PayloadType>::validate_chrysalis`.
+- [`include/slabflux/security/client_spki_whitelist.hpp`](../../../include/slabflux/security/client_spki_whitelist.hpp): `client_spki_whitelist::authorize`, `is_authorized`.
+- [`include/slabflux/security/sovereign_signal.hpp`](../../../include/slabflux/security/sovereign_signal.hpp): `sovereign_signal<PayloadType>::validate_resonance`.
+- [`include/slabflux/security/minkowski_lattice.hpp`](../../../include/slabflux/security/minkowski_lattice.hpp): `mdl_state_array<float, Capacity>::write_vector`, `read_vector`, and `mdl_state_array<uint32_t, Capacity>`.
+- [`include/slabflux/security/kinetic_inscription.hpp`](../../../include/slabflux/security/kinetic_inscription.hpp): `semiotic_tapestry`, `panoptic_reticle`.
+- [`include/slabflux/net/egress_shield_wiring.hpp`](../../../include/slabflux/net/egress_shield_wiring.hpp): `egress_shield_wiring<ConduitType, T, EgressBackend>`.
 
-## Pillar I: Symplectic Resonance Fencing (SRF)
-**Boundary:** External Network Ingress (NIC to I/O Thread)  
-**Implementation:** `sovereign_signal`
-
-When raw byte-streams cross from the chaotic external network into the server's memory, traditional parsers use CRC32 loops that waste precious CPU cycles. 
-SRF uses an **AVX-512 VNNI dot-product** (`_mm512_dpbusds_epi32`). It folds the packet's temporal timestamp, origin signature, and structural payload into a single resonating frequency. The CPU compares this frequency against a pre-compiled Symplectic Signature in exactly 1 clock cycle. If the resonance fractures (due to packet tearing or buffer overflow injection), the payload undergoes **Topological Vaporization**, silently ceasing to exist before entering the routing mesh.
-
----
-
-## Pillar II: Autologous Conflict Isomorphism (ACI)
-**Boundary:** Cross-Thread Shared Memory (I/O Thread to Compute Core)  
-**Implementation:** `autologous_isomorphism`
-
-Passing raw C++ pointers across lock-free conduits invites Use-After-Free (UAF) vulnerabilities. Instead of using `std::shared_ptr` atomic reference counting, SlabFlux uses Identity Reflection.
-The ACI Envelope entangles the memory pointer with the temporal sequence clock. When the receiving thread extracts the pointer, it executes a 3-cycle **Hardware Conflict Detection** (`VPCONFLICTD`). If the memory state has been altered asynchronously, the hardware bit-blend natively overwrites the pointer's Type ID with `VOID`. The corrupted data structure silently bypasses all execution handlers as a ghost via **Ontological Decoupling**.
-
----
-
-## Pillar III: Minkowski Data Lattice (MDL)
-**Boundary:** Data at Rest (State Matrices and Order Books)  
-**Implementation:** `minkowski_lattice`, `mdl_state_array`
-
-Data residing in RAM is vulnerable to Rowhammer attacks and cosmic ray bit-flips (Soft Errors). The MDL maps data integrity into a Spacetime Hyper-Manifold. Data must perfectly obey the Light-Cone boundary equation ($s^2 = 0$) when evaluated against the temporal sequence clock. 
-During a read, the hardware recalculates the trajectory using FMA hardware. If a bit has flipped, the data falls off the Light-Cone. The hardware natively subsumes the poisoned electrons into mathematical zeroes using `_mm256_maskz_mov_epi32` (**Lorentz Subsumption**). Zero is an algebraically inert operand, allowing the pipeline to absorb the corruption without crashing.
-
----
-
-## Pillar IV: Autotelic Chrysalis
-**Boundary:** Network Egress (Compute Core to NIC)  
-**Implementation:** `autotelic_chrysalis`, `egress_shield_wiring`
-
-Before a computed frame is serialized onto the wire, it must be proven mathematically sound to prevent exporting a corrupted state to the broader cluster (Split-Brain). 
-The Chrysalis validates data through **Indexical Exhaustion** using **BITALG Silicon Shearing** (`VPSHUFBITQMB`). The payload fetches bits from an Ecdysian Anchor map across the silicon crossbar. If memory rot has altered the payload, the hardware fetches the wrong bits, resulting in a non-zero Fray signature. This signature instantly routes the execution pointer into the **Aphasic Horizon**.
-
----
-
-## Pillar V: Panoptic Reticle
-**Boundary:** The Execution Environment (OS & MMU)  
-**Implementation:** `panoptic_reticle`
-
-Even perfect C++ logic can be subverted if the underlying OS page tables or compiled instructions are tampered with by rootkits or malicious actors.
-The Reticle interfaces with the OS via `mincore()` to enforce strict **W^X (Write XOR Execute)** boundaries. It verifies that all memory pools (`spsc_pool`, `durable_journal`) correctly enforce the No-Execute (NX) bit at the hardware MMU level. Concurrently, it continuously generates hardware CRC32 hashes over the `.text.hot` linker sections to guarantee that the compiled machine code has not drifted by a single bit.
-
----
-
-## The Grand Unification: Teleological Agnosia
-The true power of the Quintipartite Defense is its failure model. In all five pillars, **there are no `if (corrupted) throw;` statements.** 
-
-When any of these geometric or topological boundaries are breached, the hardware natively generates index masks or zero-blends that redirect the execution trace into the **Aphasic Horizon**. The system structurally "forgets" how to perceive the corrupted state. The application survives massive memory corruption, network tearing, and UAF bugs without logging a single error, dropping a single lock, or missing a single microsecond of trading time.
+## 3. References
+1. **Intel Corporation**. *Intel Architecture Instruction Set Extensions Programming Reference*. (AVX-512 CDI, BITALG, VNNI, VAES, VPCLMULQDQ).
+2. **Intel Corporation**. *Intel 64 and IA-32 Architectures Software Developer’s Manual*. (Last Branch Record MSRs and Page Residency).
+3. **Gueron, S.** (2010). *Intel Advanced Encryption Standard (AES) New Instructions Set*.

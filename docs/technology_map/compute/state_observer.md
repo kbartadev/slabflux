@@ -1,7 +1,9 @@
-# SlabFlux Compute: State Observer & Snapshot Manager (`state_observer.hpp`)
+# SlabFlux Compute: State Observer & Snapshot Manager ([`state_observer.hpp`](../../../include/slabflux/compute/state_observer.hpp))
 
 ## 1. Architectural Overview
-The `snapshot_manager` handles the persistence and telemetry projection of the core computing logic. It guarantees that the hot path can backup its massive internal state matrix to NVMe storage without ever blocking, locking, or yielding the CPU to the OS scheduler.
+Standard POSIX file I/O (`write()`/`pwrite()`) blocks the calling thread on kernel page-cache copies and storage latency, while streaming directly from live compute memory risks torn snapshots if the compute thread mutates the matrix mid-transfer.
+
+In `state_observer.hpp`, `snapshot_manager` handles the persistence and telemetry projection of live `slabflux::compute` state so the hot path can back up its internal state matrix to NVMe storage without blocking, locking, or yielding the CPU to the OS scheduler. It isolates the state into a 4KB-aligned `shadow_state_` buffer and streams it via `io_uring` and `O_DIRECT` scatter/gather `iovec` descriptors, allowing engineers to checkpoint (`async_snapshot`) and restore (`restore`) page-aligned compute state asynchronously without stalling the hot-path execution loop.
 
 ## 2. Double-Buffered Shadow State
 Writing directly from the live state matrix to disk is dangerous, as the hot path continues to mutate the data during the I/O transfer, resulting in a "torn" or corrupted backup.
@@ -25,3 +27,10 @@ To satisfy NVMe block-alignment requirements:
 - The internal header (`header_block_`) is strictly padded using `alignas(4096)`.
 - The `shadow_state_` memory allocation uses `std::aligned_alloc` bounded to 4KB multiples.
 This ensures the PCIe DMA controller can stream the memory directly from the RAM die to the NVMe flash cells without intermediate kernel bouncing.
+
+## API & Symbols Reference
+- `async_snapshot()`
+- `restore()`
+
+## Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

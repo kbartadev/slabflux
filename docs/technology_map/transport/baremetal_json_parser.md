@@ -1,4 +1,8 @@
-# SlabFlux Transport: Stateful Baremetal JSON Parser (`baremetal_json_parser.hpp`)
+# SlabFlux Transport: Stateful Baremetal JSON Parser ([`baremetal_json_parser.hpp`](../../../include/slabflux/transport/baremetal_json_parser.hpp))
+
+## Background & Purpose
+- **Why It Exists (The Problem):** Standard JSON parsers rely on recursive descent or allocate heap-backed AST/DOM nodes and string copies per token, causing allocator jitter, cache misses, stack-depth risks on deeply nested inputs, and inability to suspend and resume cleanly across fragmented TCP packets.
+- **What It Is For & Where It Fits:** `slabflux::transport::baremetal_json_parser` is a stateful, resumable DFA with computed-goto dispatch and AVX string scanning (`json_simd_utils`) that projects JSON structure onto a pre-allocated, contiguous `json_token` tape (`json_frame`) with zero heap allocations and zero byte copies. It sits in `slabflux::transport` for deterministic parsing of untrusted or TCP-fragmented JSON payloads off the wire.
 
 ## 1. Architectural Overview
 Parsing unstructured JSON off the wire traditionally involves recursive descent algorithms or allocating massive AST (Abstract Syntax Tree) structures. Both approaches are fundamentally incompatible with deterministic, high-frequency execution limits.
@@ -41,3 +45,13 @@ While traversing massive JSON strings during the `L_IN_STRING` state, the parser
 ## 5. Security & Malformity Rejection
 - **Infinite Nesting Prevention**: The parser's execution is bounded strictly by the pre-allocated `max_tokens` capacity provided by the host thread. If an adversary submits infinitely nested objects <code>&#123;&#123;&#123;&#123;&#123;...</code>, the parser halts harmlessly upon reaching the limit.
 - **Strict RFC 8259 Compliance**: Disallows unescaped control characters in strings, verifies trailing commas, and enforces valid floating-point numeric topologies.
+
+## API & Symbols Reference
+- `enum class json_parser_state`
+- `enum class json_status`
+- `reset()`
+- `skip_whitespace()`
+
+## Internal Dependencies
+- [`slabflux/core.hpp`](../../../include/slabflux/core.hpp)
+- [`slabflux/transport/json_simd_utils.hpp`](../../../include/slabflux/transport/json_simd_utils.hpp)

@@ -1,8 +1,18 @@
 # Blueprint: meta.hpp
 
-## Architectural Overview
-Provides the central declarative API for compile-time relationships, bridging raw stateless network event types with their respective mutable state environments.
+**Header:** [`include/slabflux/core/meta.hpp`](../../../include/slabflux/core/meta.hpp)
 
-## Core Logic & Mechanisms
-- **Context Typelist Injection**: Defines `event_context_map<Event>`, which the pipeline unroller statically queries during dispatch to instantiate or resolve local stack variables automatically.
-- **SFINAE Fallbacks**: Houses the underlying type-traits and `decltype` evaluations to gracefully degrade behavior and ignore context injection if no metadata map is registered for a given structure.
+## 1. Architectural Role
+Provides minimal compile-time metaprogramming primitives in the `slabflux` namespace used by the pipeline dispatcher's topological sorting and tie-breaking mechanisms.
+
+## 2. Core Components & API Quick-Reference
+- **`template <typename... Args> struct typelist {};`**
+  Core SFINAE typelist container used for compile-time type list representation and topological sorting.
+- **`template <std::size_t N> struct priority`**
+  Explicit priority tag for lateral tie-breaking during handler ordering.
+  - `static constexpr std::size_t value = N;`
+
+## 3. Integration & Constraints
+- **Zero Runtime Overhead**: Purely compile-time empty tag types (`<cstddef>` only); no runtime state, alignment requirements, or threading constraints.
+- **Header**: [`include/slabflux/core/meta.hpp`](../../../include/slabflux/core/meta.hpp)
+- **Sibling Docs**: [foundation_meta.md](./foundation_meta.md), [blueprint_typelist_algebra.md](./blueprint_typelist_algebra.md), [blueprint_inverse_priority.md](./blueprint_inverse_priority.md)

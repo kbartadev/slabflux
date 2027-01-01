@@ -1,6 +1,11 @@
 # Isomorphic Hardware-Mapped State Matrix (GPU Offload)
 
-The **SlabFlux Ontological Compute Subsystem** discards classical GPU runtimes (CUDA, Vulkan, SYCL, HIP). Communication between CPU and GPU does not occur through software abstraction layers (driver stack, command queue, kernel dispatch) nor via Ring 3 -> Ring 0 context switches. Instead, the system utilizes an **isomorphic memory matrix** that functions as directly shared memory space (BAR) over the PCIe bus.
+**Header:** [`include/slabflux/hw/isomorphic_matrix_bridge.hpp`](../../../include/slabflux/hw/isomorphic_matrix_bridge.hpp)
+
+## 1. Architectural Overview
+Classical GPU runtimes (CUDA, Vulkan, SYCL, HIP) incur 2–10 µs of driver-stack overhead, command-queue construction, and Ring 3 → Ring 0 kernel-launch transitions per dispatch, while background driver state machines and shared host/device synchronization flags evict CPU L1/L2 cache lines and induce false sharing. Blocking on PCIe/GPU completion or absorbing driver jitter breaks deterministic tick execution.
+
+To eliminate this overhead when offloading tensor or matrix evaluations to a persistent GPU state machine, the **SlabFlux Ontological Compute Subsystem** discards classical GPU runtimes. Instead, `isomorphic_matrix_bridge` and `gpu_ingress_poller` (`slabflux::gpu`) implement a lock-free, zero-copy CPU↔GPU PCIe BAR bridge using an **isomorphic memory matrix** directly shared over the PCIe bus. The deterministic CPU core calls `stream_evaluation_state()` to write 64-byte `emission_slot` descriptors to the host-to-device Emission Plane via non-temporal AVX-512 stores, while a dedicated pinned `gpu_ingress_poller` thread calls `poll_sweep()` on the device-to-host Response Plane and forwards completed results into an SPSC `conduit` for the core's next tick.
 
 This architecture applies the principle of *"Compute as a State Transition"*: task execution is simply the overwriting of dedicated physical memory addresses.
 - **State Machine on the GPU:** There is no dynamic "kernel launch" or grid/block scheduling. During boot (Ignition Phase), the GPU loads a static evaluation phase machine (Persistent Thread) running in an infinite loop, actively monitoring BAR memory addresses.
@@ -53,3 +58,10 @@ The strict logical timeline (Logical Sequence Number) of the deterministic AI co
 2. **Scheduler Bypass:** The GPU phase machine runs persistently and directly monitors the PCIe BAR, so there is no grid/block/warp scheduling administration on the hardware dispatcher. Global memory contention is excluded.
 3. **Zero Cache Eviction (L1/L2 Preservation):** Background state machines of classic drivers eject CPU cache lines. Non-Temporal WCB offload ensures data bypasses the cache, so the deterministic AI core's state geometry remains 100% in the L1/L2 cache.
 4. **Zero Branching Operations:** Stepping offsets and phases is done with pure binary bitmasking (`&`) instead of the expensive modulo (`%`) operator, so the CPU's Branch Predictor is not burdened by synchronization.
+
+## API & Symbols Reference
+- `stream_evaluation_state()`
+- `poll_sweep()`
+
+## Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

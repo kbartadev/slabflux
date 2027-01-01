@@ -1,13 +1,20 @@
-# Foundation: Timing Wheel (`slabflux/core/timing_wheel.hpp`)
+# Foundation: Timing Wheel ([`slabflux/core/timing_wheel.hpp`](../../../include/slabflux/core/timing_wheel.hpp))
 
-## 1. Architectural Justification
-Standard timer queues (like `std::priority_queue` or `epoll` timeouts) use min-heaps, which enforce an `O(log N)` sorting cost on every insertion and deletion. In an HFT execution loop processing millions of market data timeouts per second, logarithmic degradation is fatal. The `timing_wheel` provides mathematically guaranteed `O(1)` timer resolution.
+## 1. Theoretical & Hardware Foundation
+Heap-based timer queues incur `O(log N)` work per insertion and cancellation. `timing_wheel` implements a Linux-kernel-style hierarchical timing wheel with `O(1)` insertion, `O(1)` cancellation, and amortized `O(1)` tick advancement:
 
-## 2. Hardware Implementation Directives
-- **Hashed Circular Arrays**: Time is modeled as a circular array of "slots," each representing a discrete clock tick (e.g., 1 microsecond). Inserting a timer is a direct array index calculation (`current_tick + delay & MASK`).
-- **Zero-Sleep Polling**: The engine never invokes `nanosleep()` or `timerfd_create`. The wheel is advanced purely by polling the `__rdtsc()` physical clock during the non-blocking execution loop.
-- **Cache-Oblivious Cascading**: For timers exceeding the primary wheel's circumference, hierarchical cascaded wheels are used. Bitwise shifts instantly demux long-duration timers down to the fast wheel as time progresses.
+- **Hierarchical Tier Geometry**: Configures 5 levels (`LVL_COUNT = 5`): a root tier of `TVR_SIZE = 256` (`TVR_BITS = 8`, `TVR_MASK = 255`) buckets and 4 higher tiers of `TVN_SIZE = 64` (`TVN_BITS = 6`, `TVN_MASK = 63`) buckets each, totaling `TOTAL_BUCKETS = TVR_SIZE + (TVN_SIZE * (LVL_COUNT - 1))` = 512 buckets.
+- **Intrusive Doubly-Linked Lists**: `timing_node` embeds `expires_tick`, `timer_next`, `timer_prev`, and `wheel_bucket` directly in pool-managed objects, using `END_OF_LIST = 0xFFFFFFFF` as the sentinel index. `cancel()` unlinks a node in `O(1)` without searching.
+- **Constant-Time Tier Selection & Cascading**: `schedule()` computes `diff = expires - current_tick_`; if `diff >= TVR_SIZE`, it selects the target tier in `O(1)` via `std::countl_zero(diff)` from `<bit>`. `tick()` advances `current_tick_++`, returns the expired head list for the current root bucket (clearing `wheel_bucket` via a C++20 `std::ranges::view_interface` `intrusive_view`), and cascades higher-tier buckets down via `cascade()` whenever `current_tick_ & TVR_MASK == 0`.
 
-## 3. Bibliography & Proofs
-1. **Varghese, G., & Lauck, T.** (1987). *Hashed and Hierarchical Timing Wheels: Data Structures for the Efficient Implementation of a Timer Facility*. Proceedings of the eleventh ACM symposium on Operating systems principles (SOSP).
-2. **Varghese, G.** (2004). *Network Algorithmics*. Morgan Kaufmann. (Chapter 11: Timers).
+## 2. Grounding in Codebase
+- **Header**: [`include/slabflux/core/timing_wheel.hpp`](../../../include/slabflux/core/timing_wheel.hpp)
+- **Verified Symbols & Invariants**:
+  - `slabflux::core::timing_node`: 24-byte intrusive timer metadata (`expires_tick`, `timer_next`, `timer_prev`, `wheel_bucket`, `_pad`).
+  - `slabflux::core::timing_wheel<SlabAllocator, WheelSlots = 512>`: `TVR_BITS = 8`, `TVN_BITS = 6`, `LVL_COUNT = 5`, `TOTAL_BUCKETS = 512`, `END_OF_LIST = 0xFFFFFFFF`.
+  - `intrusive_view`: C++20 `std::ranges::view_interface` over intrusive `uint32_t` node indices.
+  - `schedule(uint32_t node_index, uint64_t expires)`, `cancel(uint32_t node_index)`, `cascade(uint32_t bucket_offset, uint32_t index)`, `tick()`.
+
+## 3. References
+1. **Varghese, G., & Lauck, T.** (1987). *Hashed and Hierarchical Timing Wheels: Data Structures for the Efficient Implementation of a Timer Facility*. SOSP.
+2. **Varghese, G.** (2004). *Network Algorithmics*. Morgan Kaufmann.

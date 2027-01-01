@@ -1,26 +1,28 @@
-# SlabFlux Core: Failover Orchestrator (`failover_orchestrator.hpp`)
+# SlabFlux Core: Failover Orchestrator ([`failover_orchestrator.hpp`](../../../include/slabflux/orchestration/failover_orchestrator.hpp))
 
 ## 1. Architectural Overview
-The `failover_orchestrator` is the central nervous system of SlabFlux's High-Availability (HA) cluster. It is a strictly deterministic, zero-allocation state machine that monitors cluster health and coordinates instantaneous role transitions (Active vs. Passive) without human intervention.
+Handling network link failures synchronously on the message-sending hot path—or protecting routing tables with mutexes during disconnect and reconnect—stalls traffic across healthy routes and causes tail-latency spikes. `slabflux::orchestration::failover_orchestrator` is a lightweight route-lifecycle handler in the `slabflux::orchestration` namespace that decouples link-state transitions and reconnection orchestration from the hot-path outbound loop. Parameterized on `RouterType` (such as `mesh_router`), it reacts to `slabflux::sys::link_dead_event` and `slabflux::sys::link_ready_event` notifications to call `unbind_route()` on failed routes and `bind_route()` on newly established conduits in O(1) time without blocking business logic.
 
-## 2. Split-Brain Prevention
-In distributed systems, a network partition can cause both nodes to assume they are the "Active" primary, resulting in diverging states and corrupted trade submissions (Split-Brain).
+## 2. Data Structures, Memory Layout & Alignment
+- **`template<typename RouterType> class failover_orchestrator`**:
+  - `RouterType& router_`: Reference to the mesh router instance whose routing table is updated on link transitions.
 
-### Fused Nexus Node Integration
-The orchestrator prevents this using a 3-node Quorum strategy utilizing a `fused_nexus_node` (an independent, lightweight arbiter). 
-- A passive node will only attempt to seize the Active role if it loses the hardware UDP heartbeat from the Primary *and* successfully acquires a cryptographic lock from the Nexus.
-- If the Primary node is alive but isolated from the network, it will fail to renew its lock with the Nexus and deterministically demote itself to Passive, mathematically guaranteeing only one Active node ever exists.
+## 3. Algorithms, Concurrency & Invariants
+- **Link Failure Handling (`on(slabflux::sys::link_dead_event* ev)`)**:
+  1. Immediately detaches the failed node from the routing table via `router_.unbind_route(ev->node_id)` so subsequent outbound traffic drops cleanly in O(1) instead of writing to a dead conduit.
+  2. Invokes `trigger_reconnect_logic(ev->node_id)` (currently a private stub intended to initiate asynchronous reconnection).
+  3. Assumes `ev` is a valid non-null pointer (the null check is intentionally omitted on the hot path).
+- **Link Recovery Handling (`on(slabflux::sys::link_ready_event* ev)`)**:
+  1. Casts `ev->new_conduit_ptr` to `typename RouterType::conduit_type*` via `reinterpret_cast`.
+  2. Reattaches the route via `router_.bind_route(ev->node_id, *new_conduit)` so business logic resumes sending in O(1).
+  3. Assumes `ev` and `ev->new_conduit_ptr` are valid non-null pointers.
 
-## 3. Microsecond Network Handoff
-Traditional failovers rely on BGP/OSPF routing updates, which can take seconds to converge. SlabFlux requires failovers measured in microseconds.
+## 4. Public API & Signatures
+- `explicit failover_orchestrator(RouterType& router)`
+- `void on(slabflux::sys::link_dead_event* ev) noexcept`
+- `void on(slabflux::sys::link_ready_event* ev) noexcept`
 
-### Gratuitous ARP Spoofing
-When the orchestrator commands a node to become Active, the node immediately injects a burst of Gratuitous ARP (Address Resolution Protocol) packets into the Top-of-Rack (ToR) switch.
-- These packets forcefully remap the Virtual IP (VIP) to the new active node's physical MAC address.
-- The switch updates its routing tables instantly, redirecting all incoming TCP/UDP traffic to the new node within a single network frame interval.
-
-## 4. Deterministic State Machine Transitions
-The orchestrator operates purely on C++ template state transitions (`slabflux::workflow::state_machine`), ensuring that failover logic contains zero dynamic memory allocations or blocking mutexes.
-Transitions (e.g., `STANDBY -> ACTIVE`, `ACTIVE -> DEMOTED`) instantly toggle hardware boundaries, such as:
-- Un-muting the `baremetal_egress` sockets to allow outbound trading.
-- Promoting the local `hlc_clock` to the authoritative cluster timeline.
+## 5. Internal Dependencies
+- [`slabflux/core.hpp`](../../../include/slabflux/core.hpp)
+- [`slabflux/net/mesh_router.hpp`](../../../include/slabflux/net/mesh_router.hpp)
+- [`slabflux/sys/sys_events.hpp`](../../../include/slabflux/sys/sys_events.hpp)

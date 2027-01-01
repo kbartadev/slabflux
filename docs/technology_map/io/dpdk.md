@@ -1,14 +1,44 @@
 # SlabFlux I/O: DPDK Core (`slabflux/io/dpdk.hpp`)
 
-> **Header status:** Umbrella doc: no single `slabflux/io/dpdk.hpp` exists in `include/`; concrete headers are `slabflux/io/dpdk_ingress.hpp`, `slabflux/io/dpdk_egress.hpp`, and `slabflux/io/dpdk_duplex.hpp`.
+> **Header status:** Umbrella doc: no single `slabflux/io/dpdk.hpp` exists in `include/`; concrete headers are [`slabflux/io/dpdk_ingress.hpp`](../../../include/slabflux/io/dpdk_ingress.hpp), [`slabflux/io/dpdk_egress.hpp`](../../../include/slabflux/io/dpdk_egress.hpp), and [`slabflux/io/dpdk_duplex.hpp`](../../../include/slabflux/io/dpdk_duplex.hpp).
 
-## 1. Architectural Justification
-Provides the foundational initialization and memory management for extreme-throughput, kernel-bypassed networking on specialized hardware (e.g., Mellanox, Intel E810). It abstracts the complexities of the DPDK framework, aligning its capabilities with the strict determinism of the SlabFlux execution core.
+## Background & Purpose
+- **Why It Exists (The Problem):** Standard OS kernel networking (`read`/`write` or `recv`/`send` syscalls, hardware interrupts, `sk_buff` heap allocations, kernel-to-user-space payload copies, and socket lock contention) introduces microsecond-scale tail-latency jitter and CPU overhead that prevent line-rate packet processing.
+- **What It Is For & Where It Fits:** This umbrella subsystem in `slabflux::io` provides kernel-bypassed, poll-mode Ethernet I/O over DPDK-bound NICs. It connects user-space NIC DMA rings directly to SlabFlux's core-pinned ingress pollers ([`dpdk_ingress.hpp`](../../../include/slabflux/io/dpdk_ingress.hpp)) and zero-copy slab-backed egress transmitters ([`dpdk_egress.hpp`](../../../include/slabflux/io/dpdk_egress.hpp)). Use this subsystem when deploying SlabFlux on DPDK NICs for deterministic, low-latency packet I/O.
 
-## 2. Hardware Implementation Directives
-- **Hugepage Pre-allocation**: Bypasses standard 4KB OS pages, pre-allocating 1GB or 2MB Hugepages to guarantee contiguous physical memory and eliminate Translation Lookaside Buffer (TLB) misses during high-frequency network I/O.
-- **NUMA Pinning**: Strictly enforces NUMA-aware memory allocations. All `rte_mempool` structures are bound to the specific CPU socket where the PCIe NIC resides, preventing cross-socket QPI/UPI latency penalties.
-- **Environment Abstraction Layer (EAL)**: Silently manages the DPDK EAL bootstrap to mask underlying PCI device binding complexities, creating a seamless interface for higher-level ingress/egress loops.
+## 1. Architectural Overview
+The DPDK I/O subsystem in `namespace slabflux::io` provides kernel-bypassed, poll-mode Ethernet reception and transmission using DPDK (`rte_ethdev.h`, `rte_mbuf.h`, `rte_prefetch.h`).
 
-## 3. Deterministic Pipeline Integration
-The base DPDK module serves exclusively as the memory substrate. It maps the underlying physical buffers required by both `dpdk_ingress` and `dpdk_egress`, guaranteeing that once data enters the SlabFlux execution mesh, it resides entirely within cache-aligned pinned Hugepages.
+- **Execution & Concurrency Model:** Zero-syscall, zero-interrupt poll-mode execution (`SLAB_HOT void poll() noexcept`) intended for dedicated, core-pinned I/O threads operating on a single `(port_id, queue_id)` pair.
+- **Memory Model:** Operates directly on DPDK `rte_mbuf` DMA buffers (ingress) or attaches `rte_mbuf` external buffer descriptors (`rte_pktmbuf_attach_extbuf`) directly to SlabFlux slab memory slots (egress), avoiding `sk_buff` allocations and payload copies.
+- **See Also:** Detailed per-component documentation in [dpdk_ingress.md](dpdk_ingress.md) and [dpdk_egress.md](dpdk_egress.md).
+
+## 2. Data Structures, Memory Layout & Alignment
+From [`slabflux/io/dpdk_ingress.hpp`](../../../include/slabflux/io/dpdk_ingress.hpp):
+
+### `template <typename EventType, size_t Capacity, typename PipelineLogic> class alignas(64) dpdk_ingress`
+Cache-line aligned (`alignas(64)`) ingress poller:
+- `PipelineLogic& logic_` — Downstream consumer invoked via `on_raw_frame(EventType*, uint16_t)`.
+- `uint16_t port_id_` — DPDK Ethernet port identifier.
+- `uint16_t queue_id_` — RX queue index on `port_id_`.
+- `alignas(64) uint64_t full_drop_count_{0}` — Cache-line-isolated counter incremented when `logic_.on_raw_frame(...)` returns `false`.
+
+## 3. Algorithms, Concurrency & Invariants
+In `dpdk_ingress::poll()`:
+1. **Burst Fetch:** Calls `rte_eth_rx_burst(port_id_, queue_id_, rx_pkts, 32)` to harvest up to 32 `rte_mbuf*` descriptors from user-space mapped NIC DMA rings. Returns immediately if `nb_rx == 0` (`SL_EXPECT_TRUE`).
+2. **L1-D Prefetch Pipeline:** Loops over `[0, nb_rx)` calling `rte_prefetch0(rte_pktmbuf_mtod(rx_pkts[i], void*))` to bring packet headers/payloads into L1 data cache before parsing.
+3. **Zero-Copy Dispatch & Recycle:** For each `mbuf`, casts `rte_pktmbuf_mtod(mbuf, EventType*)`, invokes `logic_.on_raw_frame(ev, rte_pktmbuf_data_len(mbuf))`, increments `full_drop_count_` on `false` (`SL_EXPECT_FALSE`), and immediately returns the buffer to DPDK via `rte_pktmbuf_free(mbuf)`.
+
+## 4. Public API & Signatures
+In `namespace slabflux::io` (`dpdk_ingress.hpp`):
+```cpp
+template <typename EventType, size_t Capacity, typename PipelineLogic>
+class alignas(64) dpdk_ingress {
+public:
+    dpdk_ingress(PipelineLogic& logic, uint16_t port, uint16_t queue);
+    SLAB_HOT void poll() noexcept;
+};
+```
+
+## 5. Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

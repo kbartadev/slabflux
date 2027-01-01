@@ -1,7 +1,7 @@
-# Cross-Orthogonal Queue (`cross_orthogonal_queue.hpp`)
+# Cross-Orthogonal Queue ([`cross_orthogonal_queue.hpp`](../../../include/slabflux/core/cross_orthogonal_queue.hpp))
 
 ## 1. Cross-Orthogonal Grid
-The `cross_orthogonal_queue` is a specialized MPMC (Multi-Producer Multi-Consumer) structure that applies the principles of orthogonal manifolds specifically for Message Passing purposes. Its primary goal is to avoid hotspots on shared memory addresses, which occur in the `fetch_add` ticket assignment mechanisms of traditional queues.
+Standard lock-free MPMC queues serialize producers and consumers on centralized `head` and `tail` `fetch_add` counters and retry `compare_exchange_weak` loops on the same contested cache line, triggering severe MESI cache-line bouncing (RFO invalidations), memory-bus saturation, and tail-latency spikes at high thread counts. The `cross_orthogonal_queue` in `slabflux::core` is a specialized 2D cache-line-isolated MPMC pointer grid that applies orthogonal manifold principles to message passing so centralized ticket hotspots are eliminated. Threads disperse via a `thread_seed()` hash and advance spinlessly (`O(1)` step on CAS failure) along orthogonal axes (row-major `push`, column-major `pop`), making it well suited for high-contention MPMC pointer handoff when eliminating shared-counter contention is prioritized over strict FIFO ordering.
 
 ### Architectural Concept
 A refined MPMC iteration of the `orthogonal_manifold` implementation, using a "Cross-Orthogonal" network. The starting position of the threads is determined by a seed calculated from hardware entropy (thread ID hash), so the cores automatically spread evenly across the memory space.
@@ -26,7 +26,18 @@ if (grid_[p_row].slots[col].compare_exchange_strong(expected, payload, ...)) {
 // No LOOP on FAILURE!
 // p_col advances to the next cell.
 ```
-Ha a CAS elbukik, a szál tudomásul veszi, hogy a cella már nem `VACUUM` (vagy valaki megnyerte a versenyt), és azonos CPU cikluson belül tovább ugrik a következő cellára. Ez az `O(1)` továbbhaladás adja a rendszer Wait-Free (korlátos lépésszámú) garanciáját a Producer oldalon.
+If the CAS fails, the thread acknowledges that the cell is no longer `VACUUM` (another thread won the race) and advances to the next cell within the same CPU cycle. This `O(1)` progression provides the system's Wait-Free (bounded-step) guarantee on the Producer side.
 
-## 4. Hardveres Skálázódás
-A rendszer throughputja nem süllyed a szálak számának növekedésével (ellentétben a klasszikus LMAX Disruptor-al vagy Folly MPMC-vel, amik 8-16 szál felett degradálódnak az RFO invalidációk miatt). Ahogy nő a terhelés, a szálak egyre sűrűbben szóródnak szét a mátrix felületén, így a queue memóriabusz-szaturációja egyenletes marad.
+## 4. Hardware Scaling
+System throughput does not degrade as thread count increases (unlike the classic LMAX Disruptor or Folly MPMC, which degrade above 8–16 threads due to RFO invalidations). As load grows, threads spread more densely across the matrix surface, keeping the queue's memory-bus saturation uniform.
+
+## API & Symbols Reference
+- `struct cache_line_row`
+- `cache_line_row()`
+- `thread_seed()`
+- `push()`
+- `pop()`
+
+## Internal Dependencies
+- [`slabflux/core/physical_layout.hpp`](../../../include/slabflux/core/physical_layout.hpp)
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

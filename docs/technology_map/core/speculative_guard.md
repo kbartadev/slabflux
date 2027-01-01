@@ -1,13 +1,35 @@
-# SlabFlux Core: Speculative Guard (`speculative_guard.hpp`)
+# SlabFlux Core: Speculative Guard
+
+**Header:** [`include/slabflux/core/speculative_guard.hpp`](../../../include/slabflux/core/speculative_guard.hpp)  
+**Namespace:** `slabflux::core`
 
 ## 1. Architectural Overview
-Modern superscalar processors rely heavily on Branch Prediction and Speculative Execution to maintain performance. However, these features introduced severe vulnerabilities (Spectre, Meltdown). Enabling full OS-level mitigations (PTI, Retpolines) destroys deterministic throughput. The `speculative_guard` provides targeted, zero-overhead manual mitigations.
+Modern superscalar processors rely on branch prediction and speculative execution to sustain instruction-level parallelism, which exposes Spectre v1 (bounds-check bypass) microarchitectural side-channel vulnerabilities when indexing memory with untrusted offsets. Enabling global OS or compiler speculative-execution mitigations across all code paths severely degrades deterministic hot-path latency.
 
-## 2. Architectural Fencing (`lfence`)
-Instead of disabling speculative execution globally, the guard injects explicit hardware fences exactly where necessary:
-- Whenever the system reads an index from an untrusted source (e.g., extracting an array offset from an incoming TCP payload), it is vulnerable to bounds-check bypass attacks.
-- The guard injects `_mm_lfence()` immediately after the bounds validation.
-- This instruction physically forces the CPU to wait until the bounds-check resolves before continuing execution, mathematically preventing the processor from speculatively pulling unauthorized memory into the L1 cache.
+`speculative_guard.hpp` provides `slabflux::core::fence_speculation()`, a targeted, zero-allocation, stateless `_mm_lfence()` hardware execution barrier. Engineers place it immediately after bounds validation at untrusted ingress boundaries—such as before indexing arenas or lookup tables with external payload offsets—to serialize execution and contain speculative execution without penalizing internal branchless paths.
 
-## 3. Branchless Design Synergy
-Because the core `branchless_engine` and `pipeline` dispatch matrices are almost entirely devoid of conditional `if` statements (relying instead on CMOV and SFINAE unrolling), the attack surface for branch target injection is naturally mitigated. The `speculative_guard` is therefore deployed surgically only at the outermost network-to-compute boundaries (`demux_gateway`), preserving maximum bandwidth.
+## 2. Data Structures & Memory Layout
+This header defines no structs, classes, or stateful data structures. It exposes a single stateless `static inline` free function wrapping the x86 SSE2 `_mm_lfence()` intrinsic from `<immintrin.h>`.
+
+## 3. Algorithms & Invariants
+- **Execution Serialization (`fence_speculation`)**: Invokes `_mm_lfence()`, which prevents the processor from speculatively executing any instruction following the fence until all prior instructions—such as bounds checks on untrusted offsets or indices—have completed locally.
+- **Surgical Placement**: Intended to be placed immediately after bounds validation at ingress boundaries (for example, before indexing into lookup tables or arenas with untrusted payload offsets).
+- **Concurrency & Safety**: Marked `noexcept`. Thread-safe by definition because it operates solely on the executing hardware thread's instruction pipeline.
+
+## 4. Public API & Usage
+```cpp
+namespace slabflux::core {
+    static inline void fence_speculation() noexcept;
+}
+```
+
+### Example
+```cpp
+if (offset < table_size) {
+    slabflux::core::fence_speculation();
+    const auto entry = table[offset];
+}
+```
+
+## 5. Headers & Related Docs
+- Header: [`include/slabflux/core/speculative_guard.hpp`](../../../include/slabflux/core/speculative_guard.hpp)

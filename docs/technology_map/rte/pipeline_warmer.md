@@ -1,18 +1,33 @@
-# SlabFlux RTE: Pipeline Warmer (`pipeline_warmer.hpp`)
+# SlabFlux RTE: Pipeline Warmer ([`pipeline_warmer.hpp`](../../../include/slabflux/rte/pipeline_warmer.hpp))
 
 ## 1. Architectural Overview
-In High-Frequency Trading, markets experience periods of extreme volatility followed by periods of absolute silence. During these quiet intervals, the CPU's Branch Target Buffer (BTB) loses its predictions, and the L1 Instruction Cache (I-Cache) can evict the trading logic. The first packet to arrive after a silence will experience a massive latency spike (a "Cold Hit").
-The `pipeline_warmer` systematically prevents hardware sleep states and cache eviction by generating synthetic load.
+In low-latency and High-Frequency Trading systems, periods of network or market silence allow the CPU's L1 Instruction Cache (I-Cache) to evict hot-path code and its Branch Target Buffer (BTB) and branch predictor histories to go stale, while power-management states may downclock the core. When live wire traffic suddenly resumes, the first real events suffer severe "cold-hit" latency spikes from instruction-cache misses and branch mispredictions.
 
-## 2. Ghost Event Injection
-During idle polling cycles where no network packets arrive, the `round_robin_poller` invokes the pipeline warmer.
-- It generates "Ghost Events"—structurally valid, 64-byte aligned dummy payloads.
-- These payloads traverse the entire `pipeline` dispatch matrix, unrolling the handlers and executing the `static_cast` SFINAE logic.
+In `slabflux::rte`, `pipeline_warmer` is a pre-traffic conditioning utility that prevents these penalties by driving synthetic default-constructed `EventType` instances through an execution engine's silent path (`Engine::process_internal_silent`) before live traffic is admitted. Holding a non-owning reference (`Engine& engine_`) and stack-allocating a default-initialized `EventType dummy_event{}` during `warm_up()`, it sits between core initialization and live ingress (for example, paired with `slabflux/compute/simd_engine.hpp`) to pre-heat the instruction cache, branch predictor unit, and CPU frequency state on the target `Engine` without mutating persistent state such as the real LSN or journal. Engineers should invoke `warm_up()` synchronously on the engine's execution thread during startup or after idle gaps prior to enabling live dispatch.
 
-## 3. State Isolation
-To prevent the Ghost Events from actually executing trades or mutating AI matrices:
-- Handlers are strictly guarded. The ghost event carries a specific `is_synthetic` bitflag.
-- Alternatively, they are routed exclusively through `constexpr if (!is_ghost<Event>())` evaluation paths within the domain logic.
+## 2. Data Structures, Memory Layout & Alignment
 
-## 4. Hardware SMT Training
-By continuously streaming ghost instructions through the ALUs, the CPU's Branch Predictor Unit (BPU) remains perfectly trained for the exact sequence of assembly instructions representing the trading hot path. The silicon remains physically locked in the C0 (Maximum Performance) P-state, ensuring 0 microsecond wake-up latency when real market data resumes.
+### `template<typename Engine, typename EventType> class pipeline_warmer`
+- **Private Member:**
+  - `Engine& engine_` — Non-owning reference to the target compute/dispatch engine.
+- **Template Requirements:**
+  - `EventType` must be default-constructible (`EventType dummy_event{}`).
+  - `Engine` must provide `process_internal_silent(EventType*)` (or accept `&dummy_event`).
+
+## 3. Algorithms, Concurrency & Invariants
+`warm_up(size_t iterations)` performs the following sequence:
+1. Logs `[SYSTEM] Starting physical warm-up (<iterations> cycles)...` to `std::cout`.
+2. Instantiates `EventType dummy_event{}` on the stack.
+3. Loops `iterations` times, invoking `engine_.process_internal_silent(&dummy_event)` on each iteration so that the hot path executes without affecting the real LSN or Journal.
+4. Logs `[SYSTEM] Hardware is HOT. Ready for wire traffic.` to `std::cout`.
+
+- **Invariant:** State isolation relies on `Engine::process_internal_silent(...)` refraining from mutating external/persistent state (LSN, journal, or live egress).
+
+## 4. Public API & Signatures
+
+### `template<typename Engine, typename EventType> class pipeline_warmer`
+- `explicit pipeline_warmer(Engine& en)` — Binds the warmer to `en`.
+- `void warm_up(size_t iterations)` — Runs `iterations` silent cycles of `engine_.process_internal_silent(&dummy_event)`.
+
+## 5. Internal Dependencies
+- [`slabflux/compute/simd_engine.hpp`](../../../include/slabflux/compute/simd_engine.hpp)

@@ -1,22 +1,38 @@
-# SlabFlux Core: Offset Pointers (`offset_ptr.hpp`)
+# SlabFlux Core: Offset Pointers ([`offset_ptr.hpp`](../../../include/slabflux/core/offset_ptr.hpp))
 
 ## 1. Architectural Overview
-In multi-process architectures leveraging Inter-Process Communication (IPC) via shared memory (e.g., `/dev/shm`), raw C++ pointers (`T*`) are lethally dangerous. Because of Address Space Layout Randomization (ASLR), a shared memory segment will be mapped to entirely different virtual addresses in Process A and Process B.
+Namespace: `slabflux::core`
 
-The `offset_ptr<T>` provides a zero-overhead, strictly safe C++ smart pointer designed explicitly to construct deeply linked data structures (like lists, trees, or fragmented strings) inside IPC shared memory arrays.
+In multi-process architectures leveraging Inter-Process Communication (IPC) via shared memory (e.g., `/dev/shm`), raw C++ virtual pointers (`T*`) are invalid across process boundaries and across restarts because Address Space Layout Randomization (ASLR) maps the same physical memory segment to different virtual base addresses in each process. Standard pointer-swizzling or serialization copies add CPU overhead and break zero-copy linked structures.
 
-## 2. Relative Memory Geometry
-Instead of storing a 64-bit absolute virtual address, the `offset_ptr` stores a 32-bit (or 64-bit) relative signed integer offset.
-- **Serialization**: When an object is assigned to an `offset_ptr`, the system calculates the geometric distance between the physical memory location of the pointer itself and the target object (`target_address - this_address`).
-- **Deserialization**: When the pointer is dereferenced (`operator*` or `operator->`), the system adds the internal offset back to its own `this` pointer (`this_address + offset`).
+`offset_ptr<T>` provides a zero-overhead relative pointer in `slabflux::core` that replaces absolute virtual addresses with signed 64-bit byte offsets relative to its own `this` address (with `0` reserved for `nullptr`). Because the relative distance between two objects within the same contiguous shared-memory slab is invariant across processes and runs, relocatable linked data structures and snapshots remain bit-identical across runs and machines.
 
-Because the *relative distance* between two objects residing in the same shared memory slab is mathematically identical regardless of where the slab is mapped in virtual memory, the pointer resolves flawlessly in both Process A and Process B.
+## 2. Data Structures, Memory Layout & Alignment
+- **`template<typename T> class offset_ptr`**
+  - `int64_t offset_` (private): Signed 64-bit byte offset relative to `reinterpret_cast<int64_t>(this)`.
+  - No explicit `alignas` specifier or `static_assert` is declared; the class size is `sizeof(int64_t)` (8 bytes).
+  - Note: `offset_` has no default member initializer, so default-constructed instances must be initialized via `set()` before calling `get()`.
 
-## 3. Ergonomic Integration
-Despite operating on relative offsets, `offset_ptr<T>` perfectly mimics the interface of standard raw pointers:
-- Supports `nullptr` equivalents (typically represented by an offset of `1` or `0`, depending on alignment masks).
-- Provides `get()`, `operator->`, and `operator*`.
-- Satisfies C++ iterator concepts, allowing `std::find` or `std::sort` to traverse IPC-linked structures natively.
+## 3. Algorithms, Concurrency & Invariants
+- **Serialization (`set`)**: If `raw_ptr == nullptr`, `offset_` is set to `0`. Otherwise, `offset_ = reinterpret_cast<int64_t>(raw_ptr) - reinterpret_cast<int64_t>(this)`.
+- **Deserialization (`get`)**: If `offset_ == 0`, returns `nullptr`. Otherwise, reconstructs the virtual address as `reinterpret_cast<T*>(reinterpret_cast<int64_t>(this) + offset_)`.
+- **Null Sentinel Invariant**: `offset_ == 0` is reserved exclusively as the `nullptr` representation; consequently, an `offset_ptr<T>` cannot point to its own address (`raw_ptr == this`).
+- **Concurrency**: Non-atomic; thread safety must be provided externally when mutated concurrently.
 
-## 4. Structural Alignment Invariants
-To maximize AVX-512 performance and prevent cache-line splitting during relative calculations, the implementation enforces strict alignments. Computations internally utilize compiler intrinsics to ensure the offset additions never invoke undefined behavior or trigger unaligned read penalties at the hardware level.
+## 4. Public API & Signatures
+```cpp
+namespace slabflux::core {
+    template<typename T>
+    class offset_ptr {
+    public:
+        inline void set(T* raw_ptr) noexcept;
+        inline T* get() const noexcept;
+        inline T* operator->() const noexcept;
+        inline T& operator*() const noexcept;
+    };
+}
+```
+- `set(T* raw_ptr) noexcept`: Stores the relative byte offset from `this` to `raw_ptr` (or `0` if `raw_ptr` is null).
+- `get() const noexcept`: Resolves and returns the target `T*`, or `nullptr` if `offset_ == 0`.
+- `operator->() const noexcept`: Returns `get()`.
+- `operator*() const noexcept`: Returns `*get()`.

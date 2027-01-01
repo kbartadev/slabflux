@@ -1,10 +1,25 @@
 # Blueprint: IPC & Memory Bridge Architecture
 
-## Architectural Overview
-The Bridge subsystem provides ultra-low latency, lock-free Inter-Process Communication (IPC). It completely bypasses standard sockets and pipes, directly mapping ring buffers across process boundaries using cache-aligned shared memory.
+**Header:** [`include/slabflux/net/bridge.hpp`](../../../include/slabflux/net/bridge.hpp)
 
-## Core Components
-- **Shared Memory Matrix (`shm_bridge`)**: A wait-free SPSC ring buffer mapped over POSIX shared memory, enforcing strict producer/consumer cache line isolation across different operating system processes.
-- **ASLR Safety Translation**: Dynamically transcodes absolute pointer addresses into base-relative spatial offsets to guarantee deterministic memory reconstruction across processes despite Address Space Layout Randomization (ASLR).
-- **Burst Transfer Protocols**: Utilizes non-temporal instruction streams to transfer sub-256 byte payload structures into the shared memory domains, bypassing the L1/L2 caches to prevent eviction of the primary execution context.
-- **Hotpatch Anchors**: Establishes atomic swapping boundaries where logic modules can be safely rotated and hot-reloaded dynamically during runtime without stalling the primary memory bridge.
+## 1. Architectural Role
+`slabflux::net::bridge` is a minimal, zero-copy hot-path ingress adapter that connects incoming `wire_frame_lsn<Payload>` network frames directly to a 512-bit SIMD compute lane (`slabflux::compute::vector_lane_512<64>`).
+
+## 2. Core Components & API Quick-Reference
+
+### `slabflux::net::bridge<Payload>` (`bridge.hpp`)
+- **Member**:
+  - `slabflux::compute::vector_lane_512<64>& engine;` — Reference to the target 64-lane AVX-512 compute engine.
+- **Hot-Path Method**:
+  - `inline void on_raw_frame(const wire_frame_lsn<Payload>* frame) noexcept`:
+    1. Captures the hardware Time Stamp Counter via `uint64_t tsc_start = __rdtsc();`.
+    2. Propagates the frame payload directly into the vector engine via `engine.propagate(static_cast<float>(frame->payload));`.
+
+## 3. Integration & Constraints
+- **Zero-Copy Contract**: `on_raw_frame` takes a `const wire_frame_lsn<Payload>*` pointer directly and performs no heap allocation or intermediate buffering.
+- **Type & Hardware Requirements**:
+  - `Payload` must be `static_cast`-convertible to `float`.
+  - Requires x86 `__rdtsc()` intrinsic support and `slabflux::compute::vector_lane_512<64>` (via `slabflux/compute/vector_lane_512.hpp` and `slabflux/net/matrix_nexus.hpp`).
+- **Caller Responsibility**: `frame` must be non-null; `on_raw_frame` dereferences `frame->payload` unconditionally.
+- **Header**: [`include/slabflux/net/bridge.hpp`](../../../include/slabflux/net/bridge.hpp)
+- **Related Docs**: [foundation_bridge.md](foundation_bridge.md), [bridge.index.md](bridge.index.md)

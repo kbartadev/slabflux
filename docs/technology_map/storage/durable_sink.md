@@ -1,4 +1,8 @@
-# SlabFlux Storage: Durable Sink (`durable_sink.hpp`)
+# SlabFlux Storage: Durable Sink ([`durable_sink.hpp`](../../../include/slabflux/storage/durable_sink.hpp))
+
+## Background & Purpose
+- **Why It Exists (The Problem):** Synchronous `write()` syscalls or condition-variable-based background writer threads stall deterministic execution pipelines whenever storage latency spikes or kernel context switches occur.
+- **What It Is For & Where It Fits:** `durable_sink.hpp` (`slabflux::storage`) provides the terminal persistence sink (`durable_sink_base` and `durable_sink`) wrapping a journal implementation (defaulting to `slabflux::io::durable_journal` or a parameterized `JournalType` such as an `io_uring` `SQPOLL` journal). Upstream network or business-logic handlers call `reserve_slot()` to obtain a zero-copy pointer directly into the journal arena, populate the event in place, and publish it via `commit()`.
 
 ## 1. Architectural Overview
 Standard enterprise logging or data persistence relies on synchronous `write()` syscalls or background sleeper threads using condition variables. In a deterministic execution pipeline, a disk stall is catastrophic.
@@ -19,3 +23,14 @@ Because the sink operates strictly via memory-mapped circular queues shared with
 ## 4. Crash Consistency
 If the system violently crashes before the kernel commits the SQPOLL entries to disk, standard asynchronous I/O would lose the data. 
 To mitigate this, the `durable_sink` integrates with the `wire_frame_lsn` sequencing. A cluster failover will not acknowledge the missing sequence IDs, forcing the authoritative bridge to seamlessly replay the dropped frames from redundant peers.
+
+## API & Symbols Reference
+- `class durable_sink_base`
+- `durable_sink_base()`
+- `get_arena_base()`
+- `reserve_slot()`
+- `reset()`
+- `force_flush()`
+
+## Internal Dependencies
+- [`slabflux/io/durable_journal.hpp`](../../../include/slabflux/io/durable_journal.hpp)

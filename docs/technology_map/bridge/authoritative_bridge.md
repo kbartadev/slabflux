@@ -1,7 +1,9 @@
-# SlabFlux Bridge: Authoritative Bridge (`authoritative_bridge.hpp`)
+# SlabFlux Bridge: Authoritative Bridge ([`authoritative_bridge.hpp`](../../../include/slabflux/bridge/authoritative_bridge.hpp))
 
 ## 1. Architectural Overview
-In a clustered High-Availability (HA) environment, the `authoritative_bridge` serves as the absolute arbiter of "truth." It is the boundary layer where non-deterministic external events (e.g., UDP multicast market data) are stamped with an irreversible Logical Sequence Number (LSN) and serialized into the deterministic causal mesh.
+In a clustered High-Availability (HA) environment, the `authoritative_bridge` (`slabflux::bridge`) serves as the primary-node ingress serialization boundary and the absolute arbiter of "truth." In a replicated state machine, synchronously flushing every inbound event to disk (`fsync`) or broadcasting full state snapshots over the network on every tick stalls the ingress thread for milliseconds and saturates NIC bandwidth; conversely, executing business logic before assigning a monotonic sequence number and reserving a journal slot risks non-deterministic ordering and data loss on crash recovery.
+
+`authoritative_bridge` is the boundary layer where non-deterministic external events (e.g., UDP multicast market data) are stamped with an irreversible Logical Sequence Number (LSN) and serialized into the deterministic causal mesh with zero hot-path I/O stalls. On `on_raw_frame()`, it reserves a `durable_journal` slot, stamps the payload with a monotonic `lsn` from `sf_node_ctx`, commits the slot asynchronously, drives the local deterministic `Engine`, and scatters state deltas (rather than full snapshots) through the `Replicator` when `should_broadcast(lsn)` holds.
 
 ## 2. Zero-Stall Serialization
 The bridge is designed to never block the hot-path network ingress, even during heavy NVMe disk writes.
@@ -26,3 +28,12 @@ Instead of requesting a full state snapshot (which saturates network bandwidth),
 ## 4. Replicator Integration
 While the primary engine digests the event locally, the bridge simultaneously hands the serialized `wire_frame_lsn` to the `network_replicator`. 
 The replicator broadcasts the newly sequenced event to all connected passive readers, maintaining exact replica synchronization across the distributed state matrix.
+
+## API & Symbols Reference
+- `on_raw_frame()`
+
+## Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)
+- [`slabflux/core/wire_frame_lsn.hpp`](../../../include/slabflux/core/wire_frame_lsn.hpp)
+- [`slabflux/core/sf_node_ctx.hpp`](../../../include/slabflux/core/sf_node_ctx.hpp)
+- [`slabflux/io/durable_journal.hpp`](../../../include/slabflux/io/durable_journal.hpp)

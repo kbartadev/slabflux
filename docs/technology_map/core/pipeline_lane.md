@@ -1,7 +1,9 @@
-# SlabFlux Core: Pipeline Lane (`pipeline_lane.hpp`)
+# SlabFlux Core: Pipeline Lane ([`pipeline_lane.hpp`](../../../include/slabflux/core/pipeline_lane.hpp))
 
 ## 1. Architectural Overview
-The `pipeline_lane` establishes the isolated, cache-friendly execution boundaries for the TCP Stream Defragmenter and high-level routing matrix. It perfectly maps a protocol parser, connection state registry, and business logic pipeline into a unified, zero-contention execution trace.
+Traditional network servers store connection state in shared hash maps guarded by mutexes (`std::shared_mutex`) and process frames one at a time through dynamic dispatch, causing lock contention, cache misses, and branch mispredictions under high packet rates.
+
+`pipeline_lane<ProtocolParser, ProtocolState, BusinessLogic, InboundEnvelope>` is a thread-pinned execution cell that establishes isolated, cache-friendly execution boundaries for the TCP Stream Defragmenter and high-level routing matrix. It embeds a cache-aligned `session_storage_registry<ProtocolState, 1024>`, a `tcp_stream_defragmenter`, and a `BusinessLogic` target (pairing with `demuxer` and `automation/fused_network_pipeline.hpp`), mapping protocol parsing, per-connection state, and unrolled or AVX2-batched dispatch onto a single contention-free core.
 
 ## 2. Execution Traces
 
@@ -21,3 +23,14 @@ For standard event payloads where vectorization is non-viable or the state requi
 In standard web servers, connection state is stored in global Hash Maps guarded by `std::shared_mutex`. 
 The `pipeline_lane` physically embeds the `session_storage_registry` directly into its own memory layout (`alignas(64)`). 
 Because the lane is pinned to a specific thread via the `hardware_topology`, session storage looks-ups are perfectly lock-free and guarantee 100% L1 Data Cache residency, ensuring zero latency variance during connection handshakes.
+
+## API & Symbols Reference
+- `using DefragmenterType`
+- `using DemuxerType`
+- `core_demuxer()`
+
+## Internal Dependencies
+- [`slabflux/core.hpp`](../../../include/slabflux/core.hpp)
+- [`slabflux/transport/session_context.hpp`](../../../include/slabflux/transport/session_context.hpp)
+- [`slabflux/transport/tcp_stream_defragmenter.hpp`](../../../include/slabflux/transport/tcp_stream_defragmenter.hpp)
+- [`slabflux/core/demuxer.hpp`](../../../include/slabflux/core/demuxer.hpp)

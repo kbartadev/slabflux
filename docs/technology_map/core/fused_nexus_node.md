@@ -1,7 +1,7 @@
-# SlabFlux Core: Fused Nexus Node (`fused_nexus_node.hpp`)
+# SlabFlux Core: Fused Nexus Node ([`fused_nexus_node.hpp`](../../../include/slabflux/core/fused_nexus_node.hpp))
 
 ## 1. Architectural Overview
-The `fused_nexus_node` serves as the ultra-low latency gateway between the Linux kernel's network stack and SlabFlux's deterministic Shared Memory (SHM) frame buffers. By fusing together Multishot Buffer Rings and SQPOLL threads, it completely eradicates context-switch overhead during network ingestion.
+Traditional `epoll()` and `recv()` network loops incur repeated user-kernel context switches, system-call overhead, and kernel-to-user socket buffer copies, preventing deterministic microsecond-scale ingestion under high packet rates. `slabflux::core::fused_nexus_node` serves as SlabFlux's kernel-bypass network ingress gateway between the Linux kernel's network stack and deterministic Shared Memory (SHM) frame buffers. Instantiated by the runtime (`rte::environment`), it composes `net::server_ingress` (`io_uring` with `SQPOLL`), `pinned_allocator_spsc`, and `io_uring_buf_ring` multishot receive (`IORING_OP_RECV_MULTISHOT`) to eradicate context-switch overhead, land arriving network packets directly into pre-allocated `wire_frame` buffers, and dispatch them into downstream `PipelineLogic` (such as `spsc_ring_conduit` or `spsc_conduit`).
 
 ## 2. Zero-Syscall Polling
 Traditional network I/O requires continuous `epoll()` or `recv()` system calls, destroying deterministic cycle budgets.
@@ -17,3 +17,15 @@ Traditional network I/O requires continuous `epoll()` or `recv()` system calls, 
 ## 4. Cooperative Task Routing
 - Utilizes `IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_COOP_TASKRUN` to optimize CPU scheduling.
 - Prevents the kernel from unnecessarily interrupting the hot-path application thread with inter-processor interrupts (IPIs) or POSIX signals.
+
+## API & Symbols Reference
+- `get_full_drop_count()`
+- `get_ring()`
+- `get_ring_fd()`
+- `replenish_rx_buffers()`
+- `arm_multishot_recv()`
+
+## Internal Dependencies
+- [`slabflux/core/pinned_allocator_spsc.hpp`](../../../include/slabflux/core/pinned_allocator_spsc.hpp)
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)
+- [`slabflux/net/server_ingress.hpp`](../../../include/slabflux/net/server_ingress.hpp)

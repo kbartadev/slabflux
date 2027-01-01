@@ -1,14 +1,17 @@
-# Foundation: Hotpatch Bridge (`slabflux/bridge/hotpatch_bridge.hpp`)
+# Foundation: Hotpatch Bridge ([`slabflux/bridge/hotpatch_bridge.hpp`](../../../include/slabflux/bridge/hotpatch_bridge.hpp))
 
-## 1. Architectural Justification
-Restarting a trading node to deploy a new algorithm update incurs minutes of downtime and forfeits initialized TCP sessions. The `hotpatch_bridge` allows the execution of critical logic to be seamlessly rewritten at the silicon instruction level without bringing down the process.
+## 1. Theoretical & Hardware Foundation
+- **Lock-Free Atomic Pointer Publication**: Replacing active business or routing logic in a running low-latency process without stopping worker threads or taking mutexes can be achieved by publishing a pointer to the new immutable/initialized logic instance via an atomic pointer with release-acquire ordering.
+- **Release-Acquire Synchronization**: Storing the new pointer with `std::memory_order_release` guarantees that all initialization writes to the `LogicT` object happen-before the pointer becomes visible. Hot-path readers load the pointer with `std::memory_order_acquire`, observing a fully constructed `LogicT` instance with zero locking overhead.
 
-## 2. Hardware Implementation Directives
-- **Instruction-Level Redirection**: Exploits `mprotect(PROT_READ | PROT_WRITE | PROT_EXEC)` to make the `.text` segment temporarily writable.
-- **Trampoline Injection**: The bridge identifies the entry point of the deprecated function and atomically overwrites the first 5 bytes with an unconditional relative jump (`JMP`) to the memory address of the newly loaded logic block (via `dlopen`).
-- **Execution Fencing**: Executes a cross-core `IPI` (Inter-Processor Interrupt) or a tight `MFENCE` to flush the CPU's Instruction Pipeline, ensuring no thread is executing the half-overwritten instruction.
+## 2. Grounding in Codebase
+- **Header**: [`include/slabflux/bridge/hotpatch_bridge.hpp`](../../../include/slabflux/bridge/hotpatch_bridge.hpp).
+- **Verified Symbols & Invariants**:
+  - `template<typename LogicT> class hotpatch_bridge` in `namespace slabflux::bridge`.
+  - `std::atomic<LogicT*> active_logic_{nullptr}`: Atomic pointer to the currently active logic handler.
+  - `void update_logic(LogicT* new_logic) noexcept`: Atomically swaps the active pointer using `active_logic_.store(new_logic, std::memory_order_release)`.
+  - `template<typename E> inline void execute_current(const E& e) noexcept`: Loads the active pointer with `active_logic_.load(std::memory_order_acquire)` and dispatches `->process(e)`. (Callers must ensure `active_logic_` is non-null before calling `execute_current` and manage lifetime reclamation of previous `LogicT` instances externally.)
 
-## 3. Bibliography & Proofs
-1. **Makarov, A., & SUSE.** (2014). *kpatch: Dynamic Kernel Patching*. (Trampoline injection mechanics).
-2. **Intel Corporation**. *Intel 64 and IA-32 Architectures Software Developer’s Manual, Volume 3A*. (Self-Modifying Code, cross-modifying code, and instruction cache invalidation).
-3. **Corbet, J.** (2014). *Live patching the kernel*. LWN.net.
+## 3. References
+1. **Boehm, H.-J., & Adve, S. V.** (2008). *Foundations of the C++ Concurrency Memory Model*. PLDI. (Release-acquire pointer publication semantics).
+2. **McKenney, P. E.** (2017). *Is Parallel Programming Hard, And, If So, What Can You Do About It?*. kernel.org. (Read-copy-update style pointer publication).

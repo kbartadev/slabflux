@@ -1,9 +1,9 @@
-# SlabFlux Core: Diffusion Conduits (`spatial_diffusion_conduit.hpp`, `ordered_diffusion_conduit.hpp`, `spsc_diffusion_conduit.hpp`)
+# SlabFlux Core: Diffusion Conduits ([`spatial_diffusion_conduit.hpp`](../../../include/slabflux/core/spatial_diffusion_conduit.hpp), [`ordered_diffusion_conduit.hpp`](../../../include/slabflux/core/ordered_diffusion_conduit.hpp), [`spsc_diffusion_conduit.hpp`](../../../include/slabflux/core/spsc_diffusion_conduit.hpp))
 
 ## 1. Architectural Overview
-Traditional lock-free queues (like `mpmc_conduit`) rely on centralized, monotonically increasing atomic counters (`head` and `tail`) to sequence producers and consumers. In extreme many-core environments, these shared counters become a severe bottleneck due to MESI cache-line bouncing (RFO stalls).
+Traditional lock-free queues (like `mpmc_conduit`) rely on centralized, monotonically increasing atomic `head` and `tail` sequence counters to sequence producers and consumers, which in extreme many-core environments become a severe bottleneck due to MESI cache-line bouncing (RFO stalls), while scalar slot-by-slot polling wastes cycles checking individual entries.
 
-The **Diffusion Conduit** family represents a radical departure from traditional queueing theory: it completely abolishes centralized atomic sequence tickets in favor of a 1-byte detached state matrix evaluated natively by SIMD registers.
+The **Diffusion Conduit** family in `slabflux::core` represents a radical departure from traditional queueing theory: it abolishes centralized atomic sequence tickets in favor of a 1-byte `uint8_t` detached state matrix scanned in parallel by AVX2/AVX-512 SIMD registers (`_mm256_cmpeq_epi8`, `_mm256_movemask_epi8`). Within this family, engineers choose `spatial_diffusion_conduit` for unordered maximum-throughput MPMC scatter, `ordered_diffusion_conduit` for macro-FIFO ordering with Head-of-Line bypass, and `spsc_diffusion_conduit` for 1:1 links with zero shared atomics.
 
 ## 2. SIMD Wavefront Sweeping
 Instead of performing an atomic `fetch_add` to claim a slot, threads act like radar arrays scanning a physical grid:
@@ -28,3 +28,20 @@ Instead of performing an atomic `fetch_add` to claim a slot, threads act like ra
 
 ## 4. Hardware SMT Yielding
 When the wavefront identifies zero available slots (`mask == 0`), the threads yield execution ports to their Hyper-Threading siblings via `_mm_pause()` rather than attempting aggressive, bus-locking CAS retries.
+
+## API & Symbols Reference
+- `using value_type`
+- `using value_type_pod`
+- `get_diffused_cursor()`
+- `try_push()`
+- `push()`
+- `try_pop()`
+- `constexpr()`
+- `occupancy()`
+- `approx_size()`
+
+## Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)
+- [`slabflux/platform/os.hpp`](../../../include/slabflux/platform/os.hpp)
+- [`slabflux/core/managed_data.hpp`](../../../include/slabflux/core/managed_data.hpp)
+- [`slabflux/core/scoped_ptr.hpp`](../../../include/slabflux/core/scoped_ptr.hpp)

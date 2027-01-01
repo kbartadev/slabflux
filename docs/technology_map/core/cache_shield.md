@@ -1,22 +1,49 @@
-# SlabFlux Core: Cache Shield (`cache_shield.hpp`, `hot_path_alignment.hpp`)
+# SlabFlux Core: Cache Shield ([`cache_shield.hpp`](../../../include/slabflux/core/cache_shield.hpp), [`hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp))
 
 ## 1. Architectural Overview
-At nanosecond latencies, the physical geometry of C++ structures in memory is more critical than the algorithms operating on them. The `cache_shield` and associated alignment headers enforce strict spatial rules across the entire codebase to protect L1/L2 cache coherency.
+When independent variables or per-thread counters are placed adjacently in memory without explicit size rounding, multiple cores writing to distinct fields that happen to reside on the same 64-byte hardware cache line trigger false sharing—causing continuous MESI cache-line invalidations and severe multi-core throughput degradation.
 
-## 2. False Sharing Eradication
-False Sharing occurs when two independent threads mutate different variables that happen to reside on the same 64-byte hardware cache line, forcing the CPUs to continuously invalidate and re-fetch the data across the QPI/Infinity Fabric.
+`slabflux::core::cache_shield` and `slabflux::core::ArchitectureAligned` in namespace `slabflux::core` enforce automatic cache-line isolation for arbitrary data structures. By wrapping a payload `T`, aligning it to `CacheLineSize` (default 64 bytes), and padding its total footprint to an exact multiple of `CacheLineSize` at compile time, `cache_shield` eliminates false sharing across CPU cores without manual tail-padding arithmetic. As a foundational core primitive with no internal dependencies, it is used across concurrent structures to isolate hot per-core, per-producer, or adjacent concurrently mutated fields.
 
-### `alignas` Enforcement
-The `hot_path_alignment.hpp` header leverages C++20 `std::hardware_constructive_interference_size` (which resolves to 64 bytes on x86-64).
-- All critical synchronization primitives (such as the `head` and `tail` cursors in `spsc_conduit`) are explicitly wrapped in `alignas(64)` padding blocks.
-- The `cache_shield` provides structural template wrappers (`padded_wrapper<T>`) that automatically pad any user-defined domain event to exactly fill or perfectly tile across cache lines.
+## 2. Data Structures, Memory Layout & Alignment
 
-## 3. Spatial Locality Optimization
-For data that *is* read sequentially (like the internal arrays of the `branchless_engine`), the `cache_shield` ensures dense packing without internal gaps.
-- It utilizes `static_assert` chains during compilation to verify that `sizeof(T)` is a multiple of the SIMD vector width (e.g., 32 or 64 bytes).
-- If a developer adds a `bool` flag to a struct that breaks the 64-byte alignment, the build instantly fails with an invariant violation, preventing degraded layout geometries from ever reaching production.
+### `ArchitectureAligned<T, Align = 64>` (Concept)
+```cpp
+template <typename T, size_t Align = 64>
+concept ArchitectureAligned = (sizeof(T) % Align == 0) && (alignof(T) >= Align);
+```
+Requires `T` to have both a byte size that is an exact multiple of `Align` and an alignment of at least `Align` bytes.
 
-## 4. Forced Cache Flushing (`buffer_flush`)
-When crossing persistence boundaries (like appending to the `durable_journal`), the `cache_shield` exposes explicit instructions to manage cache eviction safely.
-- `flush_cache_line(ptr)` executes the `CLWB` (Cache Line Write Back) or `CLFLUSHOPT` hardware intrinsics.
-- This asynchronously flushes the specific cache line to main memory/NVMe without forcefully evicting it from the L1 cache, maintaining peak performance for subsequent reads.
+### `cache_shield<T, CacheLineSize = 64>`
+Declared as `template<typename T, size_t CacheLineSize = 64> struct alignas(CacheLineSize) cache_shield`.
+
+| Member | Type | Visibility | Description |
+| :--- | :--- | :--- | :--- |
+| `data` | `T` | `public` | Wrapped payload instance. |
+| `shielded_size` | `static constexpr size_t` | `private` | `((sizeof(T) + CacheLineSize - 1) / CacheLineSize) * CacheLineSize`. |
+| `tail_padding_` | `std::byte[shielded_size - sizeof(T)]` | `private` | Tail padding bytes ensuring `sizeof(cache_shield<T, CacheLineSize>) == shielded_size`. |
+
+### Compile-Time Constraints (`static_assert`)
+- `static_assert(ArchitectureAligned<cache_shield<size_t>>);` validates that `cache_shield` satisfies the `ArchitectureAligned` contract at compile time.
+- Note: When `sizeof(T)` is already an exact multiple of `CacheLineSize`, `shielded_size - sizeof(T)` evaluates to `0`, which relies on compiler support for zero-length arrays (`std::byte[0]`) or non-exact-multiple `T` sizes.
+
+## 3. Algorithms, Concurrency & Invariants
+- **False Sharing Prevention**: Aligning each wrapped object to `CacheLineSize` (64 bytes on x86-64) and rounding its total size up to `shielded_size` guarantees that adjacent instances or neighboring struct members do not share a hardware cache line, preventing MESI invalidation traffic across cores.
+- **Zero Runtime Overhead**: All sizing and alignment calculations are evaluated at compile time; accessing `shield.data` incurs zero indirection.
+
+## 4. Public API & Signatures
+
+```cpp
+namespace slabflux::core {
+    template <typename T, size_t Align = 64>
+    concept ArchitectureAligned = (sizeof(T) % Align == 0) && (alignof(T) >= Align);
+
+    template<typename T, size_t CacheLineSize = 64>
+    struct alignas(CacheLineSize) cache_shield {
+        T data;
+    };
+}
+```
+
+## 5. Internal Dependencies
+None. (Includes only standard headers `<cstddef>` and `<concepts>`.)

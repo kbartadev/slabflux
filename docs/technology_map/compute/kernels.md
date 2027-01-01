@@ -1,18 +1,49 @@
-# SlabFlux Compute: Execution Kernels (`kernels.hpp`)
+# SlabFlux Compute: Execution Kernels ([`kernels.hpp`](../../../include/slabflux/compute/kernels.hpp))
+
+## Background & Purpose
+- **Why It Exists (The Problem):** Chaining separate compute functions or virtual operators forces intermediate vector results to spill to L1/stack memory between stages and prevents the compiler from flattening multi-step math into a single register-resident instruction stream.
+- **What It Is For & Where It Fits:** `slabflux::compute::kernels` defines `SLAB_FORCE_INLINE` compute functors (`fused_exponential_decay`, `rectified_linear_unit`) and the compile-time `execution_graph<Ops...>` fold composer, dispatching across AVX-512 (`sizeof(VecT) == 64`), AVX2 (`sizeof(VecT) == 32`), and scalar `float`. It is consumed by `vector_lane_engine` (`vector_lane_engine.hpp`) to fuse multi-stage math pipelines in registers.
 
 ## 1. Architectural Overview
-The `kernels.hpp` module houses the metaprogrammed mathematical primitives for the `vector_lane_engine`. It enables the C++ compiler to fuse multi-step AI calculations (e.g., Matrix Multiplication -> ReLU -> Decay) into a singular, flattened CPU instruction stream.
+`slabflux::compute::kernels` houses metaprogrammed mathematical primitives and compile-time graph composition for the `vector_lane_engine`. It enables the C++ compiler to fuse multi-step calculations (such as ReLU and exponential decay) into a singular, flattened CPU instruction stream without intermediate memory stores.
 
-## 2. Compile-Time Graph Fusion
-Standard mathematical libraries execute step-by-step: load array, multiply, store array, load array, add, store array. This thrashes the L1 data cache and wastes clock cycles on memory access.
-- The `execution_graph<...Ops>` evaluates the sequence of operations at compile time using SFINAE and Typelist expansion.
-- It nests the operations sequentially, allowing the C++ compiler to emit Fused Multiply-Add (`_mm512_fmadd_ps`) instructions.
-- The data never leaves the 512-bit ZMM CPU registers until the entire mathematical topology is resolved, achieving ultimate hardware efficiency.
+- **Namespace**: `slabflux::compute::kernels`
+- **Execution & Memory Model**: Pure register-resident arithmetic (`SLAB_FORCE_INLINE`). Operations are parameterized by vector width `VecT` (`sizeof(VecT) == 64` for AVX-512 `__m512`, `sizeof(VecT) == 32` for AVX2 `__m256`, or scalar `float` fallback), keeping intermediate results in vector/GPR registers across composed graph nodes.
 
-## 3. Zero-Branch Thresholds
-AI models frequently rely on activation functions like ReLU (Rectified Linear Unit), which conceptually require branching (`if x < 0 then 0`).
-- The `relu_op` kernel avoids this branch entirely by using AVX-512 `_mm512_max_ps(v, _mm512_setzero_ps())`.
-- This guarantees that all parallel vectors execute in the exact same number of cycles, regardless of the input data values.
+## 2. Data Structures, Memory Layout & Alignment
+- `struct fused_exponential_decay` — Stateless kernel functor computing exponential decay via hardware FMA.
+- `struct rectified_linear_unit` — Stateless kernel functor computing branchless ReLU (`max(0, m_tau + v_input)`).
+- **Graph Logic Identity Tags**:
+  - `struct exponential_decay_op {}`
+  - `struct relu_op {}`
+- `template<typename Op> struct execution_node` — Metaprogrammed execution node dispatching on `std::same_as<Op, ...>` and `sizeof(VecT)`.
+- `template<typename... Ops> struct execution_graph` — Variadic typelist composer that sequentially folds `execution_node<Ops>::process(res, i, p)` over `Ops...`.
 
-## 4. Hardware Sizing
-The kernels are template-bound to the hardware width (`__m512`, `__m256`, or scalar `float`). This allows the exact same code to compile for ultra-dense server processors or lightweight embedded IoT edge devices without altering the business logic.
+## 3. Algorithms, Concurrency & Invariants
+- **Compile-Time Graph Fusion (`execution_graph<Ops...>`)**:
+  - Initializes `VecT res = m` and uses a C++17 fold expression `((res = execution_node<Ops>::process(res, i, p)), ...);` so data remains in registers across all stages before returning to the caller.
+- **Hardware-Width Dispatch (`if constexpr (sizeof(VecT) == ...)`)**:
+  - **Exponential Decay (`fused_exponential_decay` / `exponential_decay_op`)**: Computes `M_new = m_tau * (1.0f - v_param) + (v_input * v_param)`.
+    - `sizeof(VecT) == 32` (AVX2): `_mm256_fmadd_ps(m_tau, _mm256_sub_ps(_mm256_set1_ps(1.0f), v_param), _mm256_mul_ps(v_input, v_param))`.
+    - `sizeof(VecT) == 64` (AVX-512): `_mm512_fmadd_ps(...)` when `__AVX512F__` is defined; otherwise returns `m_tau` / `state` unchanged.
+    - Scalar fallback: `m_tau * (1.0f - v_param) + (v_input * v_param)`.
+  - **Zero-Branch ReLU (`rectified_linear_unit` / `relu_op`)**: Computes `max(0, state + input)` without conditional branches.
+    - `sizeof(VecT) == 32` (AVX2): `_mm256_max_ps(_mm256_setzero_ps(), _mm256_add_ps(m_tau, v_input))`.
+    - `sizeof(VecT) == 64` (AVX-512): `_mm512_max_ps(_mm512_setzero_ps(), _mm512_add_ps(m_tau, v_input))` when `__AVX512F__` is defined; otherwise returns `m_tau` / `state` unchanged.
+    - Scalar fallback: `(m_tau + v_input) > 0.0f ? (m_tau + v_input) : 0.0f`.
+  - Unknown `Op` types in `execution_node<Op>::process` return `state` unchanged.
+
+## 4. Public API & Signatures
+- `struct fused_exponential_decay`
+  - `template <typename VecT> static SLAB_FORCE_INLINE VecT compute(VecT m_tau, VecT v_input, VecT v_param) noexcept`
+- `struct rectified_linear_unit`
+  - `template <typename VecT> static SLAB_FORCE_INLINE VecT compute(VecT m_tau, VecT v_input, VecT) noexcept`
+- `struct exponential_decay_op {}`
+- `struct relu_op {}`
+- `template<typename Op> struct execution_node`
+  - `template<typename VecT> static SLAB_FORCE_INLINE VecT process(VecT state, VecT input, VecT param) noexcept`
+- `template<typename... Ops> struct execution_graph`
+  - `template<typename VecT> static SLAB_FORCE_INLINE VecT compute(VecT m, VecT i, VecT p) noexcept`
+
+## 5. Internal Dependencies
+- [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

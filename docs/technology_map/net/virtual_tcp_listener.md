@@ -1,9 +1,9 @@
-# SlabFlux Net: Virtual TCP Listener (`virtual_tcp_listener.hpp`)
+# SlabFlux Net: Virtual TCP Listener ([`virtual_tcp_listener.hpp`](../../../include/slabflux/net/virtual_tcp_listener.hpp))
 
 ## 1. Architectural Overview
-In standard POSIX networking, `accept()` is a blocking system call. Even in non-blocking event loops (`epoll`), the application must context-switch into the kernel to fetch the newly established socket file descriptor.
+In standard POSIX networking, passive open (`listen`/`accept`) relies on kernel-managed SYN/accept queues and requires a blocking or `epoll`-driven system call to retrieve each newly established socket file descriptor, breaking zero-syscall determinism and introducing kernel-to-user-space context switches.
 
-The `virtual_tcp_listener` provides passive open semantics entirely in user-space, maintaining the strict zero-syscall invariants of the SlabFlux execution manifold.
+`virtual_tcp_listener` implements passive open semantics entirely in user-space via a wait-free `spsc_ring_conduit<uint32_t>` backlog queue, maintaining the strict zero-syscall invariants of the SlabFlux execution manifold. When `tcp_gateway` and `tcp_flow_engine` complete the 3-way handshake and transition a connection to `PHASE_ESTABLISHED`, `tcp_gateway` enqueues the `connection_id`; application polling calls `listener.accept()` to wrap the pre-allocated `tcp_transmission_control_block` in a `virtual_tcp_socket` in O(1) time with zero heap allocations.
 
 ## 2. The Wait-Free Backlog Queue
 Instead of kernel-managed socket queues, the `virtual_tcp_listener` utilizes a `slabflux::core::spsc_ring_conduit<uint32_t>`.
@@ -31,3 +31,10 @@ Because this relies on the lock-free conduit, `accept()` never blocks, never sle
 When `accept()` returns a valid `virtual_tcp_socket`, it does not allocate memory for a new connection state. It simply wraps a pointer to the statically pre-allocated `tcp_transmission_control_block` residing in the `tcp_gateway`'s spatial hash matrix (`tcbs_[id & 1023]`). 
 
 This ensures that scaling from 1 to 10,000 concurrent connections requires exactly zero heap allocations.
+
+## API & Symbols Reference
+- `enqueue_established()`
+
+## Internal Dependencies
+- [`slabflux/core/spsc_ring_conduit.hpp`](../../../include/slabflux/core/spsc_ring_conduit.hpp)
+- [`slabflux/net/virtual_tcp_socket.hpp`](../../../include/slabflux/net/virtual_tcp_socket.hpp)

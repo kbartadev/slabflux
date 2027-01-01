@@ -1,16 +1,25 @@
-# Foundation: Systolic Spatial Dataflow Substrate (`slabflux/hw/evaluating_cell.hpp`)
+# Foundation: Systolic Spatial Dataflow Substrate ([`slabflux/hw/evaluating_cell.hpp`](../../../include/slabflux/hw/evaluating_cell.hpp))
 
-## 1. Architectural Justification
-Standard Single Instruction, Multiple Threads (SIMT) architectures suffer from warp-divergence, instruction fetch latency, and synchronization overhead (barriers, CAS loops). The `evaluating_cell` discards the Von Neumann fetch-decode-execute cycle entirely on the GPU. It models the GPU as a static, data-driven spatial graph (a Systolic Array), where computation is triggered solely by the arrival of synchronized data via physical memory state transitions. This guarantees 100% ALU utilization without warp-divergence or command queue overhead.
+## 1. Theoretical & Hardware Foundation
+`evaluating_cell` implements a persistent, data-driven spatial evaluation loop in GPU VRAM rather than launching per-operation kernels:
 
-## 2. Hardware Implementation Directives
-- **Zero-Abstraction Atomics:** The C++20 `<atomic>` abstractions (e.g., `std::atomic_ref`) frequently degrade into heavy register pressure or global locks on PTX/AMDGCN target compilers. The implementation strips this down to compiler intrinsics (`__atomic_load_n` / `__atomic_store_n`), ensuring compilation to optimal `LD.CG`/`ST.CG` (NVIDIA) or `global_load`/`global_store` (AMD) instructions.
-- **L2 Cache Sector Alignment:** The `spatial_register` is strictly sized to 128 bytes (`alignas(128)`), tiling perfectly into modern GPU L2 cache sectors. This mathematically eliminates False Sharing and Read-For-Ownership (RFO) invalidation storms on the internal VRAM bus.
-- **Monotonic Phase Matching:** Replaces traditional locking and Compare-And-Swap (CAS) spinning with a unidirectional, wrap-around phase tag sequence (`expected_phase_ = (expected_phase_ + 1) & 0xFF`), ensuring wait-free and ABA-proof synchronization at O(1) latency.
-- **Hardware-Specific VRAM Throttling:** During idle polling, the instruction pipeline is deliberately stalled using `asm volatile("nanosleep.u32 32;" ::: "memory")` for NVPTX or `s_sleep 1` for AMDGCN. This yields the hardware thread, preventing the ALU from saturating the memory controller with speculative reads and preserving bandwidth for active lanes.
+- **128-Byte GPU L2 Cache Sector Alignment**: Modern GPU L2 cache sectors are 128 bytes wide. Aligning and sizing each `spatial_register` to exactly 128 bytes (`GPU_CACHE_SECTOR_SIZE = 128`) isolates producer/consumer cells to distinct cache sectors, preventing false sharing and unnecessary coherence traffic across VRAM.
+- **Zero-Abstraction Acquire/Release Intrinsics**: Using compiler builtins (`__atomic_load_n(..., __ATOMIC_ACQUIRE)` and `__atomic_store_n(..., __ATOMIC_RELEASE)`) avoids `std::atomic_ref` abstraction overhead on GPU targets (NVPTX/AMDGCN), with a `volatile` + compiler-barrier (`asm volatile("":::"memory")`) fallback for non-GCC/Clang toolchains.
+- **Wait-Free Monotonic Phase Tagging**: Input readiness (`input_a_->phase_tag == expected_phase_ && input_b_->phase_tag == expected_phase_`) and output publication (`output_->phase_tag = expected_phase_`) use an 8-bit wrap-around sequence (`1..254`), reserving `0` and `PHASE_KILL` (`0xFF`) so neither state is used as a data phase.
+- **Idle-Poll Memory Bus Throttling**: When inputs are not yet ready, the loop yields the hardware thread using target-specific sleep instructions (`nanosleep.u32 32;` on `__NVPTX__`, `s_sleep 1` on `__AMDGCN__`) to avoid saturating the VRAM memory controller with speculative polling reads.
 
-## 3. Bibliography & Proofs
-1. **Kung, H.T.** (1982). *Why Systolic Architectures?* IEEE Computer. (Foundational principles of data-driven spatial compute graphs, hardware-mapped topology, and unidirectional state transitions).
-2. **Dennis, J.B.** (1980). *Data Flow Supercomputers*. IEEE Computer. (Execution models triggered exclusively by data arrival, bypassing global program counters and structural scheduling).
-3. **NVIDIA Corporation**. *PTX ISA Version 8.x*. (Details on `nanosleep.u32` instruction behavior, `LD.CG` cache-global modifiers, and PTX memory consistency models).
-4. **AMD Corporation**. *AMD Instinct CDNA Architecture Reference Manual*. (Details on `s_sleep` scheduling delays, wave-front memory wait-states, and global load alignment bounds).
+## 2. Grounding in Codebase
+- **Header**: [`include/slabflux/hw/evaluating_cell.hpp`](../../../include/slabflux/hw/evaluating_cell.hpp)
+- **Namespace**: `slabflux::hw`
+- **Verified Symbols & Invariants**:
+  - `PHASE_KILL = 0xFF`: Sentinel phase tag for clean shutdown of the evaluation loop.
+  - `GPU_CACHE_SECTOR_SIZE = 128`: Sector alignment constant.
+  - `struct alignas(GPU_CACHE_SECTOR_SIZE) spatial_register`: 128-byte cell (`static_assert(sizeof(spatial_register) == GPU_CACHE_SECTOR_SIZE)`) containing `float payload_matrix[30]` (120 bytes), `uint32_t diagnostic_hash` (4 bytes), and `uint32_t phase_tag` (4 bytes).
+  - `template <typename MathFunctor> class evaluating_cell`:
+    - `continuous_evaluation_loop() noexcept`: Polls `input_a_->phase_tag` and `input_b_->phase_tag` with acquire semantics; exits if either equals `PHASE_KILL`. When both match `expected_phase_`, invokes `MathFunctor::compute(input_a_->payload_matrix, input_b_->payload_matrix, output_->payload_matrix)`, writes `diagnostic_hash = expected_phase_ ^ 0xCAFEBABE`, publishes `output_->phase_tag` with release semantics, and increments `expected_phase_` modulo 256 (skipping `0` and `PHASE_KILL`). Otherwise executes architecture-specific idle throttling.
+
+## 3. References
+1. **Kung, H. T.** (1982). *Why Systolic Architectures?* IEEE Computer.
+2. **Dennis, J. B.** (1980). *Data Flow Supercomputers*. IEEE Computer.
+3. **NVIDIA Corporation**. *PTX ISA Reference* (`nanosleep.u32`).
+4. **AMD Corporation**. *AMD Instinct CDNA Architecture Reference Manual* (`s_sleep`).
