@@ -111,11 +111,12 @@ public:
         const uint64_t now = __rdtsc();
         uint64_t& last_sent = buffer_.last_sent(req.missing_lsn);
 
-        // Mathematical Jitter Adaptation: scales squelch by distance to prevent burst-collapse
+        // Mathematical Jitter Adaptation: bounded shift prevents uint64_t overflow on stale LSNs
         const uint64_t LSN_distance = context_.horizon() - req.missing_lsn;
-        const uint64_t adaptive_squelch = dynamic_squelch_cycles_ + (LSN_distance << 8);
+        const uint64_t clamped_dist = (LSN_distance > (1ULL << 40)) ? (1ULL << 40) : LSN_distance;
+        const uint64_t adaptive_squelch = dynamic_squelch_cycles_ + (clamped_dist << 8);
 
-        if (SL_EXPECT_FALSE(now - last_sent < adaptive_squelch)) {
+        if (SL_EXPECT_FALSE(now >= last_sent && now - last_sent < adaptive_squelch)) {
 #if defined(__CLDEMOTE__)
             _mm_cldemote(&last_sent);
 #else

@@ -102,9 +102,10 @@ public:
         uint64_t existing = slot.published_lsn.load(std::memory_order_relaxed);
         if (SL_EXPECT_FALSE(frame.sequence_id < existing && existing != 0xFFFFFFFFFFFFFFFF)) return;
 
-        // Seqlock: Mark slot as BUSY before writing to prevent torn reads 
-        // of larger FrameTypes by the asynchronous NACK thread.
-        slot.published_lsn.store(BUSY_SENTINEL, std::memory_order_release);
+        // Seqlock: Mark slot as BUSY with an explicit release fence before writing
+        // to prevent compiler/CPU reordering that could expose torn reads to NACK readers.
+        slot.published_lsn.store(BUSY_SENTINEL, std::memory_order_relaxed);
+        std::atomic_thread_fence(std::memory_order_release);
         
         // 2. Perform the copy (potentially non-atomic for large frames)
         slot.frame = frame;
@@ -124,7 +125,8 @@ public:
         uint64_t v1 = slot.published_lsn.load(std::memory_order_acquire);
         if (v1 == lsn) [[likely]] {
             const FrameType* ptr = &slot.frame;
-            // Double-check to ensure no wrap-around occurred during the pointer generation
+            // Acquire fence ensures payload reads complete before validating v2.
+            std::atomic_thread_fence(std::memory_order_acquire);
             uint64_t v2 = slot.published_lsn.load(std::memory_order_acquire);
             if (SL_EXPECT_TRUE(v1 == v2)) {
                 return ptr;

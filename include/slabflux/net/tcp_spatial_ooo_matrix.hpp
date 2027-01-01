@@ -205,9 +205,9 @@ namespace slabflux::net {
                 if (end_bit > 0 && (presence_mask[end_word] & ((1ULL << end_bit) - 1)) != 0) return false;
             }
 
-            // CRITICAL FIX: Axiom 36 - Wrapped segment overlap verification
+            // CRITICAL FIX: Axiom 36 - Wrapped segment overlap verification (bounded to WINDOW_SIZE)
             if (SL_EXPECT_FALSE(logical_len > safe_len)) {
-                uint32_t rem_len = logical_len - safe_len;
+                uint32_t rem_len = std::min(logical_len - safe_len, WINDOW_SIZE);
                 uint32_t rem_end_word = rem_len / 64;
                 uint32_t rem_end_bit = rem_len % 64;
                 for (uint32_t i = 0; i < rem_end_word; ++i) {
@@ -261,7 +261,7 @@ namespace slabflux::net {
             }
 
             if (SL_EXPECT_FALSE(logical_len > safe_len)) {
-                uint32_t rem_len = logical_len - safe_len;
+                uint32_t rem_len = std::min(logical_len - safe_len, WINDOW_SIZE);
                 uint32_t rem_end_word = rem_len / 64;
                 uint32_t rem_end_bit = rem_len % 64;
                 for (uint32_t i = 0; i < rem_end_word; ++i) {
@@ -325,9 +325,9 @@ namespace slabflux::net {
                             }
                         }
 
-                        // CRITICAL FIX: Axiom 36 - Isomorphic Ghost Coordinates in Matrix Extraction
+                        // CRITICAL FIX: Axiom 36 - Isomorphic Ghost Coordinates in Matrix Extraction (bounded)
                         if (SL_EXPECT_FALSE(logical_len > safe_len)) {
-                            uint32_t rem_len = logical_len - safe_len;
+                            uint32_t rem_len = std::min(logical_len - safe_len, WINDOW_SIZE);
                             uint32_t rem_end_word = rem_len / 64;
                             uint32_t rem_end_bit = rem_len % 64;
                             for (uint32_t j = 0; j < rem_end_word; ++j) {
