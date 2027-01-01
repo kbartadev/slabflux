@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 #include <bit>
 #include <x86intrin.h>
 #include <array>
@@ -102,7 +103,7 @@ namespace slabflux::net {
     }&& std::is_trivially_copyable_v<T>;
 
     template <typename T>
-    struct alignas(std::hardware_constructive_interference_size) wire_frame {
+    struct alignas(slabflux::core::CACHE_LINE_SIZE) wire_frame {
         uint32_t type_id;
         std::array<std::byte, sizeof(T)> payload;
     };
@@ -127,7 +128,7 @@ namespace slabflux::net {
     };
 
     template <ConduitEvent T, size_t Capacity = 1024>
-    class alignas(std::hardware_constructive_interference_size) network_conduit_socket {
+    class alignas(slabflux::core::CACHE_LINE_SIZE) network_conduit_socket {
     private:
         static_assert((Capacity& (Capacity - 1)) == 0, "Capacity must be a power of 2.");
         static constexpr size_t MASK = Capacity - 1;
@@ -137,18 +138,18 @@ namespace slabflux::net {
         os_socket_t sock_fd_{ INVALID_SOCKET };
 
         // Atomic flag, since both push() (Producer) and poll_* (Consumer) read/write it
-        alignas(std::hardware_constructive_interference_size) std::atomic<bool> is_dead_{ true };
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<bool> is_dead_{ true };
 
         // ---------------------------------------------------------
         // TX Ring (Producer: Local Pipeline / Consumer: OS Socket)
         // ---------------------------------------------------------
-        alignas(std::hardware_constructive_interference_size) std::unique_ptr<wire_frame<T>[]> tx_ring_{new wire_frame<T>[Capacity]};
-        alignas(std::hardware_constructive_interference_size) std::atomic<size_t> tx_head_{ 0 };
-        alignas(std::hardware_constructive_interference_size) std::atomic<size_t> tx_tail_{ 0 };
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::unique_ptr<wire_frame<T>[]> tx_ring_{new wire_frame<T>[Capacity]};
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<size_t> tx_head_{ 0 };
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<size_t> tx_tail_{ 0 };
 
         // Ring-Buffer Instruction Interleaving & Shadow Caching
-        alignas(std::hardware_constructive_interference_size) size_t cached_tx_tail_{ 0 }; // Producer-exclusive shadow register
-        alignas(std::hardware_constructive_interference_size) size_t cached_tx_head_{ 0 }; // Consumer-exclusive shadow register
+        alignas(slabflux::core::CACHE_LINE_SIZE) size_t cached_tx_tail_{ 0 }; // Producer-exclusive shadow register
+        alignas(slabflux::core::CACHE_LINE_SIZE) size_t cached_tx_head_{ 0 }; // Consumer-exclusive shadow register
 
         // 1. Partial Send State (Only the poll thread reads/writes this; no atomics needed)
         size_t tx_inflight_offset_{ 0 };
@@ -156,7 +157,7 @@ namespace slabflux::net {
         // ---------------------------------------------------------
         // RX State (Consumer: OS Socket / Producer: Local Domain)
         // ---------------------------------------------------------
-        alignas(std::hardware_constructive_interference_size) std::unique_ptr<char[]> rx_buffer_{new char[FRAME_SIZE * 2]};
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::unique_ptr<char[]> rx_buffer_{new char[FRAME_SIZE * 2]};
         size_t rx_cursor_{ 0 };
 
     public:
@@ -354,7 +355,7 @@ namespace slabflux::net {
      * @details O(1) complexity, 0ns syscall overhead.
      */
     template <ConduitEvent T, size_t Capacity>
-    class alignas(std::hardware_constructive_interference_size) network_conduit_uring {
+    class alignas(slabflux::core::CACHE_LINE_SIZE) network_conduit_uring {
         static_assert((Capacity& (Capacity - 1)) == 0, "Capacity must be power of 2");
         static constexpr size_t MASK = Capacity - 1;
 
@@ -363,7 +364,7 @@ namespace slabflux::net {
         std::atomic<bool> is_dead_{ true };
 
         // TX Tracking: tracking "in-flight" packets residing in the kernel
-        alignas(std::hardware_constructive_interference_size) std::array<T*, Capacity> tx_inflight_;
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::array<T*, Capacity> tx_inflight_;
         
         // CRITICAL FIX: io_uring Out-Of-Order Array Overwrite (UAF / RCE)
         // Replaces sqe_tail index wrapping with an O(1) free-list to guarantee slot isolation.

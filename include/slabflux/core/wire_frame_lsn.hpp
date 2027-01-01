@@ -74,7 +74,7 @@ namespace slabflux::core {
      * @tparam T The trivially copyable payload type.
      */
     template<typename T>
-    struct alignas(std::hardware_constructive_interference_size) wire_frame_lsn {
+    struct alignas(slabflux::core::CACHE_LINE_SIZE) wire_frame_lsn {
         static_assert(std::is_trivially_copyable_v<T>, "Payload must be strictly mechanical/POD");
 
         uint32_t cluster_id;     // Replaces legacy magic number with robust routing ID

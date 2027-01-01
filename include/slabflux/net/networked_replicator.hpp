@@ -55,6 +55,7 @@
  */
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 #include <vector>
 #include <array>
 #include <atomic>
@@ -72,12 +73,12 @@ namespace slabflux::net {
      * @details Utilizes a versioned coordination gate [32-bit Epoch | 32-bit Horizon] 
      * instead of textbook Term/VotedFor variables.
      */
-    struct alignas(std::hardware_constructive_interference_size) quorum_matrix {
+    struct alignas(slabflux::core::CACHE_LINE_SIZE) quorum_matrix {
         // [32-bit Generation Epoch | 32-bit Sanctified Horizon]
-        alignas(std::hardware_constructive_interference_size) std::atomic<uint64_t> coordination_gate{0};
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<uint64_t> coordination_gate{0};
         
         // Participation bitmask for wait-free quorum verification
-        alignas(std::hardware_constructive_interference_size) std::atomic<uint64_t> consensus_bitmask{0};
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<uint64_t> consensus_bitmask{0};
     };
 
     /**
@@ -85,8 +86,8 @@ namespace slabflux::net {
      * @details Performance integrity. Every replica receives the exact same bitstream.
      */
     template<typename Payload>
-    class alignas(std::hardware_constructive_interference_size) networked_replicator {
-        struct alignas(std::hardware_constructive_interference_size) peer_link {
+    class alignas(slabflux::core::CACHE_LINE_SIZE) networked_replicator {
+        struct alignas(slabflux::core::CACHE_LINE_SIZE) peer_link {
             int fd{ -1 };
             uint64_t matched_lsn{ 0 };
         };

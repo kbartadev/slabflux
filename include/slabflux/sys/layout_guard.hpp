@@ -58,6 +58,7 @@
  */
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 
 #include <cstdint>
 #include <stdexcept>
@@ -99,7 +100,7 @@ namespace slabflux::sys {
             fnv1a_64(type_name) 
             ^ (static_cast<uint64_t>(sizeof(T)) << 32) 
             ^ (static_cast<uint64_t>(alignof(T)) << 16)
-            ^ (static_cast<uint64_t>(std::hardware_constructive_interference_size) << 48)
+            ^ (static_cast<uint64_t>(slabflux::core::CACHE_LINE_SIZE) << 48)
             ^ (std::endian::native == std::endian::little ? 0x00000000011771EULL : 0x000000000000B16ULL);
 
         static void verify(uint64_t stored_signature) {

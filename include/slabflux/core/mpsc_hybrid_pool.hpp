@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 
 #include <immintrin.h> // For _mm_pause
 #include "slabflux/core/wire_frame_lsn.hpp" // For T if it's a wire_frame_lsn
@@ -164,12 +165,12 @@ namespace slabflux::core {
         static_assert((Capacity & (Capacity - 1)) == 0, "Capacity must be power of 2");
 
         struct node {
-            alignas(std::hardware_constructive_interference_size) T data;
+            alignas(slabflux::core::CACHE_LINE_SIZE) T data;
             uint32_t next;
         };
 
         node* nodes_;
-        alignas(std::hardware_constructive_interference_size) std::atomic<uint64_t> head_{0};
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<uint64_t> head_{0};
         
         // Wait-free intrusive MPSC return stack to prevent capacity overwrites
         alignas(64) std::atomic<uint64_t> return_head_{0xFFFFFFFF};

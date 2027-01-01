@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 
 #include "../core.hpp"
 #include <atomic>
@@ -92,8 +93,8 @@ namespace slabflux::cluster {
 
         // Hardware-fused Hybrid Logical Clock (HLC)
         // Embeds the physical CPU cycle counter directly into the causal timeline.
-        alignas(std::hardware_constructive_interference_size) std::atomic<uint64_t> last_tsc_{ 0 };
-        alignas(std::hardware_constructive_interference_size) std::atomic<uint32_t> logical_seq_{ 0 };
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<uint64_t> last_tsc_{ 0 };
+        alignas(slabflux::core::CACHE_LINE_SIZE) std::atomic<uint32_t> logical_seq_{ 0 };
 
     public:
         void bind_peer(uint16_t peer_id, ConduitType& tx_pipe) noexcept {

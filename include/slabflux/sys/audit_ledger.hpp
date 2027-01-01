@@ -77,7 +77,7 @@ namespace slabflux::sys {
      * @brief Audit record - 128 byte strictly cache-aligned layout.
      * @details Replaces naive 136b layouts to perfectly map across 2 cache lines. 
      */
-    struct alignas(std::hardware_constructive_interference_size) audit_entry {
+    struct alignas(slabflux::core::CACHE_LINE_SIZE) audit_entry {
         uint64_t lsn;
         uint64_t error_code;
         uint64_t health_signature;

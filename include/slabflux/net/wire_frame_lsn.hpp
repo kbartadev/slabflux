@@ -52,6 +52,7 @@
  * ============================================================================*/
 
 #pragma once
+#include "slabflux/core/hot_path_alignment.hpp"
 #include <cstdint>
 #include <new>
 #include <type_traits>
@@ -79,7 +80,7 @@ namespace slabflux::net {
  * @tparam Payload The type of the payload (must be trivially copyable).
  */
 template <typename Payload>
-struct alignas(std::hardware_constructive_interference_size) wire_frame_lsn {
+struct alignas(slabflux::core::CACHE_LINE_SIZE) wire_frame_lsn {
     static_assert(std::is_trivially_copyable_v<Payload>, "Payload must be trivially copyable for zero-copy transport.");
     static_assert(std::is_standard_layout_v<Payload>, "Payload must have standard layout for binary stability.");
 
