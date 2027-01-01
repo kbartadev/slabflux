@@ -297,53 +297,50 @@ namespace slabflux::core {
                 size_t chunk_avail = Capacity - physical_idx;
                 size_t attempt = std::min({max_count - pushed, chunk_avail, (size_t)32});
 
-                if (attempt >= 8 && constexpr (std::is_trivially_copyable_v<T> && sizeof(T) == 8)) {
-                    // SIMD Front-Wave Validation
-                    __m256i v_states = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&meta_[physical_idx]));
-                    uint32_t mask = _mm256_movemask_epi8(_mm256_cmpeq_epi8(v_states, v_empty));
-                    
-                    // countr_one mathematically guarantees that we only write to slots that are 
-                    // strictly sequential, preventing fragmentation loops entirely.
-                    uint32_t contiguous = std::countr_one(mask);
-                    size_t batch = std::min(attempt, static_cast<size_t>(contiguous));
-
-                    if (batch == 0) break;
-
-                    size_t j = 0;
-                    #if defined(__AVX512F__)
-                    for (; j + 8 <= batch; j += 8) {
-                        _mm512_storeu_si512(&data_[physical_idx + j], _mm512_loadu_si512(&in_batch[pushed + j]));
-                    }
-                    #elif defined(__AVX2__)
-                    for (; j + 4 <= batch; j += 4) {
-                        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&data_[physical_idx + j]), 
-                                            _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&in_batch[pushed + j])));
-                    }
-                    #endif
-                    for (; j < batch; ++j) data_[physical_idx + j] = in_batch[pushed + j];
-
-                    std::atomic_thread_fence(std::memory_order_release); // Payload visibility barrier
-
-                    if (batch == 32) {
-                        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&meta_[physical_idx]), v_ready);
-                    } else {
-                        for (size_t k = 0; k < batch; ++k) meta_[physical_idx + k].store(STATE_READY, std::memory_order_relaxed);
-                    }
-
-                    ingress_cursor_ += batch;
-                    pushed += batch;
-
-                    if (batch < attempt) break; 
-                } else {
-                    // Scalar Fallback
+                auto scalar_push = [&]() noexcept -> bool {
                     if (meta_[physical_idx].load(std::memory_order_acquire) == STATE_EMPTY) {
                         data_[physical_idx] = in_batch[pushed];
                         meta_[physical_idx].store(STATE_READY, std::memory_order_release);
                         ingress_cursor_++;
                         pushed++;
-                    } else {
+                        return true;
+                    }
+                    return false;
+                };
+                if constexpr (std::is_trivially_copyable_v<T> && sizeof(T) == 8) {
+                    if (attempt >= 8) {
+                        // SIMD Front-Wave Validation
+                        __m256i v_states = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&meta_[physical_idx]));
+                        uint32_t mask = _mm256_movemask_epi8(_mm256_cmpeq_epi8(v_states, v_empty));
+                        uint32_t contiguous = std::countr_one(mask);
+                        size_t batch = std::min(attempt, static_cast<size_t>(contiguous));
+                        if (batch == 0) break;
+                        size_t j = 0;
+                        #if defined(__AVX512F__)
+                        for (; j + 8 <= batch; j += 8) {
+                            _mm512_storeu_si512(&data_[physical_idx + j], _mm512_loadu_si512(&in_batch[pushed + j]));
+                        }
+                        #elif defined(__AVX2__)
+                        for (; j + 4 <= batch; j += 4) {
+                            _mm256_storeu_si256(reinterpret_cast<__m256i*>(&data_[physical_idx + j]),
+                                                _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&in_batch[pushed + j])));
+                        }
+                        #endif
+                        for (; j < batch; ++j) data_[physical_idx + j] = in_batch[pushed + j];
+                        std::atomic_thread_fence(std::memory_order_release);
+                        if (batch == 32) {
+                            _mm256_storeu_si256(reinterpret_cast<__m256i*>(&meta_[physical_idx]), v_ready);
+                        } else {
+                            for (size_t k = 0; k < batch; ++k) meta_[physical_idx + k].store(STATE_READY, std::memory_order_relaxed);
+                        }
+                        ingress_cursor_ += batch;
+                        pushed += batch;
+                        if (batch < attempt) break;
+                    } else if (!scalar_push()) {
                         break;
                     }
+                } else {
+                    if (!scalar_push()) break;
                 }
             }
             return pushed;
@@ -359,51 +356,7 @@ namespace slabflux::core {
                 size_t chunk_avail = Capacity - physical_idx;
                 size_t attempt = std::min({max_count - popped, chunk_avail, (size_t)32});
 
-                if (attempt >= 8 && constexpr (std::is_trivially_copyable_v<T> && sizeof(T) == 8)) {
-                    __m256i v_states = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&meta_[physical_idx]));
-                    uint32_t mask = _mm256_movemask_epi8(_mm256_cmpeq_epi8(v_states, v_ready));
-                    
-                    uint32_t contiguous = std::countr_one(mask);
-                    size_t batch = std::min(attempt, static_cast<size_t>(contiguous));
-
-                    if (batch == 0) break;
-
-                    std::atomic_thread_fence(std::memory_order_acquire); // Payload visibility barrier
-
-                    size_t j = 0;
-                    #if defined(__AVX512F__)
-                    for (; j + 8 <= batch; j += 8) {
-                        _mm512_storeu_si512(&out_batch[popped + j], _mm512_loadu_si512(&data_[physical_idx + j]));
-                    }
-                    #elif defined(__AVX2__)
-                    for (; j + 4 <= batch; j += 4) {
-                        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&out_batch[popped + j]), 
-                                            _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&data_[physical_idx + j])));
-                    }
-                    #endif
-                    for (; j < batch; ++j) {
-                        if constexpr (std::is_pointer_v<T>) {
-                            out_batch[popped + j] = data_[physical_idx + j];
-                        } else if constexpr (std::is_move_assignable_v<T>) {
-                            out_batch[popped + j] = std::move(data_[physical_idx + j]);
-                        } else {
-                            std::memcpy(&out_batch[popped + j], &data_[physical_idx + j], sizeof(T));
-                        }
-                    }
-
-                    std::atomic_thread_fence(std::memory_order_release);
-                    if (batch == 32) {
-                        _mm256_storeu_si256(reinterpret_cast<__m256i*>(&meta_[physical_idx]), v_empty);
-                    } else {
-                        for (size_t k = 0; k < batch; ++k) meta_[physical_idx + k].store(STATE_EMPTY, std::memory_order_relaxed);
-                    }
-
-                    egress_cursor_ += batch;
-                    popped += batch;
-
-                    if (batch < attempt) break;
-                } else {
-                    // Scalar Fallback
+                auto scalar_pop = [&]() noexcept -> bool {
                     if (meta_[physical_idx].load(std::memory_order_acquire) == STATE_READY) {
                         if constexpr (std::is_pointer_v<T>) {
                             out_batch[popped] = data_[physical_idx];
@@ -415,9 +368,52 @@ namespace slabflux::core {
                         meta_[physical_idx].store(STATE_EMPTY, std::memory_order_release);
                         egress_cursor_++;
                         popped++;
-                    } else {
+                        return true;
+                    }
+                    return false;
+                };
+                if constexpr (std::is_trivially_copyable_v<T> && sizeof(T) == 8) {
+                    if (attempt >= 8) {
+                        __m256i v_states = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&meta_[physical_idx]));
+                        uint32_t mask = _mm256_movemask_epi8(_mm256_cmpeq_epi8(v_states, v_ready));
+                        uint32_t contiguous = std::countr_one(mask);
+                        size_t batch = std::min(attempt, static_cast<size_t>(contiguous));
+                        if (batch == 0) break;
+                        std::atomic_thread_fence(std::memory_order_acquire);
+                        size_t j = 0;
+                        #if defined(__AVX512F__)
+                        for (; j + 8 <= batch; j += 8) {
+                            _mm512_storeu_si512(&out_batch[popped + j], _mm512_loadu_si512(&data_[physical_idx + j]));
+                        }
+                        #elif defined(__AVX2__)
+                        for (; j + 4 <= batch; j += 4) {
+                            _mm256_storeu_si256(reinterpret_cast<__m256i*>(&out_batch[popped + j]),
+                                                _mm256_loadu_si256(reinterpret_cast<const __m256i*>(&data_[physical_idx + j])));
+                        }
+                        #endif
+                        for (; j < batch; ++j) {
+                            if constexpr (std::is_pointer_v<T>) {
+                                out_batch[popped + j] = data_[physical_idx + j];
+                            } else if constexpr (std::is_move_assignable_v<T>) {
+                                out_batch[popped + j] = std::move(data_[physical_idx + j]);
+                            } else {
+                                std::memcpy(&out_batch[popped + j], &data_[physical_idx + j], sizeof(T));
+                            }
+                        }
+                        std::atomic_thread_fence(std::memory_order_release);
+                        if (batch == 32) {
+                            _mm256_storeu_si256(reinterpret_cast<__m256i*>(&meta_[physical_idx]), v_empty);
+                        } else {
+                            for (size_t k = 0; k < batch; ++k) meta_[physical_idx + k].store(STATE_EMPTY, std::memory_order_relaxed);
+                        }
+                        egress_cursor_ += batch;
+                        popped += batch;
+                        if (batch < attempt) break;
+                    } else if (!scalar_pop()) {
                         break;
                     }
+                } else {
+                    if (!scalar_pop()) break;
                 }
             }
             return popped;

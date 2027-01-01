@@ -10,6 +10,8 @@
 
 namespace slabflux::gpu {
 
+using slabflux::core::CACHE_LINE_SIZE;
+
 inline constexpr std::size_t MATRIX_LANES = 128; // Number of supported GPU SMs
 static_assert(std::has_single_bit(MATRIX_LANES), "MATRIX_LANES must be a power of two for O(1) bitmasking.");
 
@@ -76,8 +78,8 @@ public:
         }
 
         // 3. AVX-512 Non-Temporal memory movement to PCIe WCB (L1 Cache Bypass)
-        __m512i data = _mm512_load_si512(&slot);
-        _mm512_stream_si512(&emission_plane_[target_lane], data);
+        __m512i data = _mm512_load_si512(reinterpret_cast<const void*>(&slot));
+        _mm512_stream_si512(reinterpret_cast<__m512i*>(&emission_plane_[target_lane]), data);
         
         // 4. Memory serialization: guarantees PCIe hardware flush
         _mm_sfence();
