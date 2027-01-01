@@ -33,3 +33,14 @@ Production-ready architectural topologies demonstrating the engine's general-pur
 Demonstrating deterministic core capabilities and line-rate thresholds under high-pressure synthetic scenarios.
 * **[HFT Ingress Parsing Showcase](./05_system_stress_audits/01_hft_benchmark.cpp)**: Validates end-to-end zero-copy event ingestion, static compile-time pipeline dispatch, and sub-microsecond signal generation latency.
 * **[Conduit Saturation Showcase](./05_system_stress_audits/02_bridge_sync_benchmark.cpp)**: A side-by-side throughput audit demonstrating lock-free SPSC thread-boundary crossings and cache-line isolation under maximum saturation.
+
+### 📂 06_classes
+Focused standalone component examples.
+* **[Error Arbiter](./06_classes/error_arbiter.cpp)**: Lock-free fault quarantine and severity tracking.
+
+### 📂 07_hft_and_simd
+Zero-allocation HFT venue primitives, SIMD HTTP/1.1 parsing, and hardware cryptography.
+* **[End-to-End HFT Venue Pipeline](./07_hft_and_simd/01_hft_itch_lob_ouch_pipeline.cpp)**: `MoldUDP64 → ITCH 5.0 → limit_order_book → pre_trade_risk → OUCH 4.2 → drop_copy_ledger`.
+* **[FIX 4.4 Order Codec](./07_hft_and_simd/02_fix_order_codec.cpp)**: Zero-allocation `NewOrderSingle` encode/decode with tag-10 checksum tamper rejection.
+* **[Bare-Metal SIMD HTTP/1.1 Parser](./07_hft_and_simd/03_baremetal_http_parser.cpp)**: Fused AVX-512/AVX2 zero-copy HTTP/1.1 request parsing.
+* **[Hardware AES-128-GCM & SHA-256](./07_hft_and_simd/04_hardware_aes_gcm_sha256.cpp)**: SHA-NI SHA-256 NIST `"abc"` KAT and VAES/VPCLMULQDQ AES-128-GCM round-trip.
