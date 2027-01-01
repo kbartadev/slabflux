@@ -115,6 +115,14 @@ inline int getpid() { return (int)_getpid(); }
 #include <sys/syscall.h>
 #ifdef __linux__
 #include <linux/futex.h>
+#include <linux/mman.h>
+#endif
+#ifndef MAP_HUGE_2MB
+#ifdef MAP_HUGE_SHIFT
+#define MAP_HUGE_2MB (21 << MAP_HUGE_SHIFT)
+#else
+#define MAP_HUGE_2MB (21 << 26)
+#endif
 #endif
 #include <sched.h>
 #include <fcntl.h>
