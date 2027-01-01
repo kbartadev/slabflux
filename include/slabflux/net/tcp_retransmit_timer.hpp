@@ -91,12 +91,12 @@ namespace slabflux::net {
         // 200ms Minimum RTO floor normalized to strictly millisecond time boundaries
         static constexpr uint64_t RTO_MIN_MS = 200ULL;
         
-        // --- CONFIGURATION: OTSP Manifold kikapcsolva, Karn's/Jacobson aktív ---
+        // --- CONFIGURATION: OTSP Manifold disabled, Karn's/Jacobson active ---
         static constexpr bool USE_OTSP_MANIFOLD = false;
 
     public:
         /**
-         * @brief RTT becslés - Karn's Rule 1 érvényesítése Jacobson/Karels mellett.
+         * @brief RTT estimation - enforces Karn's Rule 1 alongside Jacobson/Karels.
          */
         static SLAB_FORCE_INLINE void record_coordinate(tcp_transmission_control_block& tcb, uint64_t t_tx, uint64_t t_rx, uint32_t seq_rx) noexcept {
             if constexpr (USE_OTSP_MANIFOLD) {
@@ -123,7 +123,7 @@ namespace slabflux::net {
                 tcb.otsp_d_active = (stretch & is_greater) | (tcb.otsp_d_active & ~is_greater);
             } else {
                 // --- KARN'S ALGORITHM RULE 1 ---
-                // Retranszmitált szegmensből nem veszünk mintát
+                // Do not sample RTT from retransmitted segments
                 if (SL_EXPECT_FALSE(tcb.temporal_flags & TEMP_FLAG_RETRANSMIT)) return;
 
                 const uint64_t delta_t = t_rx - t_tx;
@@ -162,7 +162,7 @@ namespace slabflux::net {
         }
 
         /**
-         * @brief RTO határ kiszámítása - Karn's Rule 2 (Exponential Backoff) érvényesítése.
+         * @brief Compute RTO boundary - enforces Karn's Rule 2 (Exponential Backoff).
          */
         static SLAB_FORCE_INLINE uint64_t extract_rto_boundary(const tcp_transmission_control_block& tcb) noexcept {
             uint64_t rto;
@@ -190,7 +190,7 @@ namespace slabflux::net {
             if (rto < RTO_MIN_MS) rto = RTO_MIN_MS;
 
             // --- KARN'S ALGORITHM RULE 2 ---
-            // Perzisztens exponenciális visszalépés a rto_retries számláló alapján
+            // Persistent exponential backoff based on the rto_retries counter
             return rto << std::min(static_cast<uint32_t>(tcb.rto_retries), 6u);
         }
 

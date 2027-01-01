@@ -12,10 +12,9 @@
 namespace slabflux::net {
 
     /**
-     * @brief Zéró-Allokációs TLS 1.3 ClientHello információs blokk.
-     * @details Memóriamásolatok helyett kizárólag a dekódolt puffert 
-     * célzó mutatókat (offseteket) tárol, így másodpercenként több millió
-     * kérést képes parse-olni anélkül, hogy a L1 Cache-t felülírná.
+     * @brief Zero-Allocation TLS 1.3 ClientHello Info Block.
+     * @details Stores pointers (offsets) into the decoded buffer instead of
+     * copying memory, allowing millions of parses per second without thrashing L1 Cache.
      */
     struct tls_client_hello_info {
         const uint8_t* random{nullptr};
@@ -38,7 +37,7 @@ namespace slabflux::net {
 
         /**
          * @brief Natively decodes a TLS 1.3 ClientHello directly from the QUIC CRYPTO frame
-         * @return True ha sikeres volt az elemzés, False ha topológiai (hossz) anomália történt.
+         * @return True if parsing succeeded, False on length/structural anomaly.
          */
         SLAB_HOT bool process_client_hello(const uint8_t* crypto_payload, size_t len, tls_client_hello_info& out_info) const noexcept {
             if (SL_EXPECT_FALSE(len < 4)) return false;
@@ -47,7 +46,7 @@ namespace slabflux::net {
             uint32_t msg_len = (crypto_payload[1] << 16) | (crypto_payload[2] << 8) | crypto_payload[3];
             
             if (SL_EXPECT_FALSE(msg_type != 1)) return false; // 1 == ClientHello
-            if (SL_EXPECT_FALSE(msg_len + 4 > len)) return false; // Payload boundary túllépés
+            if (SL_EXPECT_FALSE(msg_len + 4 > len)) return false; // Payload boundary overflow
             
             const uint8_t* ptr = crypto_payload + 4;
             const uint8_t* end = ptr + msg_len;
@@ -75,7 +74,7 @@ namespace slabflux::net {
             if (SL_EXPECT_FALSE(ptr + comp_methods_len > end)) return false;
             ptr += comp_methods_len;
             
-            if (ptr == end) return true; // Nincsenek kiterjesztések
+            if (ptr == end) return true; // No extensions present
             
             if (SL_EXPECT_FALSE(ptr + 2 > end)) return false;
             uint16_t ext_total_len = (ptr[0] << 8) | ptr[1];
@@ -92,13 +91,18 @@ namespace slabflux::net {
                 switch (ext_type) {
                     case 0: // Server Name Indication (SNI)
                         if (ext_len > 5 && ptr[2] == 0) { // 0 == host_name
-                            out_info.sni_len = (ptr[3] << 8) | ptr[4];
-                            out_info.sni = ptr + 5;
+                            uint16_t sni_len = static_cast<uint16_t>((ptr[3] << 8) | ptr[4]);
+                            if (5u + sni_len <= ext_len) {
+                                out_info.sni_len = sni_len;
+                                out_info.sni = ptr + 5;
+                            }
                         }
                         break;
-                    case 43: // Supported Versions (TLS 1.3 ellenőrzés)
-                        out_info.supported_versions_len = ptr[0];
-                        out_info.supported_versions = ptr + 1;
+                    case 43: // Supported Versions (TLS 1.3 check)
+                        if (ext_len >= 1 && 1u + ptr[0] <= ext_len) {
+                            out_info.supported_versions_len = ptr[0];
+                            out_info.supported_versions = ptr + 1;
+                        }
                         break;
                     case 51: // Key Share (ECDHE)
                         out_info.key_share_len = ext_len;

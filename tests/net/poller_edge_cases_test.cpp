@@ -104,7 +104,7 @@ TEST(PollerEdgeCases, poller_prevents_starvation_under_asymmetric_load) {
     // This proves starvation‑free fairness under uneven load.
 
     auto ev1 = poller.poll();
-    ASSERT_TRUE(ev1) << "CRITICAL: A poller.poll() üres (null) pointert adott vissza!";
+    ASSERT_TRUE(ev1) << "CRITICAL: poller.poll() returned a null pointer!";
     EXPECT_EQ(ev1->source_track, 1);
 
     auto ev2 = poller.poll();

@@ -120,7 +120,7 @@ namespace slabflux::net {
 
         quic_transmission_control_block* create_connection(const quic_connection_id& remote_cid, const quic_connection_id& local_cid, const uint64_t src_ip[2], uint16_t src_port) noexcept {
             uint32_t idx = next_conn_idx_.fetch_add(1, std::memory_order_relaxed);
-            if (SL_EXPECT_FALSE(idx >= MaxConnections)) return nullptr; // Pool kimerült
+            if (SL_EXPECT_FALSE(idx >= MaxConnections)) return nullptr; // Pool exhausted
             
             hash_node* new_node = node_pool_.make_raw();
             if (SL_EXPECT_FALSE(!new_node)) return nullptr;
@@ -189,9 +189,9 @@ namespace slabflux::net {
                 uint8_t packet_type = (header_form & 0x30) >> 4;
                 if (packet_type == 0x00) { // Initial Packet (RFC 9000/9001)
                     if (!tcb) {
-                        // Szerver oldal: A kapcsolat inicializálása a kliens Initial csomagja alapján
+                        // Server side: initialize connection from client Initial packet
                         tcb = create_connection(scid, dcid, src_ip, src_port);
-                        if (SL_EXPECT_FALSE(!tcb)) return; // Megtelt a kapcsolat-pool
+                        if (SL_EXPECT_FALSE(!tcb)) return; // Connection pool full
                         
                         // RFC 9001: Initial Secrets Derivation
                         static constexpr uint8_t quic_v1_salt[20] = {
@@ -430,9 +430,7 @@ namespace slabflux::net {
                             tls_client_hello_info client_hello{};
                             
                             if (tls_machine.process_client_hello(crypto_data, length, client_hello)) {
-                                // Sikeres O(1) Zero-Allocation dekompozíció!
-                                // Itt választhatjuk ki a HKDF-hez (ECDHE) a Server Key-t a 'client_hello.key_share' alapján.
-                                // Sikeres egyezkedés esetén -> Lépés a Handshake fázisba!
+                                // Successful O(1) zero-allocation decomposition; select ECDHE server key from client_hello.key_share and advance to Handshake phase.
                                 tcb.phase = quic_phase::HANDSHAKE;
                             }
                         }
