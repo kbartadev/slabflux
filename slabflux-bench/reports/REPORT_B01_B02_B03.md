@@ -76,9 +76,10 @@ hugepages_total=0
 
 | Config | Implementation | Mean (95% CI) | p50 | p99 | p99.9 | p99.99 | J_99.99 | Max | Miss >1µs | Miss >5µs | Miss >10µs |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `B03_P1_1C` | `slabflux_static` | 19.7 [19.6, 19.7] | 20 | 21 | 21 | 27 | 7 | 17453 | 0.0014% | 0.0001% | 0.0001% |
-| `B03_P1_1C` | `virtual_dynamic` | 19.7 [19.7, 19.8] | 20 | 21 | 24 | 38 | 18 | 27873 | 0.0019% | 0.0002% | 0.0002% |
-| `B03_P2_2C` | `slabflux_2core_spsc` | 102.8 [99.1, 108.9] | 101 | 132 | 152 | 2304 | 2204 | 2197048 | 0.0145% | 0.0049% | 0.0042% |
+| `B03_P1_1C` | `slabflux_static` | 19.7 [19.6, 19.7] | 20 | 21 | 21 | 23 | 3 | 17323 | 0.0011% | 0.0004% | 0.0002% |
+| `B03_P1_1C` | `virtual_dynamic` | 19.7 [19.6, 19.7] | 20 | 21 | 24 | 28 | 8 | 15710 | 0.0008% | 0.0001% | 0.0001% |
+| `B03_P2_2C` | `slabflux_2core_spsc` | 99.4 [99.1, 99.8] | 99 | 140 | 201 | 455 | 356 | 34144 | 0.0055% | 0.0010% | 0.0008% |
+| `B03_P3_4C` | `slabflux_4core_spsc` | 190.2 [189.6, 190.9] | 190 | 240 | 261 | 1228 | 1038 | 40145 | 0.0124% | 0.0029% | 0.0019% |
 
 ## 6. B06: Memory Stability & Zero-Allocation-After-Ignition (Aligned + Unaligned `operator new`/`delete` Trap)
 
@@ -98,5 +99,5 @@ Verified with both unaligned and C++17 aligned (`std::align_val_t`) global `oper
 
 ## 7. Scope & Unmeasured Suites (Inconclusive)
 - **Cross-NUMA (`B01`/`B02`):** Single-NUMA system (`numa_nodes=1`).
-- **`B03` `P3` (4-core) / `P4` (8-core):** `P4` requires >=8 physical cores (6 online, SMT off).
-- **`B04` (TCP Request-Response) & `B05` (Kernel-Bypass DPDK):** Require bare-metal NIC / privileged `DPDK` / `io_uring` environment.
+- **`B03` `P4` (8-core):** Requires >=8 physical cores (6 online, SMT off). `P1`, `P2`, and `P3` (4-core) are all complete with 0 errors.
+- **`B04` (TCP Request-Response) & `B05` (Kernel-Bypass DPDK):** Headers present (`/usr/include/liburing.h`, `/usr/include/linux/if_xdp.h`, `/usr/include/dpdk/rte_eal.h`), but `io_uring_setup` returns `ENOSYS` (errno 38) and NIC/root DPDK execution requires bare-metal privileges.

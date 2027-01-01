@@ -238,7 +238,85 @@ int main() {
         emit_row(csv, "P2_2C", "slabflux_2core_spsc", r, samples, err);
     }
 
+    // P3: Four cores (core 0 S1 -> core 1 S2 -> core 2 S3+S4 -> core 3 S5 -> core 0)
+    for (int r = 0; r < RUNS; ++r) {
+        spsc_ring_conduit<StaticState, 4096> q01, q12, q23;
+        spsc_ring_conduit<OutputMsg, 4096> q30;
+        std::atomic<bool> go{false};
+        std::atomic<int> ready{0};
+
+        std::thread t1([&]() {
+            hardware_topology::pin_thread(1);
+            ready.fetch_add(1, std::memory_order_release);
+            while (!go.load(std::memory_order_acquire)) _mm_pause();
+            StaticState st{};
+            InputMsg dummy{};
+            for (size_t i = 0; i < WARMUP + N; ++i) {
+                while (!q01.try_pop(st)) _mm_pause();
+                Stage2Validate::run(dummy, st);
+                while (!q12.try_push(st)) _mm_pause();
+            }
+        });
+        std::thread t2([&]() {
+            hardware_topology::pin_thread(2);
+            ready.fetch_add(1, std::memory_order_release);
+            while (!go.load(std::memory_order_acquire)) _mm_pause();
+            uint64_t acc = 0;
+            StaticState st{};
+            InputMsg dummy{};
+            for (size_t i = 0; i < WARMUP + N; ++i) {
+                if (i == WARMUP) acc = 0;
+                while (!q12.try_pop(st)) _mm_pause();
+                st.acc = acc;
+                Stage3Transform::run(dummy, st);
+                Stage4StateUpdate::run(dummy, st);
+                acc = st.acc;
+                while (!q23.try_push(st)) _mm_pause();
+            }
+        });
+        std::thread t3([&]() {
+            hardware_topology::pin_thread(3);
+            ready.fetch_add(1, std::memory_order_release);
+            while (!go.load(std::memory_order_acquire)) _mm_pause();
+            StaticState st{};
+            InputMsg dummy{};
+            for (size_t i = 0; i < WARMUP + N; ++i) {
+                while (!q23.try_pop(st)) _mm_pause();
+                Stage5Serialize::run(dummy, st);
+                while (!q30.try_push(st.out)) _mm_pause();
+            }
+        });
+
+        hardware_topology::pin_thread(0);
+        ready.fetch_add(1, std::memory_order_release);
+        while (ready.load(std::memory_order_acquire) < 4) _mm_pause();
+        go.store(true, std::memory_order_release);
+
+        OutputMsg out{};
+        for (size_t i = 0; i < WARMUP; ++i) {
+            StaticState st{};
+            Stage1Parse::run(make_input(i), st);
+            while (!q01.try_push(st)) _mm_pause();
+            while (!q30.try_pop(out)) _mm_pause();
+        }
+        std::vector<uint64_t> samples(N);
+        for (size_t i = 0; i < N; ++i) {
+            InputMsg in = make_input(i);
+            uint64_t t0 = sf_bench::now_ns();
+            StaticState st{};
+            Stage1Parse::run(in, st);
+            while (!q01.try_push(st)) _mm_pause();
+            while (!q30.try_pop(out)) _mm_pause();
+            samples[i] = sf_bench::now_ns() - t0;
+        }
+        t1.join();
+        t2.join();
+        t3.join();
+        uint64_t err = (std::memcmp(&out, &ref_out, sizeof(OutputMsg)) == 0) ? 0 : 1;
+        emit_row(csv, "P3_4C", "slabflux_4core_spsc", r, samples, err);
+    }
+
     std::fclose(csv);
-    std::printf("B03 complete: P1 (static vs virtual) + P2 (2-core SPSC), 10 runs each\n");
+    std::printf("B03 complete: P1 (static vs virtual) + P2 (2-core SPSC) + P3 (4-core SPSC), 10 runs each\n");
     return 0;
 }

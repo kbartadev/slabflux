@@ -166,17 +166,20 @@ namespace slabflux::core {
          * @return true if successful.
          */
         SLAB_FORCE_INLINE bool try_push(const T& item) noexcept {
+            const size_t head = local_ingress_cursor_;
             // Check if full using local cache first to avoid bus traffic
-            if (local_ingress_cursor_ - cached_egress_cursor_ >= Capacity) [[unlikely]] {
-                cached_egress_cursor_ = physical_egress_gate_.load(std::memory_order_acquire);
-                if (local_ingress_cursor_ - cached_egress_cursor_ >= Capacity) [[unlikely]] return false;
+            if (head - cached_egress_cursor_ >= Capacity) [[unlikely]] {
+                const size_t tail = physical_egress_gate_.load(std::memory_order_acquire);
+                cached_egress_cursor_ = tail;
+                if (head - tail >= Capacity) [[unlikely]] return false;
             }
 
-            ring_[local_ingress_cursor_ & MASK] = item;
+            ring_[head & MASK] = item;
 
             // Publish the new head
-            local_ingress_cursor_++;
-            physical_ingress_gate_.store(local_ingress_cursor_, std::memory_order_release);
+            const size_t next = head + 1;
+            local_ingress_cursor_ = next;
+            physical_ingress_gate_.store(next, std::memory_order_release);
             return true;
         }
 
@@ -319,20 +322,23 @@ namespace slabflux::core {
          * @brief Non-blocking pop of a single pointer.
          */
         SLAB_FORCE_INLINE bool try_pop(T& out_item) noexcept {
+            const size_t tail = local_egress_cursor_;
             // Check if items are available using local cache first to avoid bus traffic
-            if (cached_ingress_cursor_ == local_egress_cursor_) {
-                cached_ingress_cursor_ = physical_ingress_gate_.load(std::memory_order_acquire);
-                if (cached_ingress_cursor_ == local_egress_cursor_) return false;
+            if (cached_ingress_cursor_ == tail) [[unlikely]] {
+                const size_t head = physical_ingress_gate_.load(std::memory_order_acquire);
+                cached_ingress_cursor_ = head;
+                if (head == tail) [[unlikely]] return false;
             }
 
-            out_item = ring_[local_egress_cursor_ & MASK];
+            out_item = ring_[tail & MASK];
             // Interconnect Prefetch: Pull the event payload into L1 while the local execution unit retires the atomic tail update.
             if constexpr (std::is_pointer_v<T>) {
                 if (out_item) [[likely]] _mm_prefetch(reinterpret_cast<const char*>(out_item), _MM_HINT_T0);
             }
 
-            local_egress_cursor_++;
-            physical_egress_gate_.store(local_egress_cursor_, std::memory_order_release);
+            const size_t next = tail + 1;
+            local_egress_cursor_ = next;
+            physical_egress_gate_.store(next, std::memory_order_release);
             return true;
         }
 
