@@ -12,11 +12,10 @@ Rules-Requires-Root: no
 Package: libslabflux-dev
 Architecture: all
 Multi-Arch: foreign
-Depends: ${misc:Depends}
+Depends: ${misc:Depends}, libnuma-dev
 Recommends: g++ (>= 12) | clang (>= 16),
             cmake (>= 3.20),
             liburing-dev,
-            libnuma-dev,
             libdpdk-dev,
             libxdp-dev,
             libbpf-dev

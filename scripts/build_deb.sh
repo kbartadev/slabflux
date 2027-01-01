@@ -46,7 +46,8 @@ Architecture: all
 Multi-Arch: foreign
 Installed-Size: ${INSTALLED_KB}
 Maintainer: Kristof Barta <kbartadev@users.noreply.github.com>
-Recommends: g++ (>= 12) | clang (>= 16), cmake (>= 3.20), liburing-dev, libnuma-dev, libdpdk-dev, libxdp-dev, libbpf-dev
+Depends: libnuma-dev
+Recommends: g++ (>= 12) | clang (>= 16), cmake (>= 3.20), liburing-dev, libdpdk-dev, libxdp-dev, libbpf-dev
 Suggests: libsodium-dev
 Homepage: https://github.com/kbartadev/slabflux
 Description: Deterministic C++20 header-only low-latency execution substrate
