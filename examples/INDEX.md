@@ -44,3 +44,9 @@ Zero-allocation HFT venue primitives, SIMD HTTP/1.1 parsing, and hardware crypto
 * **[FIX 4.4 Order Codec](./07_hft_and_simd/02_fix_order_codec.cpp)**: Zero-allocation `NewOrderSingle` encode/decode with tag-10 checksum tamper rejection.
 * **[Bare-Metal SIMD HTTP/1.1 Parser](./07_hft_and_simd/03_baremetal_http_parser.cpp)**: Fused AVX-512/AVX2 zero-copy HTTP/1.1 request parsing.
 * **[Hardware AES-128-GCM & SHA-256](./07_hft_and_simd/04_hardware_aes_gcm_sha256.cpp)**: SHA-NI SHA-256 NIST `"abc"` KAT and VAES/VPCLMULQDQ AES-128-GCM round-trip.
+
+### 📂 08_gaming_ai_and_dist
+Non-HFT domains: lockstep game physics, deterministic AI, distributed causal ordering, workflows, and telemetry.
+* **[Deterministic AI & Fixed-Point Math](./08_gaming_ai_and_dist/01_deterministic_ai_and_math.cpp)**: Q16.16 math, fast AI activations (`sigmoid`, fixed-point `ReLU`), and LSN-seeded reproducible RNG.
+* **[Distributed Causal Sequencer & Saga](./08_gaming_ai_and_dist/02_distributed_causal_saga.cpp)**: Out-of-order packet reassembly (`dist::causal_sequencer`) and `workflow::deterministic_saga`.
+* **[Lockstep Game Tick & Stack Guard](./08_gaming_ai_and_dist/03_game_tick_telemetry_and_stack_guard.cpp)**: 60 Hz fixed-point physics, `sys::stack_guard` pre-faulting, and `supplemental::telemetry_wrapper`.
