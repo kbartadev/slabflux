@@ -50,3 +50,8 @@ Non-HFT domains: lockstep game physics, deterministic AI, distributed causal ord
 * **[Deterministic AI & Fixed-Point Math](./08_gaming_ai_and_dist/01_deterministic_ai_and_math.cpp)**: Q16.16 math, fast AI activations (`sigmoid`, fixed-point `ReLU`), and LSN-seeded reproducible RNG.
 * **[Distributed Causal Sequencer & Saga](./08_gaming_ai_and_dist/02_distributed_causal_saga.cpp)**: Out-of-order packet reassembly (`dist::causal_sequencer`) and `workflow::deterministic_saga`.
 * **[Lockstep Game Tick & Stack Guard](./08_gaming_ai_and_dist/03_game_tick_telemetry_and_stack_guard.cpp)**: 60 Hz fixed-point physics, `sys::stack_guard` pre-faulting, and `supplemental::telemetry_wrapper`.
+
+### 📂 09_automation_io_and_cluster
+Industrial automation/robotics, cluster causal replication, and durable WAL layout.
+* **[Industrial Automation Tensor Signal](./09_automation_io_and_cluster/01_industrial_automation_tensor_signal.cpp)**: `automation::PhysicalSignal` concept and 32-byte AVX alignment check.
+* **[Cluster Causal Mesh & WAL Layout](./09_automation_io_and_cluster/02_cluster_causal_mesh_and_wal.cpp)**: `cluster::causal_mesh_router` HLC replication over lock-free peer conduit with `io::durable_journal` layout.
