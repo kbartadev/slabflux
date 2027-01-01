@@ -2,7 +2,7 @@
   <img src="./assets/slabflux.svg" alt="Project Logo">
 </p>
 
-<h3 align="center">Header-only C++20 deterministic execution substrate — custom userspace TCP/IP stack, zero-allocation, lock-free, AVX-512 native.</h3>
+<h3 align="center">Header-only C++20 deterministic execution substrate — custom userspace TCP/UDP/IP stack, zero-allocation, lock-free, AVX-512 native.</h3>
 
 <p align="center">
   <a href="https://github.com/kbartadev/slabflux/actions/workflows/ci.yml"><img src="https://github.com/kbartadev/slabflux/actions/workflows/ci.yml/badge.svg" alt="SLABFLUX Hot-Path CI"></a>
@@ -36,11 +36,12 @@ All comparisons measured live on the same machine (**AMD Ryzen 5 9600X**, Zen 5,
 
 ---
 
-## Built-In Userspace TCP/IPv4/IPv6 Stack (DPDK-Backed)
+## Built-In Userspace TCP/UDP/IPv4/IPv6 Stack (DPDK-Backed)
 
-Unlike most C++ low-latency libraries that stop at rings or POSIX wrappers, SlabFlux ships its **own zero-allocation userspace TCP/IP stack** under [`include/slabflux/net/`](./include/slabflux/net/):
+Unlike most C++ low-latency libraries that stop at rings or POSIX wrappers, SlabFlux ships its **own zero-allocation userspace TCP/UDP/IP stack** under [`include/slabflux/net/`](./include/slabflux/net/):
 
-- **State machine & TCB:** [`tcp_flow_engine.hpp`](./include/slabflux/net/tcp_flow_engine.hpp), [`tcp_transmission_control_block.hpp`](./include/slabflux/net/tcp_transmission_control_block.hpp), [`tcp_wire_engine.hpp`](./include/slabflux/net/tcp_wire_engine.hpp)
+- **TCP state machine & TCB:** [`tcp_flow_engine.hpp`](./include/slabflux/net/tcp_flow_engine.hpp), [`tcp_transmission_control_block.hpp`](./include/slabflux/net/tcp_transmission_control_block.hpp), [`tcp_wire_engine.hpp`](./include/slabflux/net/tcp_wire_engine.hpp)
+- **UDP, Multicast & QUIC:** [`virtual_udp_socket.hpp`](./include/slabflux/net/virtual_udp_socket.hpp), [`raw_udp_ipv4_frame.hpp`](./include/slabflux/net/raw_udp_ipv4_frame.hpp), [`raw_udp_ipv6_frame.hpp`](./include/slabflux/net/raw_udp_ipv6_frame.hpp), [`multicast_egress.hpp`](./include/slabflux/net/multicast_egress.hpp), [`nack_handler.hpp`](./include/slabflux/net/nack_handler.hpp), [`retransmission_buffer.hpp`](./include/slabflux/net/retransmission_buffer.hpp), [`quic_engine.hpp`](./include/slabflux/net/quic_engine.hpp)
 - **Out-of-order reassembly & IPv4/IPv6 defragmentation:** [`tcp_spatial_ooo_matrix.hpp`](./include/slabflux/net/tcp_spatial_ooo_matrix.hpp), [`ip_spatial_defragmenter.hpp`](./include/slabflux/net/ip_spatial_defragmenter.hpp), [`ip_spatial_defragmenter_ipv6.hpp`](./include/slabflux/net/ip_spatial_defragmenter_ipv6.hpp)
 - **O(1) timers & SYN-flood defense:** [`tcp_temporal_wheel.hpp`](./include/slabflux/net/tcp_temporal_wheel.hpp), [`tcp_retransmit_timer.hpp`](./include/slabflux/net/tcp_retransmit_timer.hpp), [`tcp_syn_cookie.hpp`](./include/slabflux/net/tcp_syn_cookie.hpp)
 - **Gateway & socket abstractions:** [`tcp_gateway.hpp`](./include/slabflux/net/tcp_gateway.hpp), [`public_tcp_gateway.hpp`](./include/slabflux/net/public_tcp_gateway.hpp), [`virtual_tcp_socket.hpp`](./include/slabflux/net/virtual_tcp_socket.hpp), [`virtual_tcp_listener.hpp`](./include/slabflux/net/virtual_tcp_listener.hpp), [`virtual_tcp_acceptor.hpp`](./include/slabflux/net/virtual_tcp_acceptor.hpp)
