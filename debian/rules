@@ -19,6 +19,14 @@ override_dh_auto_install:
 	sed -e 's|@CMAKE_INSTALL_PREFIX@|/usr|g' \
 	    -e 's|@PROJECT_VERSION@|1.0.0|g' \
 	    cmake/slabflux.pc.in > debian/libslabflux-dev/usr/share/pkgconfig/slabflux.pc
+	mkdir -p debian/libslabflux-dev/usr/share/cmake/slabflux
+	printf '%s\n' \
+	  'add_library(slabflux::slabflux INTERFACE IMPORTED)' \
+	  'set_target_properties(slabflux::slabflux PROPERTIES' \
+	  '  INTERFACE_INCLUDE_DIRECTORIES "/usr/include"' \
+	  '  INTERFACE_COMPILE_FEATURES "cxx_std_20"' \
+	  ')' \
+	  > debian/libslabflux-dev/usr/share/cmake/slabflux/slabfluxConfig.cmake
 	mkdir -p debian/libslabflux-dev/usr/share/doc/libslabflux-dev
 	cp -a LICENSE.md NOTICE.md README.md debian/libslabflux-dev/usr/share/doc/libslabflux-dev/
 	cp -a examples debian/libslabflux-dev/usr/share/doc/libslabflux-dev/

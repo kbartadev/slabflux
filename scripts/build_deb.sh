@@ -25,6 +25,14 @@ else
     sed -e 's|@CMAKE_INSTALL_PREFIX@|/usr|g' \
         -e "s|@PROJECT_VERSION@|${VERSION}|g" \
         "${ROOT_DIR}/cmake/slabflux.pc.in" > "${PKG_ROOT}/usr/share/pkgconfig/slabflux.pc"
+    mkdir -p "${PKG_ROOT}/usr/share/cmake/slabflux"
+    printf '%s\n' \
+      'add_library(slabflux::slabflux INTERFACE IMPORTED)' \
+      'set_target_properties(slabflux::slabflux PROPERTIES' \
+      '  INTERFACE_INCLUDE_DIRECTORIES "/usr/include"' \
+      '  INTERFACE_COMPILE_FEATURES "cxx_std_20"' \
+      ')' \
+      > "${PKG_ROOT}/usr/share/cmake/slabflux/slabfluxConfig.cmake"
     cp -a "${ROOT_DIR}/LICENSE.md" "${ROOT_DIR}/NOTICE.md" "${ROOT_DIR}/README.md" \
           "${ROOT_DIR}/examples" "${PKG_ROOT}/usr/share/doc/libslabflux-dev/"
 

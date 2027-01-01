@@ -1,0 +1,40 @@
+name: APT Package (.deb)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debhelper dpkg-dev pkg-config g++ cmake
+
+      - name: Build libslabflux-dev .deb
+        run: ./scripts/build_deb.sh dist
+
+      - name: Install .deb via APT and smoke-test pkg-config + CMake
+        run: |
+          sudo apt-get install -y ./dist/libslabflux-dev_*.deb
+          pkg-config --cflags slabflux
+          test -f /usr/include/slabflux/core/spsc_ring_conduit.hpp
+          test -f /usr/share/cmake/slabflux/slabfluxConfig.cmake
+          echo '#include <slabflux/core/spsc_ring_conduit.hpp>' > /tmp/apt_smoke.cpp
+          echo 'int main(){ slabflux::core::spsc_ring_conduit<int,64> q; int x=0; return q.try_push(7) && q.try_pop(x) && x==7 ? 0 : 1; }' >> /tmp/apt_smoke.cpp
+          g++ $(pkg-config --cflags slabflux) /tmp/apt_smoke.cpp -o /tmp/apt_smoke
+          /tmp/apt_smoke
+
+      - name: Upload .deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libslabflux-dev-deb
+          path: dist/libslabflux-dev_*.deb

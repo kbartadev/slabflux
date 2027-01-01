@@ -12,6 +12,7 @@ chmod +x scripts/build_deb.sh debian/rules
 This produces `dist/libslabflux-dev_1.0.0-1_all.deb` containing:
 - `/usr/include/slabflux/` — public C++20 headers
 - `/usr/share/pkgconfig/slabflux.pc` — `pkg-config --cflags slabflux`
+- `/usr/share/cmake/slabflux/slabfluxConfig.cmake` — `find_package(slabflux REQUIRED)`
 - `/usr/share/doc/libslabflux-dev/` — `LICENSE.md`, `NOTICE.md`, `README.md`, and `examples/`
 
 If `debhelper` is installed, `scripts/build_deb.sh` automatically uses `dpkg-buildpackage -us -uc -b`. Otherwise it falls back cleanly to `dpkg-deb --root-owner-group`.

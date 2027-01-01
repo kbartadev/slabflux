@@ -60,6 +60,15 @@ slabflux::security::aes_gcm_hardware::init_key_table(raw_key, kt);
 slabflux::security::aes_gcm_hardware::encrypt_in_place(kt, iv, seq, buf, len);
 ```
 
+### Install via APT (`.deb`)
+
+```bash
+./scripts/build_deb.sh dist
+sudo apt install ./dist/libslabflux-dev_1.0.0-1_all.deb
+```
+
+Installs public headers (`/usr/include/slabflux/`), `pkg-config` (`slabflux.pc`), and CMake config (`slabfluxConfig.cmake`). See [docs/APT_PACKAGING.md](docs/APT_PACKAGING.md) for CPack DEB and signed APT repository hosting.
+
 ---
 
 ## Overview
