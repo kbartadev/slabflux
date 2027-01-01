@@ -97,7 +97,22 @@ Verified with both unaligned and C++17 aligned (`std::align_val_t`) global `oper
 
 *First-touch fault-in of the benchmark harness's own `1,000,000 × 8 B` latency sample vector during the first measured subsystem; every subsequent SlabFlux subsystem recorded `0 KB` RSS growth and `0` minor page faults.
 
-## 7. Scope & Unmeasured Suites (Inconclusive)
+## 7. B04: Host Loopback TCP Request-Response (`liburing 2.9` vs POSIX, 20,000 msgs/size, 0 Errors)
+
+Measured directly on the host kernel (`127.0.0.1`, `TCP_NODELAY`, FNV-1a checksum + byte-identical verification, unbatched single-op `io_uring_submit` / `io_uring_wait_cqe`, no `SQPOLL`). Raw data: `slabflux-bench/results/b04_io_uring_loopback.csv`.
+
+| Implementation | Payload | Mean (ns) | p50 (ns) | p95 (ns) | p99 (ns) | p99.9 (ns) | Max (ns) | Errors |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `posix_tcp_loopback` | 64 B | 3,973.4 | 3,677 | 4,960 | 7,534 | 16,972 | 69,370 | 0 |
+| `io_uring_tcp_loopback` | 64 B | 4,443.8 | 4,078 | 5,520 | 8,095 | 23,995 | 224,752 | 0 |
+| `posix_tcp_loopback` | 256 B | 4,169.6 | 3,717 | 5,320 | 7,293 | 19,456 | 725,520 | 0 |
+| `io_uring_tcp_loopback` | 256 B | 4,383.7 | 4,078 | 5,490 | 7,915 | 19,126 | 35,587 | 0 |
+| `posix_tcp_loopback` | 1024 B | 4,623.3 | 4,298 | 5,741 | 8,275 | 21,591 | 199,384 | 0 |
+| `io_uring_tcp_loopback` | 1024 B | 4,956.8 | 4,629 | 6,903 | 8,185 | 21,851 | 56,086 | 0 |
+| `posix_tcp_loopback` | 4096 B | 5,412.8 | 5,129 | 6,993 | 8,957 | 32,981 | 213,941 | 0 |
+| `io_uring_tcp_loopback` | 4096 B | 5,485.7 | 5,179 | 7,053 | 9,057 | 25,948 | 133,350 | 0 |
+
+## 8. Scope & Unmeasured Suites (Inconclusive)
 - **Cross-NUMA (`B01`/`B02`):** Single-NUMA system (`numa_nodes=1`).
 - **`B03` `P4` (8-core):** Requires >=8 physical cores (6 online, SMT off). `P1`, `P2`, and `P3` (4-core) are all complete with 0 errors.
-- **`B04` (TCP Request-Response) & `B05` (Kernel-Bypass DPDK):** Headers present (`/usr/include/liburing.h`, `/usr/include/linux/if_xdp.h`, `/usr/include/dpdk/rte_eal.h`), but `io_uring_setup` returns `ENOSYS` (errno 38) and NIC/root DPDK execution requires bare-metal privileges.
+- **`B05` (Kernel-Bypass DPDK / AF_XDP physical NIC):** All **35 / 35** installed `libdpdk 24.11.4`, `liburing 2.9`, and `AF_XDP` headers compile cleanly; live wire-to-wire NIC forwarding requires root and a dedicated bound NIC.
