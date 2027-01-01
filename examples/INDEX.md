@@ -44,6 +44,7 @@ Zero-allocation HFT venue primitives, SIMD HTTP/1.1 parsing, and hardware crypto
 * **[FIX 4.4 Order Codec](./07_hft_and_simd/02_fix_order_codec.cpp)**: Zero-allocation `NewOrderSingle` encode/decode with tag-10 checksum tamper rejection.
 * **[Bare-Metal SIMD HTTP/1.1 Parser](./07_hft_and_simd/03_baremetal_http_parser.cpp)**: Fused AVX-512/AVX2 zero-copy HTTP/1.1 request parsing.
 * **[Hardware AES-128-GCM & SHA-256](./07_hft_and_simd/04_hardware_aes_gcm_sha256.cpp)**: SHA-NI SHA-256 NIST `"abc"` KAT and VAES/VPCLMULQDQ AES-128-GCM round-trip.
+* **[Bare-Metal HTTP/1.1 Server](./07_hft_and_simd/05_baremetal_http_server.cpp)**: Keep-alive HTTP/1.1 server using `baremetal_parser`, prebaked response templates, and built-in `--selftest`.
 
 ### 📂 08_gaming_ai_and_dist
 Non-HFT domains: lockstep game physics, deterministic AI, distributed causal ordering, workflows, and telemetry.
