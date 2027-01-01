@@ -70,7 +70,7 @@ namespace slabflux::net {
 
     struct tcp_syn_cookie {
         static inline __m128i rk[11];
-        static inline bool is_seeded = false;
+        static inline std::atomic<bool> is_seeded{false};
         static inline std::atomic<uint32_t> replay_cache[4096];
         static inline std::atomic<uint64_t> mac_registry[65536];
         static inline std::atomic<uint32_t> global_temporal_registry{0};
@@ -78,7 +78,7 @@ namespace slabflux::net {
 
         // MUST be called during engine::ignite()
         static void seed_keys() noexcept {
-            if (is_seeded) return;
+            if (is_seeded.load(std::memory_order_acquire)) return;
             
             bool urandom_success = false;
             int fd = ::open("/dev/urandom", O_RDONLY);
@@ -111,7 +111,7 @@ namespace slabflux::net {
                     rk[i] = _mm_set_epi64x(r1, r2);
                 }
             }
-            is_seeded = true;
+            is_seeded.store(true, std::memory_order_release);
         }
 
         // CRITICAL FIX: Axiom 34 - Divergent Temporal Manifolds in Disjoint Hardware Substrates

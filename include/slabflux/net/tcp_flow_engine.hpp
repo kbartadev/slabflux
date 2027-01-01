@@ -112,12 +112,15 @@ namespace slabflux::net {
                 auto* hdr6 = reinterpret_cast<const raw_tcp_ipv6_frame*>(get_header());
                 uint16_t ipv6_plen = core::endian::network_to_host16(hdr6->ipv6_plen);
                 uint8_t data_offset_words = hdr6->tcp_data_offset >> 4;
+                if (SL_EXPECT_FALSE(data_offset_words < 5)) data_offset_words = 5;
                 uint32_t tcp_header_len = (data_offset_words * 4);
                 return ipv6_plen > tcp_header_len ? ipv6_plen - tcp_header_len : 0;
             } else {
                 uint16_t ip_len = core::endian::network_to_host16(get_header()->ip_len);
                 uint8_t ip_hlen = (get_header()->ip_ihl_ver & 0x0F) * 4;
+                if (SL_EXPECT_FALSE(ip_hlen < 20)) ip_hlen = 20;
                 uint8_t data_offset_words = get_header()->tcp_data_offset >> 4;
+                if (SL_EXPECT_FALSE(data_offset_words < 5)) data_offset_words = 5;
                 uint32_t headers = ip_hlen + (data_offset_words * 4);
                 return ip_len > headers ? ip_len - headers : 0;
             }
@@ -137,11 +140,9 @@ namespace slabflux::net {
             // CRITICAL FIX: Axiom 9 - Asymmetric Structural Truncation via MBUF Volumetric Wrap
             if (SL_EXPECT_FALSE(len > 65535 - header_len)) len = 65535 - header_len;
             uint32_t total_len = header_len + len;
-            // CRITICAL FIX: Etherleak Information Exposure (CVE-2003-0001)
+            // CRITICAL FIX: Etherleak Information Exposure (CVE-2003-0001) — exact byte zeroing
             if (SL_EXPECT_FALSE(total_len < 60)) {
-                // Since max padding is 6 bytes (60 - 54), a single 64-bit store 
-                // zeros the space instantly without a libc call.
-                *reinterpret_cast<uint64_t*>(reinterpret_cast<char*>(get_header()) + total_len) = 0;
+                std::memset(reinterpret_cast<char*>(get_header()) + total_len, 0, 60 - total_len);
                 total_len = 60;
             }
             mbuf->data_len = total_len;

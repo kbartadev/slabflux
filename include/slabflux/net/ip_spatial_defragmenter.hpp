@@ -97,25 +97,42 @@ namespace slabflux::net {
          * @return A synthesized contiguous raw frame if complete, nullptr otherwise.
          */
         SLAB_HOT raw_tcp_ipv4_frame* process_fragment(const raw_tcp_ipv4_frame* frag_hdr, size_t physical_length, uint64_t now) noexcept {
+            // Bounds guard: must contain Ethernet (14) + minimum IPv4 header (20)
+            if (SL_EXPECT_FALSE(!frag_hdr || physical_length < 34)) return nullptr;
+
+            // Validate IPv4 header length (RFC 791: IHL >= 5 words / 20 bytes) before hashing/reading
+            uint16_t header_len = static_cast<uint16_t>((frag_hdr->ip_ihl_ver & 0x0F) * 4);
+            if (SL_EXPECT_FALSE(header_len < 20 || 14u + header_len > physical_length)) return nullptr;
+            uint16_t ip_len_host = core::endian::network_to_host16(frag_hdr->ip_len);
+            if (SL_EXPECT_FALSE(ip_len_host < header_len || ip_len_host > physical_length - 14)) return nullptr;
+            uint16_t payload_len = ip_len_host - header_len;
+            uint16_t frag_offset_val = core::endian::network_to_host16(frag_hdr->ip_frag_offset);
+            bool more_fragments = (frag_offset_val & 0x2000) != 0;
+            uint32_t offset_bytes = static_cast<uint32_t>(frag_offset_val & 0x1FFF) * 8u;
+            if (SL_EXPECT_FALSE(payload_len == 0)) return nullptr;
+            if (SL_EXPECT_FALSE(offset_bytes + payload_len > 65535u ||
+                                static_cast<uint32_t>(header_len) + offset_bytes + payload_len > 65535u)) return nullptr;
+
             // CRITICAL FIX: IP Defragmentation Hash Assassination (CVE-2018-5391 Variant)
-            // Use hardware CRC32 to cryptographically scatter fragments, neutralizing XOR collision DoS.
+            // Use hardware CRC32 to scatter fragments across the full RFC 791 4-tuple.
             uint64_t mix = (static_cast<uint64_t>(frag_hdr->ip_src) << 32) | frag_hdr->ip_dst;
             mix ^= (static_cast<uint64_t>(frag_hdr->ip_id) << 16) | frag_hdr->ip_protocol;
             uint32_t hash = _mm_crc32_u64(0xDEADBEEF, mix) & (Capacity - 1);
             
-            // CRITICAL FIX: Axiom 3 - Cryptographic Hash Assassination in Spatial Defragmentation
             ip_reassembly_slot* target_slot = nullptr;
             for (size_t i = 0; i < 8; ++i) {
                 uint32_t idx = (hash + i) & (Capacity - 1);
                 auto& slot = slots_[idx];
                 
-                if (slot.active && slot.src_ip == frag_hdr->ip_src && slot.ip_id == frag_hdr->ip_id) {
+                // RFC 791: match full 4-tuple (src_ip, dst_ip, ip_id, protocol)
+                if (slot.active && slot.src_ip == frag_hdr->ip_src && slot.dst_ip == frag_hdr->ip_dst &&
+                    slot.ip_id == frag_hdr->ip_id && slot.protocol == frag_hdr->ip_protocol) {
                     target_slot = &slot;
                     break;
                 }
-                // CRITICAL FIX: Absolute Timeout prevents Slowloris cache starvation
+                // Absolute timeout prevents Slowloris cache starvation
                 if (!slot.active || (now - slot.first_active_ts > 30000)) {
-                    std::memset(&slot, 0, offsetof(ip_reassembly_slot, buffer)); // Zero meta and masks
+                    std::memset(&slot, 0, offsetof(ip_reassembly_slot, buffer));
                     slot.src_ip = frag_hdr->ip_src;
                     slot.dst_ip = frag_hdr->ip_dst;
                     slot.ip_id = frag_hdr->ip_id;
@@ -129,20 +146,6 @@ namespace slabflux::net {
             }
             if (SL_EXPECT_FALSE(!target_slot)) return nullptr; // Hash buckets exhausted
             auto& slot = *target_slot;
-
-            uint16_t frag_offset_val = core::endian::network_to_host16(frag_hdr->ip_frag_offset);
-            bool more_fragments = (frag_offset_val & 0x2000) != 0;
-            uint16_t offset_bytes = (frag_offset_val & 0x1FFF) * 8;
-            uint16_t header_len = (frag_hdr->ip_ihl_ver & 0x0F) * 4;
-            uint16_t ip_len_host = core::endian::network_to_host16(frag_hdr->ip_len);
-            
-            // CRITICAL: Prevent integer underflow if ip_len is maliciously spoofed smaller than the header length
-            if (SL_EXPECT_FALSE(ip_len_host < header_len)) return nullptr;
-            if (SL_EXPECT_FALSE(ip_len_host > physical_length - 14)) return nullptr; // CRITICAL: Prevent OOB Read
-            uint16_t payload_len = ip_len_host - header_len;
-
-            if (SL_EXPECT_FALSE(offset_bytes + payload_len > 65535)) return nullptr; // Structural Malformation
-            if (SL_EXPECT_FALSE(payload_len == 0)) return nullptr; // Empty payloads bypass mask checks
 
             // Branchless Overlap Verification using SIMD-style word masks
             uint32_t start_word = offset_bytes / 64;

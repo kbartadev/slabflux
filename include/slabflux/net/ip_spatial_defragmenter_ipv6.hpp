@@ -61,6 +61,8 @@ namespace slabflux::net {
          * @brief Processes an incoming IPv6 fragment.
          */
         SLAB_HOT raw_ipv6_header* process_fragment(const raw_ipv6_header* hdr, size_t physical_length, uint64_t now) noexcept {
+            // Bounds guard: must contain Ethernet (14) + IPv6 fixed header (40)
+            if (SL_EXPECT_FALSE(!hdr || physical_length < 54)) return nullptr;
             const char* data = reinterpret_cast<const char*>(hdr);
             uint32_t l4_offset = 54;
             uint8_t nxt_hdr = hdr->ipv6_nxt;
@@ -68,28 +70,37 @@ namespace slabflux::net {
             uint32_t frag_id = 0;
             bool more_fragments = false;
             
-            while (nxt_hdr != 6 && nxt_hdr != 17 && nxt_hdr != 59) {
-                if (l4_offset + 8 > physical_length) return nullptr;
+            // Bounded extension-header walk with unsigned length to prevent signed infinite-loop DoS
+            // and cap l4_offset <= 128 to match slot.original_header[128].
+            for (int hop = 0; hop < 8 && nxt_hdr != 6 && nxt_hdr != 17 && nxt_hdr != 59; ++hop) {
+                if (SL_EXPECT_FALSE(l4_offset > 128 || l4_offset + 8 > physical_length)) return nullptr;
                 if (nxt_hdr == 44) {
-                    frag_offset_val = core::endian::network_to_host16(*reinterpret_cast<const uint16_t*>(data + l4_offset + 2));
+                    uint16_t raw_fo = 0;
+                    uint32_t raw_fid = 0;
+                    std::memcpy(&raw_fo, data + l4_offset + 2, 2);
+                    std::memcpy(&raw_fid, data + l4_offset + 4, 4);
+                    frag_offset_val = core::endian::network_to_host16(raw_fo);
                     more_fragments = (frag_offset_val & 1) != 0;
-                    frag_id = core::endian::network_to_host32(*reinterpret_cast<const uint32_t*>(data + l4_offset + 4));
+                    frag_id = core::endian::network_to_host32(raw_fid);
                     break;
                 }
-                nxt_hdr = data[l4_offset];
-                l4_offset += (data[l4_offset + 1] + 1) * 8;
+                nxt_hdr = static_cast<uint8_t>(data[l4_offset]);
+                uint32_t ext_len = (static_cast<uint32_t>(static_cast<uint8_t>(data[l4_offset + 1])) + 1u) * 8u;
+                if (SL_EXPECT_FALSE(ext_len > 128u - (l4_offset - 54u))) return nullptr;
+                l4_offset += ext_len;
             }
             
-            if (nxt_hdr != 44) return nullptr; 
+            if (nxt_hdr != 44 || l4_offset > 128 || l4_offset + 8 > physical_length) return nullptr;
             
-            uint8_t unfrag_nxt_hdr = data[l4_offset]; 
-            uint32_t offset_bytes = frag_offset_val & 0xFFF8;
-            uint32_t header_len = l4_offset + 8; // Length up to and including Frag Header
+            uint8_t unfrag_nxt_hdr = static_cast<uint8_t>(data[l4_offset]);
+            uint32_t offset_bytes = frag_offset_val & 0xFFF8u;
+            uint32_t header_len = l4_offset + 8u; // Length up to and including Frag Header
             uint16_t ipv6_plen = core::endian::network_to_host16(hdr->ipv6_plen);
-            if (physical_length < 14 + 40 + ipv6_plen) return nullptr;
-            uint32_t payload_len = 14 + 40 + ipv6_plen - header_len;
+            uint32_t ip_end = 54u + static_cast<uint32_t>(ipv6_plen);
+            if (SL_EXPECT_FALSE(physical_length < ip_end || header_len >= ip_end)) return nullptr;
+            uint32_t payload_len = ip_end - header_len;
             
-            if (payload_len == 0 || offset_bytes + payload_len > 65535) return nullptr;
+            if (SL_EXPECT_FALSE(payload_len == 0 || offset_bytes + payload_len > 65535u)) return nullptr;
             
             uint64_t mix = hdr->ipv6_src[0] ^ hdr->ipv6_src[1] ^ hdr->ipv6_dst[0] ^ hdr->ipv6_dst[1] ^ frag_id;
             uint32_t hash = static_cast<uint32_t>(mix ^ (mix >> 32)) & (MaxConcurrentFrags - 1);
@@ -134,20 +145,20 @@ namespace slabflux::net {
                 if (slot.presence_mask[start_word] & mask) return nullptr; // Overlap Drop
                 slot.presence_mask[start_word] |= mask;
             } else {
-                // Single-Pass Check-and-Set: Mitigates ILP Shadowing and Cache Pressure
+                // Two-pass check-then-set prevents partial overlap poisoning of presence_mask
                 uint64_t start_mask = ~0ULL << start_bit;
                 if (slot.presence_mask[start_word] & start_mask) return nullptr;
-                slot.presence_mask[start_word] |= start_mask;
-
                 for (uint32_t i = start_word + 1; i < end_word; ++i) {
                     if (slot.presence_mask[i] != 0) return nullptr;
+                }
+                if (end_bit > 0 && (slot.presence_mask[end_word] & ((1ULL << end_bit) - 1))) return nullptr;
+
+                slot.presence_mask[start_word] |= start_mask;
+                for (uint32_t i = start_word + 1; i < end_word; ++i) {
                     slot.presence_mask[i] = ~0ULL;
                 }
-
                 if (end_bit > 0) {
-                    uint64_t end_mask = (1ULL << end_bit) - 1;
-                    if (slot.presence_mask[end_word] & end_mask) return nullptr;
-                    slot.presence_mask[end_word] |= end_mask;
+                    slot.presence_mask[end_word] |= (1ULL << end_bit) - 1;
                 }
             }
 
