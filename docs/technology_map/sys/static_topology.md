@@ -44,10 +44,10 @@ struct peer_node {
 };
 
 struct static_topology {
-    static constexpr std::array<peer_node, 2> peers = {{
-        {1, "10.0.0.1", 9000, true}, // Frankfurt A
-        {2, "10.0.0.2", 9000, true}  // Frankfurt B
-    }};
+    static constexpr std::array<peer_node, 2> peers = {
+        peer_node{1, "10.0.0.1", 9000, true}, // Frankfurt A
+        peer_node{2, "10.0.0.2", 9000, true}  // Frankfurt B
+    };
 };
 
 } // namespace slabflux::sys
