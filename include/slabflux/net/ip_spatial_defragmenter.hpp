@@ -124,14 +124,15 @@ namespace slabflux::net {
                 uint32_t idx = (hash + i) & (Capacity - 1);
                 auto& slot = slots_[idx];
                 
-                // RFC 791: match full 4-tuple (src_ip, dst_ip, ip_id, protocol)
-                if (slot.active && slot.src_ip == frag_hdr->ip_src && slot.dst_ip == frag_hdr->ip_dst &&
+                // RFC 791: match active, non-expired slot by full 4-tuple (src_ip, dst_ip, ip_id, protocol)
+                if (slot.active && (now >= slot.first_active_ts && now - slot.first_active_ts <= 30000) &&
+                    slot.src_ip == frag_hdr->ip_src && slot.dst_ip == frag_hdr->ip_dst &&
                     slot.ip_id == frag_hdr->ip_id && slot.protocol == frag_hdr->ip_protocol) {
                     target_slot = &slot;
                     break;
                 }
-                // Absolute timeout prevents Slowloris cache starvation
-                if (!slot.active || (now - slot.first_active_ts > 30000)) {
+                // Absolute timeout prevents Slowloris cache starvation & stale IP-ID collisions
+                if (!slot.active || now < slot.first_active_ts || (now - slot.first_active_ts > 30000)) {
                     std::memset(&slot, 0, offsetof(ip_reassembly_slot, buffer));
                     slot.src_ip = frag_hdr->ip_src;
                     slot.dst_ip = frag_hdr->ip_dst;

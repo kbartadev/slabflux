@@ -110,14 +110,15 @@ namespace slabflux::net {
                 uint32_t idx = (hash + i) & (MaxConcurrentFrags - 1);
                 auto& slot = slots_[idx];
                 
-                if (slot.active && slot.frag_id == frag_id &&
+                if (slot.active && (now >= slot.first_active_ts && now - slot.first_active_ts <= 30000) &&
+                    slot.frag_id == frag_id &&
                     slot.src_ip[0] == hdr->ipv6_src[0] && slot.src_ip[1] == hdr->ipv6_src[1] &&
                     slot.dst_ip[0] == hdr->ipv6_dst[0] && slot.dst_ip[1] == hdr->ipv6_dst[1]) {
                     target_slot = &slot;
                     break;
                 }
                 
-                if (!slot.active || (now - slot.first_active_ts > 30000)) {
+                if (!slot.active || now < slot.first_active_ts || (now - slot.first_active_ts > 30000)) {
                     std::memset(&slot, 0, offsetof(frag_entry, buffer));
                     slot.src_ip[0] = hdr->ipv6_src[0]; slot.src_ip[1] = hdr->ipv6_src[1];
                     slot.dst_ip[0] = hdr->ipv6_dst[0]; slot.dst_ip[1] = hdr->ipv6_dst[1];
