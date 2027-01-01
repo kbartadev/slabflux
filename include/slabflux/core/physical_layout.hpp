@@ -79,7 +79,7 @@ struct alignas(CACHE_LINE_SIZE) padded_wrapper {
  *  SLABFLUX Core performs all memory allocations on the physical CPU socket
  *  where the given thread is running. */
 struct numa_allocator {
-    static void* allocate(size_t size, int node_id) {
+    static void* allocate(size_t size, [[maybe_unused]] int node_id) {
         // OS-specific calls go here:
         // Linux: numa_alloc_onnode()
         // Windows: VirtualAllocExNuma()
@@ -87,7 +87,7 @@ struct numa_allocator {
         return ::operator new(size);  // Current fallback until libnuma is used
     }
 
-    static void deallocate(void* ptr, size_t size) { ::operator delete(ptr); }
+    static void deallocate(void* ptr, [[maybe_unused]] size_t size) { ::operator delete(ptr); }
 };
 
 }  // namespace slabflux::core

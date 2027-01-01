@@ -495,7 +495,7 @@ namespace slabflux::core {
             // Rematerialization: Utilizes bit_cast (C++20) to extract
             // the hardware-level bit pattern of the target for SIMD comparison,
             // ensuring bit-perfect invalidation for any 8-byte POD.
-            const int64_t target_val = std::bit_cast<int64_t>(target);
+            [[maybe_unused]] const int64_t target_val = std::bit_cast<int64_t>(target);
 
             #if defined(__AVX512F__)
             const __m512i v_target = _mm512_set1_epi64(target_val);
