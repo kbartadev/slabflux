@@ -70,6 +70,13 @@ jobs:
             -Iinclude tests/hft/verify_hft_stack.cpp -o verify_hft_stack
           ./verify_hft_stack
 
+      - name: Run network exploit regression suite (ASan + UBSan)
+        run: |
+          ${{ matrix.cxx }} -std=c++20 -O2 -g -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
+            -fsanitize=address,undefined -fno-omit-frame-pointer \
+            -Iinclude tests/net/verify_net_exploits.cpp -o verify_net_exploits
+          ./verify_net_exploits
+
       - name: Run hot-path verification (TSan)
         run: |
           ${{ matrix.cxx }} -std=c++20 -O2 -g -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
