@@ -45,6 +45,13 @@ using namespace slabflux::security;
 static std::atomic<bool> g_forbid_alloc{false};
 static std::atomic<uint64_t> g_alloc_violations{0};
 
+#if defined(__has_feature)
+#  define SLAB_TEST_TSAN __has_feature(thread_sanitizer)
+#else
+#  define SLAB_TEST_TSAN 0
+#endif
+
+#if !defined(__SANITIZE_THREAD__) && !SLAB_TEST_TSAN
 void* operator new(std::size_t size) {
     if (g_forbid_alloc.load(std::memory_order_relaxed)) {
         g_alloc_violations.fetch_add(1, std::memory_order_relaxed);
@@ -55,6 +62,7 @@ void* operator new(std::size_t size) {
 }
 void operator delete(void* p) noexcept { std::free(p); }
 void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+#endif
 
 namespace {
 
