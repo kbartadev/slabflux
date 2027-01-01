@@ -2,6 +2,64 @@
   <img src="./assets/slabflux.svg" alt="Project Logo">
 </p>
 
+<h3 align="center">Header-only C++20 deterministic execution substrate — zero-allocation, lock-free, AVX-512 native.</h3>
+
+<p align="center">
+  <a href="https://github.com/kbartadev/slabflux/actions/workflows/ci.yml"><img src="https://github.com/kbartadev/slabflux/actions/workflows/ci.yml/badge.svg" alt="SLABFLUX Hot-Path CI"></a>
+  <a href="./benchmarks/INDEX.md"><strong>Benchmarks</strong></a> ·
+  <a href="#60-second-quickstart"><strong>Quickstart</strong></a> ·
+  <a href="./docs/tutorials/tut.index.md"><strong>Tutorials</strong></a> ·
+  <a href="./docs/global.index.md"><strong>Specification</strong></a> ·
+  <a href="./examples/INDEX.md"><strong>Examples</strong></a>
+</p>
+
+---
+
+## Measured Head-to-Head on Identical Hardware
+
+All comparisons measured live on the same machine (**AMD Ryzen 5 9600X**, Zen 5, 6 physical cores, SMT `off`, locked `5484 MHz`, Debian 13, GCC 14.2.0 `-O3 -march=native` / OpenJDK 21 C2 JIT). Full methodology, scope caveats, and reproduction commands: **[`benchmarks/INDEX.md`](./benchmarks/INDEX.md)**.
+
+| Workload | SlabFlux (header-only C++20) | Competitor | Margin |
+| :--- | ---: | ---: | :--- |
+| **AES-128-GCM (`16 KiB`, 1 core)** | **26.67–27.80 GiB/s** (`549 ns`) | OpenSSL 3.5.6 (asm): `25.25 GiB/s` | **+5.6% to +10.1% faster** |
+| **AES-128-GCM (`1 KiB` / `64 B`)** | **17.44 / 1.04 GiB/s** | OpenSSL 3.5.6: `6.76 / 0.65 GiB/s` | **2.58× / +59% faster** |
+| **SHA-256 (`16 KiB`, 1 core)** | **2.48–2.49 GiB/s** | OpenSSL 3.5.6 (SHA-NI): `2.46 GiB/s` | **+1.2% faster** |
+| **HTTP/1.1 Parser (`95 B`, 3h)** | **18.82 ns/req** (`53.1 M/s`) | `picohttpparser`: `25.93 ns` · `uWebSockets`: `39.99 ns` · `llhttp`: `52.32 ns` · `Boost.Beast`: `85.72 ns` · `Netty`: `514.6 ns` | **1.38× – 27.3× faster** |
+| **HTTP/1.1 Parser (`786 B`, 15h JWT)** | **85.28 ns/req** (**8.58 GiB/s**) | `picohttpparser`: `115.99 ns` · `uWebSockets`: `138.19 ns` · `llhttp`: `243.87 ns` · `Boost.Beast`: `577.1 ns` | **1.36× – 6.7× faster** |
+| **Cross-Core SPSC RTT** | **68.7–79.9 ns** mean (`111 ns` p99.9) | `seastar::smp::submit_to`: `761.4 ns` · `LMAX Disruptor 4.0`: `217.4 ns` · `Agrona/Aeron`: `312.3 ns` | **2.7× – 8.4× faster** |
+| **Cross-Core SPSC vs C++ Rings** | **76.2–77.5 ns** RTT (`1,305 M/s` peak) | `boost::lockfree::spsc`: `118.4 ns` · `folly::PCQ`: `113.9 ns` · `rigtorp::SPSC`: `78.5 ns` | **1.01× – 1.66× RTT** |
+| **MPMC Contention (3P/3C, bulk-64)** | **1.87 G/s** (`1,868 M/s`) | `moodycamel` bulk-64 (tokens): `1,018 M/s` | **1.84× faster** |
+| **MPMC 1-by-1 (2P/2C)** | **79.96–91.51 M/s** | `rigtorp::MPMC`: `29.08 M/s` · `moodycamel` (tokens): `29.75 M/s` · `boost::lockfree::queue`: `6.87 M/s` | **2.75× – 12.6× faster** |
+
+> *Honest scope notes: `spsc_ring_conduit` is a bare fixed-type C++20 SPSC ring (Seastar/Disruptor/Agrona provide fuller scheduling, fan-out, or cross-process framing). Bare-metal `io_uring` / `AF_XDP` zero-copy NIC benchmarks require host privileges outside CI. Full win/loss/variance notes live in [`benchmarks/INDEX.md`](./benchmarks/INDEX.md).*
+
+---
+
+## 60-Second Quickstart
+
+Header-only — just point `-Iinclude` at the repo with `-std=c++20 -O3 -march=native`:
+
+```cpp
+#include "slabflux/core/spsc_ring_conduit.hpp"
+#include "slabflux/transport/baremetal_parser.hpp"
+#include "slabflux/security/aes_gcm_hardware.hpp"
+
+// 1. Cross-core lock-free SPSC ring (zero post-ignition allocations)
+slabflux::core::spsc_ring_conduit<uint64_t, 65536> ring;
+ring.try_push(42);
+uint64_t out = 0;
+ring.try_pop(out);
+
+// 2. AVX-512 / AVX2 fused zero-copy HTTP/1.1 parser (~19 ns/req, 8.58 GiB/s)
+slabflux::transport::http_frame frame;
+auto status = slabflux::transport::baremetal_parser::parse(raw_http, frame);
+
+// 3. Hardware AES-128-GCM with cached H^1..H^32 (26.7–27.8 GiB/s, RFC 8446)
+slabflux::security::aes_gcm_hardware::key_table kt;
+slabflux::security::aes_gcm_hardware::init_key_table(raw_key, kt);
+slabflux::security::aes_gcm_hardware::encrypt_in_place(kt, iv, seq, buf, len);
+```
+
 ---
 
 ## Overview
@@ -142,12 +200,14 @@ Core hot-path primitives are continuously verified via [`.github/workflows/ci.ym
 - **Crypto KATs:** SHA-256 NIST vectors (`""`, `"abc"`), HMAC-SHA256 RFC 4231 Test Case 2, AES-128-GCM round-trip + forged-tag/ciphertext rejection across 18 boundary lengths (`0..16384B`).
 - **Concurrency & Safety:** `spsc_ring_conduit` (500K strict FIFO), `mpmc_sharded_conduit` (200K 4T conservation), `mpmc_conduit` (100K 4T conservation), full/empty exhaustion recovery, zero post-ignition heap-allocation trap (`operator new`), `string_service` up to 32 KiB.
 - **Canonical Zen 5 Benchmarks** (`AMD Ryzen 5 9600X`, 6 physical cores, SMT off, GCC 14.2.0, locked `5484 MHz`; 40 raw JSON artifacts in [`benchmarks/results/2026-12-31/`](./benchmarks/results/2026-12-31/)):
-  - Cross-core SPSC (`spsc_ring_conduit`): **69.7 ns RTT** (~34.9 ns one-way), **532–573M/s** (batch-64: **3.51–3.67G/s**).
-  - AES-128-GCM (16 KiB, 4-ZMM VAES+VPCLMULQDQ): **18.77 GiB/s (~20.16 GB/s)** encrypt, **9.68 GiB/s** verified round-trip.
+  - Cross-core SPSC (`spsc_ring_conduit`): **68.7–79.9 ns RTT**, up to **1,305M/s** one-way (batch-64: **3.51–3.67G/s**).
+  - Sharded MPMC (`mpmc_sharded_conduit`, L8): **155M/s** 1P/1C 1-by-1; **1.87G/s** 3P/3C bulk-64.
+  - AES-128-GCM (16 KiB, exact Intel Algorithm 1 GHASH + 512B double-wave VAES+VPCLMULQDQ): **26.67–27.80 GiB/s** encrypt, **11.33 GiB/s** verified round-trip.
   - 100-stage static dispatch (non-DCE): **18.2 ns** vs **114 ns** virtual (~6.3×).
-  - HTTP/1.1 DFA parser (in-memory): **35.6 ns** (**28.1M req/s**).
-  - SHA-256 (SHA-NI, 16 KiB): **2.33–2.49 GiB/s**.
-- **Open / unverified outside CI:** Bare-metal `io_uring` / `AF_XDP` wire-to-wire `p99.99` soak tests (sandboxed/privileged), multi-socket NUMA testing, and secondary/experimental subsystems.
+  - HTTP/1.1 parser (`baremetal_parser`, AVX-512 + AVX2 fused): **18.82 ns** (**53.1M req/s**) on 95 B; **85.28 ns** (**8.58 GiB/s**) on 786 B 15-header requests.
+  - SHA-256 (SHA-NI, 16 KiB, register-resident): **2.48–2.49 GiB/s**.
+- **Standalone header audit:** **354 / 393** headers pass `g++ -std=c++20 -fsyntax-only` (**95.2%** of the 372 non-SDK headers; 21 require optional `DPDK`/`libsodium`, 18 have legacy/drift issues).
+- **Open / unverified outside CI:** Bare-metal `io_uring` / `AF_XDP` wire-to-wire `p99.99` soak tests (sandboxed/privileged), multi-socket NUMA testing, and formal third-party certifications.
 
 ---
 
