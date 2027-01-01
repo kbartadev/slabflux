@@ -2,7 +2,7 @@
   <img src="./assets/slabflux.svg" alt="Project Logo">
 </p>
 
-<h3 align="center">Header-only C++20 deterministic execution substrate — zero-allocation, lock-free, AVX-512 native.</h3>
+<h3 align="center">Header-only C++20 deterministic execution substrate — custom userspace TCP/IP stack, zero-allocation, lock-free, AVX-512 native.</h3>
 
 <p align="center">
   <a href="https://github.com/kbartadev/slabflux/actions/workflows/ci.yml"><img src="https://github.com/kbartadev/slabflux/actions/workflows/ci.yml/badge.svg" alt="SLABFLUX Hot-Path CI"></a>
@@ -30,8 +30,22 @@ All comparisons measured live on the same machine (**AMD Ryzen 5 9600X**, Zen 5,
 | **Cross-Core SPSC vs C++ Rings** | **76.2–77.5 ns** RTT (`1,305 M/s` peak) | `boost::lockfree::spsc`: `118.4 ns` · `folly::PCQ`: `113.9 ns` · `rigtorp::SPSC`: `78.5 ns` | **1.01× – 1.66× RTT** |
 | **MPMC Contention (3P/3C, bulk-64)** | **1.87 G/s** (`1,868 M/s`) | `moodycamel` bulk-64 (tokens): `1,018 M/s` | **1.84× faster** |
 | **MPMC 1-by-1 (2P/2C)** | **79.96–91.51 M/s** | `rigtorp::MPMC`: `29.08 M/s` · `moodycamel` (tokens): `29.75 M/s` · `boost::lockfree::queue`: `6.87 M/s` | **2.75× – 12.6× faster** |
+| **HTTP/1.1 Server (`4c`, pipelined-16)** | **18.94M req/s** (`0.053 µs/req`) | Single-core `p=1`: `279.6K req/s` (`3.58 µs`) · `p=16`: `4.39M req/s` | **67.7× vs unbatched** |
 
 > *Honest scope notes: `spsc_ring_conduit` is a bare fixed-type C++20 SPSC ring (Seastar/Disruptor/Agrona provide fuller scheduling, fan-out, or cross-process framing). Bare-metal `io_uring` / `AF_XDP` zero-copy NIC benchmarks require host privileges outside CI. Full win/loss/variance notes live in [`benchmarks/INDEX.md`](./benchmarks/INDEX.md).*
+
+---
+
+## Built-In Userspace TCP/IPv4/IPv6 Stack (DPDK-Backed)
+
+Unlike most C++ low-latency libraries that stop at rings or POSIX wrappers, SlabFlux ships its **own zero-allocation userspace TCP/IP stack** under [`include/slabflux/net/`](./include/slabflux/net/):
+
+- **State machine & TCB:** [`tcp_flow_engine.hpp`](./include/slabflux/net/tcp_flow_engine.hpp), [`tcp_transmission_control_block.hpp`](./include/slabflux/net/tcp_transmission_control_block.hpp), [`tcp_wire_engine.hpp`](./include/slabflux/net/tcp_wire_engine.hpp)
+- **Out-of-order reassembly & IPv4/IPv6 defragmentation:** [`tcp_spatial_ooo_matrix.hpp`](./include/slabflux/net/tcp_spatial_ooo_matrix.hpp), [`ip_spatial_defragmenter.hpp`](./include/slabflux/net/ip_spatial_defragmenter.hpp), [`ip_spatial_defragmenter_ipv6.hpp`](./include/slabflux/net/ip_spatial_defragmenter_ipv6.hpp)
+- **O(1) timers & SYN-flood defense:** [`tcp_temporal_wheel.hpp`](./include/slabflux/net/tcp_temporal_wheel.hpp), [`tcp_retransmit_timer.hpp`](./include/slabflux/net/tcp_retransmit_timer.hpp), [`tcp_syn_cookie.hpp`](./include/slabflux/net/tcp_syn_cookie.hpp)
+- **Gateway & socket abstractions:** [`tcp_gateway.hpp`](./include/slabflux/net/tcp_gateway.hpp), [`public_tcp_gateway.hpp`](./include/slabflux/net/public_tcp_gateway.hpp), [`virtual_tcp_socket.hpp`](./include/slabflux/net/virtual_tcp_socket.hpp), [`virtual_tcp_listener.hpp`](./include/slabflux/net/virtual_tcp_listener.hpp), [`virtual_tcp_acceptor.hpp`](./include/slabflux/net/virtual_tcp_acceptor.hpp)
+
+> *Verification status: all 35 / 35 installed `libdpdk 24.11.4`, `liburing 2.9`, and `AF_XDP` headers compile cleanly standalone. Live physical-NIC wire-to-wire `B05` benchmarking requires root and a dedicated bound NIC (preflight script: [`run_b05_baremetal.sh`](./slabflux-bench/workloads/b05_kernel_bypass/run_b05_baremetal.sh)).*
 
 ---
 
