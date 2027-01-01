@@ -72,7 +72,9 @@ namespace slabflux::rte {
         }
 
     public:
-        static void execute(io::durable_journal& journal, compute::snapshot_manager& sm) noexcept {
+        template <core::POD EventType, size_t JournalSizeBytes, typename StateLogic>
+        static void execute(io::durable_journal<EventType, JournalSizeBytes>& journal,
+                            compute::snapshot_manager<StateLogic>& sm) noexcept {
             safe_print("[SYSTEM] Initiating Shutdown...\n");
 
             // 1. Flush and close the Journal

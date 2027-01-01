@@ -59,9 +59,8 @@
 #pragma once
 
 #include <atomic>
+#include "slabflux/core/hot_path_alignment.hpp"
 #include "slabflux/integrity_seal.hpp"
-#include "slabflux/core/system_state.hpp"
-#include "slabflux/reactor/reactor.hpp"
 
 namespace slabflux::security {
 
@@ -69,13 +68,13 @@ namespace slabflux::security {
     public:
         /**
          * @brief Verifies the outcome of two independent computations.
-         * Failure triggers a globally visible atomic halt request for clean pipeline teardowns.
+         * On mismatch, clears `running` with release semantics for clean pipeline teardown.
          */
-        static SLAB_FORCE_INLINE void verify(const core::integrity_seal& s1, const core::integrity_seal& s2) noexcept {
+        static SLAB_FORCE_INLINE void verify(const core::integrity_seal& s1,
+                                             const core::integrity_seal& s2,
+                                             std::atomic<bool>& running) noexcept {
             if (__builtin_expect(s1.get_seal() != s2.get_seal(), 0)) [[unlikely]] {
-                // Signal the global atomic barrier to flush networks and drain the pipeline safely
-                //core::system_state::request_halt(core::halt_reason::HARDWARE_BIT_FLIP);
-                reactor::system_running.store(false, std::memory_order_release);
+                running.store(false, std::memory_order_release);
             }
         }
     };

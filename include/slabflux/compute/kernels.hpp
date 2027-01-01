@@ -156,7 +156,7 @@ namespace slabflux::compute::kernels {
         template<typename VecT>
         static SLAB_FORCE_INLINE VecT compute(VecT m, VecT i, VecT p) noexcept {
             VecT res = m;
-            ((res = execution_node<Ops>::template process(res, i, p)), ...);
+            ((res = execution_node<Ops>::process(res, i, p)), ...);
             return res;
         }
     };

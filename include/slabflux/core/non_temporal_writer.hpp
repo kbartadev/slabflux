@@ -58,6 +58,7 @@
 #pragma once
 #include <immintrin.h>
 #include <concepts>
+#include <cstring>
 #include "slabflux/core/hot_path_alignment.hpp"
 
 namespace slabflux::core {

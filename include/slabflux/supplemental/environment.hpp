@@ -67,15 +67,6 @@
 #endif
 
 namespace slabflux::supplemental {
-    class environment {
-    public:
-        void spawn_worker(auto&, auto&, auto&, int) {}
-        void spawn_io_node(auto&, int) {}
-        void start() {}
-    };
-}
-
-namespace slabflux::supplemental {
 
 // ============================================================
 // SUPPLEMENTAL LAYER: ENVIRONMENT BUILDER

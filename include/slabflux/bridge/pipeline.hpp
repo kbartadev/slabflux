@@ -53,10 +53,22 @@
 
 #pragma once
 #include <tuple>
+#include <type_traits>
 #include "slabflux/core/physics.hpp"
 #include "slabflux/core/context.hpp"
 
 namespace slabflux::bridge {
+
+    namespace detail {
+        template <typename T, typename = void>
+        struct has_base_type : std::false_type {};
+
+        template <typename T>
+        struct has_base_type<T, std::void_t<typename T::base_type>> : std::true_type {};
+
+        template <typename T>
+        inline constexpr bool has_base_type_v = has_base_type<T>::value;
+    } // namespace detail
 
     template <typename... Strategies>
     class pipeline {
@@ -66,7 +78,7 @@ namespace slabflux::bridge {
         template <typename CurrentStrategyLayer, typename DataLayer, typename OriginalEvent, typename S, typename Ctx>
         SLAB_FORCE_INLINE void execute_strategy_axis(S& s, core::event_ptr<OriginalEvent>& ev, Ctx& ctx) {
 
-            if constexpr (core::has_base_type_v<CurrentStrategyLayer>) {
+            if constexpr (detail::has_base_type_v<CurrentStrategyLayer>) {
                 execute_strategy_axis<typename CurrentStrategyLayer::base_type, DataLayer>(
                     static_cast<typename CurrentStrategyLayer::base_type&>(s), ev, ctx);
             }
@@ -102,7 +114,7 @@ namespace slabflux::bridge {
         template <typename CurrentDataLayer, typename OriginalEvent, typename S, typename Ctx>
         SLAB_FORCE_INLINE void execute_data_axis(S& s, core::event_ptr<OriginalEvent>& ev, Ctx& ctx) {
 
-            if constexpr (core::has_base_type_v<CurrentDataLayer>) {
+            if constexpr (detail::has_base_type_v<CurrentDataLayer>) {
                 execute_data_axis<typename CurrentDataLayer::base_type, OriginalEvent>(s, ev, ctx);
             }
 

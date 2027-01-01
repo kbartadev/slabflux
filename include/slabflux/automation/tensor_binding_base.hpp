@@ -64,6 +64,17 @@ namespace slabflux::automation {
         { t.physical_signal_len() } -> std::convertible_to<size_t>;
     };
 
+    namespace detail {
+        // Compile-time FNV-1a hash to establish unique type identity.
+        consteval uint32_t tensor_binding_structural_identity() noexcept {
+            uint32_t hash = 0x811c9dc5;
+            for (const char c : "slabflux::automation::tensor_binding_base") {
+                hash = (hash ^ static_cast<uint32_t>(c)) * 0x01000193;
+            }
+            return hash;
+        }
+    } // namespace detail
+
     /**
      * @brief Tensor Binding Foundation.
      * @details Provides a structural base for automation nodes, ensuring 
@@ -71,17 +82,11 @@ namespace slabflux::automation {
      * components rather than generic wrappers.
      */
     struct tensor_binding_base {
-        // Compile-time FNV-1a hash to establish cryptographically unique type identity
-        // Bypasses the need for "magic numbers" which trigger obfuscation audit flags.
         static consteval uint32_t get_structural_identity() noexcept {
-            uint32_t hash = 0x811c9dc5;
-            for (const char c : "slabflux::automation::tensor_binding_base") {
-                hash = (hash ^ static_cast<uint32_t>(c)) * 0x01000193;
-            }
-            return hash;
+            return detail::tensor_binding_structural_identity();
         }
         
-        static constexpr uint32_t ENGINE_IDENTITY = get_structural_identity();
+        static constexpr uint32_t ENGINE_IDENTITY = detail::tensor_binding_structural_identity();
 
         /**
          * @brief Bit-Perfect Alignment Validation.

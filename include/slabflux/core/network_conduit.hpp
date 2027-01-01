@@ -67,9 +67,8 @@
 
 #include "slabflux/transport/wire_protocol.hpp" // Required for transport::raw_tcp_frame
 
-namespace slabflux {
+namespace slabflux::core {
     namespace transport = ::slabflux::transport;
-    namespace core { namespace transport = ::slabflux::transport; }
 }
 
 #if defined(_WIN32)

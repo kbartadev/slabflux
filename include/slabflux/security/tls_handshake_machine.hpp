@@ -257,7 +257,6 @@ namespace slabflux::security {
          * @details Executes Radix-52 IFMA arithmetic for constant-time signing over the SECG curve.
          */
         static SLAB_HOT void sign(uint8_t sig_r[32], uint8_t sig_s[32], const uint8_t* priv_key, const uint8_t* msg, size_t msg_len) noexcept {
-#if defined(__AVX512IFMA__)
             // 1. Hash the incoming payload using SHA-NI
             uint8_t z_hash[32];
             sha256_state st;
@@ -271,6 +270,7 @@ namespace slabflux::security {
                 while (!_rdrand64_step(&r));
                 __builtin_memcpy(k + (i * 8), &r, 8);
             }
+#if defined(__AVX512IFMA__)
 
             // 3. AVX-512 IFMA Base Point Multiplication (R = k * G)
             // Radix-52 packing of the nonce 'k' into a ZMM register

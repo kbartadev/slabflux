@@ -87,7 +87,7 @@ public:
      * @details Pipelined execution. We prefetch the NEXT frame
      * while processing the current one to hide memory latency.
      */
-    SL_ALIGN SL_SECTION_HOT SLAB_HOT
+    SL_SECTION_HOT SLAB_HOT
     void on_raw_frame(const Input& raw_input) noexcept {
 
         // 1. RESERVE: O(1) Get pointer to YOUR io_uring buffer

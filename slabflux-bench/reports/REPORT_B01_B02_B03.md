@@ -80,8 +80,23 @@ hugepages_total=0
 | `B03_P1_1C` | `virtual_dynamic` | 19.7 [19.7, 19.8] | 20 | 21 | 24 | 38 | 18 | 27873 | 0.0019% | 0.0002% | 0.0002% |
 | `B03_P2_2C` | `slabflux_2core_spsc` | 102.8 [99.1, 108.9] | 101 | 132 | 152 | 2304 | 2204 | 2197048 | 0.0145% | 0.0049% | 0.0042% |
 
-## 6. Scope & Unmeasured Suites (Inconclusive)
+## 6. B06: Memory Stability & Zero-Allocation-After-Ignition (Aligned + Unaligned `operator new`/`delete` Trap)
+
+Verified with both unaligned and C++17 aligned (`std::align_val_t`) global `operator new`/`delete` overrides armed strictly after subsystem initialization. Raw data: `slabflux-bench/results/b06_memory.csv`.
+
+| Subsystem | Ops | Heap Allocs | Bytes | Frees | dRSS (KB) | Minor Faults | p50 (ns) | p99 (ns) | p99.9 (ns) | p99.99 (ns) | Max (ns) | Errors |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `slabflux_spsc_ring_conduit` | 1,000,000 | **0** | **0** | **0** | 7,940* | 426* | 20 | 21 | 21 | 30 | 95,118 | 0 |
+| `slabflux_mpmc_sharded_conduit` | 1,000,000 | **0** | **0** | **0** | 0 | 0 | 20 | 31 | 31 | 40 | 575,048 | 0 |
+| `slabflux_mpmc_pool_lifecycle` | 1,000,000 | **0** | **0** | **0** | 0 | 0 | 20 | 31 | 31 | 31 | 6,192 | 0 |
+| `slabflux_local_pool_lifecycle` | 1,000,000 | **0** | **0** | **0** | 0 | 0 | 20 | 21 | 21 | 21 | 263,765 | 0 |
+| `slabflux_string_service_sso_and_chain` | 250,000 | **0** | **0** | **0** | 0 | 0 | 30 | 41 | 41 | 41 | 2,485 | 0 |
+| `slabflux_baremetal_http_parser` | 1,000,000 | **0** | **0** | **0** | 0 | 0 | 30 | 31 | 40 | 41 | 70,532 | 0 |
+| `baseline_std_new_delete_64B` | 1,000,000 | 1,000,000 | 64,000,000 | 1,000,000 | 0 | 0 | 30 | 31 | 40 | 41 | 411,020 | 0 |
+
+*First-touch fault-in of the benchmark harness's own `1,000,000 × 8 B` latency sample vector during the first measured subsystem; every subsequent SlabFlux subsystem recorded `0 KB` RSS growth and `0` minor page faults.
+
+## 7. Scope & Unmeasured Suites (Inconclusive)
 - **Cross-NUMA (`B01`/`B02`):** Single-NUMA system (`numa_nodes=1`).
 - **`B03` `P3` (4-core) / `P4` (8-core):** `P4` requires >=8 physical cores (6 online, SMT off).
 - **`B04` (TCP Request-Response) & `B05` (Kernel-Bypass DPDK):** Require bare-metal NIC / privileged `DPDK` / `io_uring` environment.
-- **`B06` (Memory Stability under pressure):** Pending separate soak harness.

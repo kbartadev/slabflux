@@ -52,8 +52,12 @@
  * ============================================================================*/
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
 #include <string_view>
 #include <sys/mman.h>
 #include <sys/stat.h>
@@ -62,6 +66,7 @@
 
 #include "slabflux/core/hot_path_alignment.hpp"
 #include "slabflux/core/memory.hpp"
+#include "slabflux/transport/wire_protocol.hpp"
 
 namespace slabflux::io {
 

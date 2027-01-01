@@ -51,6 +51,16 @@
  * See accompanying LICENSE and NOTICE files for the integrated terms of use.
  * ============================================================================*/
 
+#pragma once
+
+/**
+ * @file reactor.hpp
+ * @deprecated Legacy architectural sketch referencing removed symbols
+ * (`hardware_nic`, `labs::cluster::global_node_state`, `io::shm_arena_duplex`,
+ * `io::shm_duplex`). Define `SLABFLUX_ENABLE_LEGACY` only when porting old code.
+ */
+#if defined(SLABFLUX_ENABLE_LEGACY)
+
 #include <atomic>
 #include <thread>
 #include <x86intrin.h>
@@ -175,3 +185,4 @@ namespace slabflux::reactor {
         }
     }
 }
+#endif // SLABFLUX_ENABLE_LEGACY

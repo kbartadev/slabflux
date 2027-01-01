@@ -52,6 +52,13 @@
  * ============================================================================*/
 
 #pragma once
+
+/**
+ * @file snapshot_sync.hpp
+ * @deprecated Legacy prototype referencing removed header `entity_slab.hpp`
+ * and optional `<liburing.h>`. Define `SLABFLUX_ENABLE_LEGACY` when porting.
+ */
+#if defined(SLABFLUX_ENABLE_LEGACY)
 #include <liburing.h>
 #include "entity_slab.hpp"
 #include "sf_node_ctx.hpp"
@@ -116,3 +123,4 @@ public:
 };
 
 } // namespace slabflux::net
+#endif // SLABFLUX_ENABLE_LEGACY

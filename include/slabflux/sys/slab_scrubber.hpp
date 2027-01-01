@@ -59,6 +59,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include "slabflux/core/integrity_validator.hpp"
 
 namespace slabflux::sys {
@@ -72,7 +73,7 @@ namespace slabflux::sys {
             auto current_hash = core::integrity_validator::compute_checksum(start, len);
             if (current_hash != expected_hash) {
                 // Raise critical alert for immediate failover
-                panic_and_failover("Slab Corruption Detected!");
+                core::handle_critical_error("Slab Corruption Detected!");
             }
         }
     };

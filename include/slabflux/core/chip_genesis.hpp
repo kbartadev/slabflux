@@ -51,6 +51,15 @@
  * See accompanying LICENSE and NOTICE files for the integrated terms of use.
  * ============================================================================*/
 
+#pragma once
+
+/**
+ * @file chip_genesis.hpp
+ * @deprecated Legacy standalone `main()` example snippet stored under `include/`.
+ * Define `SLABFLUX_ENABLE_LEGACY` only when porting old examples.
+ */
+#if defined(SLABFLUX_ENABLE_LEGACY)
+
 #include "slabflux/core/sf_node_ctx.hpp"
 #include "slabflux/compute/vector_lane_engine.hpp"
 #include "slabflux/core/backpressure_valve.hpp"
@@ -90,3 +99,4 @@ int main() {
         telemetry.record_arrival(context.committed_lsn);
     }
 }
+#endif // SLABFLUX_ENABLE_LEGACY

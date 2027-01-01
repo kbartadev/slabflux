@@ -1,0 +1,8 @@
+subsystem,ops,allocs,alloc_bytes,frees,delta_rss_kb,delta_minflt,delta_majflt,p50_ns,p99_ns,p999_ns,p9999_ns,max_ns,errors
+slabflux_spsc_ring_conduit,1000000,0,0,0,7940,426,0,20,21,21,30,95118,0
+slabflux_mpmc_sharded_conduit,1000000,0,0,0,0,0,0,20,31,31,40,575048,0
+slabflux_mpmc_pool_lifecycle,1000000,0,0,0,0,0,0,20,31,31,31,6192,0
+slabflux_local_pool_lifecycle,1000000,0,0,0,0,0,0,20,21,21,21,263765,0
+slabflux_string_service_sso_and_chain,250000,0,0,0,0,0,0,30,41,41,41,2485,0
+slabflux_baremetal_http_parser,1000000,0,0,0,0,0,0,30,31,40,41,70532,0
+baseline_std_new_delete_64B,1000000,1000000,64000000,1000000,0,0,0,30,31,40,41,411020,0

@@ -56,6 +56,10 @@
 #include <utility>
 #include <type_traits>
 
+#include "slabflux/core/hot_path_alignment.hpp"
+#include "slabflux/pipeline/ancestor_expansion.hpp"
+#include "slabflux/pipeline/phase_engine.hpp"
+#include "slabflux/pipeline/signature_router.hpp"
 #include "slabflux/pipeline/context_vault.hpp"
 
 namespace slabflux::core {

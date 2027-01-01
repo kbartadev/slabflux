@@ -167,6 +167,9 @@ public:
 // ============================================================
 // DEVELOPER-FRIENDLY ALIAS
 // ============================================================
-using smart_string = basic_smart_string<global_string_pool>;
+// Note: `template<std::size_t Cap> using smart_string = mpmc_smart_string<Cap>;`
+// is defined in global_string_pool.hpp. This alias avoids conflicting with it.
+using default_smart_string [[deprecated("Use smart_string<Cap> from global_string_pool.hpp or basic_smart_string<Pool> directly")]] =
+    basic_smart_string<default_string_pool>;
 
 } // namespace slabflux::core

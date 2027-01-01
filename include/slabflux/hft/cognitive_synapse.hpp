@@ -53,6 +53,13 @@
 
 #pragma once
 
+/**
+ * @file cognitive_synapse.hpp
+ * @deprecated Legacy prototype referencing removed `BaseEngineRunner`
+ * (formerly in `reaktor.cpp`). Define `SLABFLUX_ENABLE_LEGACY` when porting.
+ */
+#if defined(SLABFLUX_ENABLE_LEGACY)
+
 #include <string_view>
 #include <cstring>
 #include <span>
@@ -148,3 +155,4 @@ namespace slabflux::hft {
     };
 
 } // namespace slabflux::hft
+#endif // SLABFLUX_ENABLE_LEGACY

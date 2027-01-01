@@ -106,9 +106,9 @@ namespace slabflux::cluster {
         // ============================================================
         // THE HOT PATH — Relentless Replication
         // ============================================================
-        template <typename EventPayload>
+        template <typename EventPayload, typename Pool>
         requires CausalEventPayload<EventPayload>
-        [[gnu::always_inline]] inline void replicate(slabflux::core::managed_data<EventPayload>& ev, uint16_t target_peer) noexcept {
+        [[gnu::always_inline]] inline void replicate(slabflux::core::managed_data<EventPayload, Pool>& ev, uint16_t target_peer) noexcept {
             if (target_peer >= MaxPeers || !peer_tx_pipes_[target_peer]) [[unlikely]] return;
 
             // 1. Hybrid Logical Clock Generation
@@ -147,9 +147,9 @@ namespace slabflux::cluster {
         }
 
         // Broadcast: When a state break must be known by every server
-        template <typename EventPayload>
+        template <typename EventPayload, std::size_t PoolCapacity>
         requires CausalEventPayload<EventPayload>
-        inline void blast_to_all(slabflux::core::pool<EventPayload>& pool, const EventPayload& state_snapshot) noexcept {
+        inline void blast_to_all(slabflux::core::pool<EventPayload, PoolCapacity>& pool, const EventPayload& state_snapshot) noexcept {
             uint64_t current_tsc = __rdtsc();
             uint64_t last = last_tsc_.load(std::memory_order_relaxed);
             uint64_t causal_token;

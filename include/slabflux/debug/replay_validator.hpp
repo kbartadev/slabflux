@@ -56,6 +56,14 @@
 
 #pragma once
 
+/**
+ * @file replay_validator.hpp
+ * @deprecated Legacy prototype referencing removed headers (`journal_reader.hpp`,
+ * `logic_engine.hpp`, `core/snapshot_engine.hpp`) and undeclared `arbiter_`.
+ * Define `SLABFLUX_ENABLE_LEGACY` when porting.
+ */
+#if defined(SLABFLUX_ENABLE_LEGACY)
+
 #include "slabflux/core/snapshot_engine.hpp"
 #include "slabflux/core/journal_reader.hpp"
 #include "slabflux/core/logic_engine.hpp"
@@ -108,3 +116,4 @@ namespace slabflux::debug {
         }
     };
 }
+#endif // SLABFLUX_ENABLE_LEGACY

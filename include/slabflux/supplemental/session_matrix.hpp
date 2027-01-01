@@ -78,11 +78,11 @@ namespace slabflux::supplemental {
      * 
      * @tparam Capacity Power-of-two number of simultaneous sessions.
      */
-    template <size_t Capacity = 65536>
+    template <typename ContextList, size_t Capacity = 65536>
     class alignas(64) session_matrix {
         static_assert((Capacity & (Capacity - 1)) == 0, "Capacity must be a power of 2");
         
-        using VaultType = typename vault_from_list<reflection::all_registered_contexts>::type;
+        using VaultType = typename vault_from_list<ContextList>::type;
         std::array<VaultType, Capacity> sessions_{};
 
     public:

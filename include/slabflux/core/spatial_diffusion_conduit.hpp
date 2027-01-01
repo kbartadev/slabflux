@@ -175,7 +175,7 @@ namespace slabflux::core {
          * @details Scans 32 slots per cycle looking for an empty patch of memory.
          */
         SLAB_FORCE_INLINE bool try_push(const T& item) noexcept {
-            size_t& cursor = get_diffused_cursor();
+            size_t cursor = get_diffused_cursor();
             const __m256i v_empty = _mm256_setzero_si256(); // Target state: 0 (EMPTY)
 
             // Sweep the entire matrix once
@@ -236,7 +236,7 @@ namespace slabflux::core {
          * @details Radars 32 slots per cycle looking for active, ready data.
          */
         SLAB_FORCE_INLINE bool try_pop(T& out_item) noexcept {
-            size_t& cursor = get_diffused_cursor();
+            size_t cursor = get_diffused_cursor();
             const __m256i v_ready = _mm256_set1_epi8(STATE_READY);
 
             // Sweep the entire matrix once

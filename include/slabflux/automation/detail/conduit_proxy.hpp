@@ -60,6 +60,7 @@
 
 #pragma once
 #include <immintrin.h>
+#include "slabflux/core/memory.hpp"
 #include "slabflux/core/mpmc_sharded_conduit.hpp"
 #include "slabflux/meta.hpp"
 

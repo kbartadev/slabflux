@@ -67,11 +67,14 @@ namespace slabflux::core {
      */
     template <typename T, size_t Total>
     struct vector_traversal_synthesis {
-        static constexpr size_t StepSize = compute::hardware_vector_traits<T>::width;
-
+#if defined(__AVX512F__)
+        static constexpr size_t StepSize = 16;
+#else
+        static constexpr size_t StepSize = 8;
+#endif
         template <typename Kernel>
         static SLAB_FORCE_INLINE void execute(T* SLAB_RESTRICT target, const T* SLAB_RESTRICT source, Kernel&& k) noexcept {
-            using traits = compute::hardware_vector_traits<T>;
+            using traits = compute::hardware_vector_traits<StepSize>;
 
             SLAB_FLAT_PATH
             for (size_t i = 0; i < Total; i += StepSize) {
@@ -90,12 +93,17 @@ public:
          * the entire entity slab using the traversal synthesis engine.
      */
         void update_positions(entity_component_slab<1024>& slab, float dt) noexcept {
-            using traits = compute::hardware_vector_traits<float>;
+            using synth = vector_traversal_synthesis<float, 1024>;
+            using traits = compute::hardware_vector_traits<synth::StepSize>;
             const auto v_dt = traits::set1(dt);
 
             // Synthesis: Automatically selects ISA-native width (e.g. AVX2 vs AVX-512)
-            vector_traversal_synthesis<float, 1024>::execute(slab.pos_x, slab.vel_x, [&](auto v_p, auto v_v) noexcept {
-                return traits::fmadd(v_v, v_dt, v_p);
+            synth::execute(slab.pos_x, slab.vel_x, [&](auto v_p, auto v_v) noexcept {
+#if defined(__AVX512F__)
+                return _mm512_fmadd_ps(v_v, v_dt, v_p);
+#else
+                return _mm256_fmadd_ps(v_v, v_dt, v_p);
+#endif
             });
     }
 };

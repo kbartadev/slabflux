@@ -117,7 +117,7 @@ class durable_source {
 
         while (is_running_) {
             // 1. Gate priming: request preallocated O(1) empty memory from the Core.
-            auto ev = domain_.template make();
+            auto ev = domain_.make();
 
             if (!ev) {
                 // Backpressure from the Core: the pool is full, the Core cannot keep up.
