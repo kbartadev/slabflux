@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+OUT="${1:-slabflux-bench/results/hardware_manifest.txt}"
+mkdir -p "$(dirname "$OUT")"
+{
+  echo "timestamp_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "git_commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  echo "kernel=$(uname -r)"
+  echo "arch=$(uname -m)"
+  echo "compiler=$(g++ --version | head -n 1)"
+  echo "cpu_model=$(lscpu | awk -F: '/Model name/ {gsub(/^ +/,"",$2); print $2; exit}')"
+  echo "cpus_online=$(cat /sys/devices/system/cpu/online 2>/dev/null || nproc)"
+  echo "smt_control=$(cat /sys/devices/system/cpu/smt/control 2>/dev/null || echo unknown)"
+  echo "governor_cpu0=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null || echo unknown)"
+  echo "max_khz_cpu0=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null || echo unknown)"
+  echo "numa_nodes=$(lscpu | awk -F: '/NUMA node\(s\)/ {gsub(/^ +/,"",$2); print $2; exit}')"
+  echo "mem_total=$(awk '/MemTotal/ {print $2 " " $3}' /proc/meminfo)"
+  echo "hugepages_total=$(awk '/HugePages_Total/ {print $2}' /proc/meminfo)"
+} > "$OUT"
+cat "$OUT"

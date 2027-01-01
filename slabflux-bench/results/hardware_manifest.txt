@@ -1,0 +1,13 @@
+timestamp_utc=2027-01-01T00:13:23Z
+git_commit=9ceebae
+kernel=6.12.101+deb13-amd64
+arch=x86_64
+compiler=g++ (Debian 14.2.0-19) 14.2.0
+cpu_model=AMD Ryzen 5 9600X 6-Core Processor
+cpus_online=0-5
+smt_control=off
+governor_cpu0=performance
+max_khz_cpu0=5484000
+numa_nodes=1
+mem_total=31981456 kB
+hugepages_total=0
