@@ -510,8 +510,7 @@ namespace slabflux::net {
 
                             uint16_t udp_csum = tcp_wire_engine::compute_checksum(udp_hdr, udp_len, pseudo_sum);
                             
-                            if (SL_EXPECT_FALSE(udp_checksum == 0)) GW_DROP("udp6 zero checksum");
-                    if (udp_csum == 0 || udp_csum == 0xFFFF) {
+                            if (udp_checksum == 0 || udp_csum == 0 || udp_csum == 0xFFFF) {
                                 if constexpr (requires { defragmenter_.on_udp(std::declval<inbound_udp_frame>()); }) {
                                     inbound_udp_frame frame{
                                         data + 14 + ip_hlen + 8,
