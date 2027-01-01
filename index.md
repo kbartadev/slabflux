@@ -2,7 +2,7 @@
 
 Welcome to the technical gateway for the **SLABFLUX Runtime Engine**. This environment is engineered for deterministic, bare-metal execution where sub-microsecond latency is the primary constraint. 
 
-SlabFlux provides a **Automation Layer (SAL)** designed for:
+SlabFlux provides an **Automation Layer (SAL)** designed for:
 *   **AI & Cognitive Compute:** Deterministic inference pipelines and localized NUMA weight management.
 *   **Game Engines & Simulation:** High-tickrate physics backends and branchless multiplayer logic.
 *   **High-Frequency Trading:** Zero-jitter event sourcing and sub-nanosecond temporal precision.
@@ -43,6 +43,7 @@ The documentation is organized by functional domain to support rapid integration
 | **[Hardening & Tuning](./docs/spec.29.operating.system.hardening.md)** | Kernel isolation, Intel CAT partitioning, and the STS specification. |
 | **[Operational Index](./docs/operations/ops.index.md)** | Deployment runbooks, troubleshooting, and micro-latency telemetry. |
 | **[Build & Integration](./docs/spec.08.build.and.integration.md)** | Reproducible build standards and toolchain requirements. |
+| **[APT / Debian Packaging](./docs/APT_PACKAGING.md)** | `libslabflux-dev` `.deb` build, `pkg-config`, CMake config, and local APT install. |
 
 ---
 
