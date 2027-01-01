@@ -112,6 +112,15 @@ Measured directly on the host kernel (`127.0.0.1`, `TCP_NODELAY`, FNV-1a checksu
 | `posix_tcp_loopback` | 4096 B | 5,412.8 | 5,129 | 6,993 | 8,957 | 32,981 | 213,941 | 0 |
 | `io_uring_tcp_loopback` | 4096 B | 5,485.7 | 5,179 | 7,053 | 9,057 | 25,948 | 133,350 | 0 |
 
+### 7b. SlabFlux HTTP/1.1 Keep-Alive, Pipelined & 4-Core Server Scaling (`baremetal_parser`)
+Raw data: `slabflux-bench/results/b04_http_server.csv` (`127.0.0.1`, `TCP_NODELAY`, prebaked `200 OK` response).
+
+| Mode | Cores | Pipeline | Total Reqs | Throughput (req/s) | Avg / Req (µs) |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| `keepalive_1c_p1` | 1 | 1 | 40,000 | 279,597 | 3.577 |
+| `pipelined_1c_p16` | 1 | 16 | 160,000 | 4,388,883 | 0.228 |
+| `reuseport_4c_p16` | 4 | 16 | 640,000 | 18,942,826 | 0.053 |
+
 ## 8. Scope & Unmeasured Suites (Inconclusive)
 - **Cross-NUMA (`B01`/`B02`):** Single-NUMA system (`numa_nodes=1`).
 - **`B03` `P4` (8-core):** Requires >=8 physical cores (6 online, SMT off). `P1`, `P2`, and `P3` (4-core) are all complete with 0 errors.
