@@ -11,3 +11,11 @@ _deps*
 CMakeFiles
 *.ts
 compile_commands.json
+dist/
+debian/libslabflux-dev/
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/*.debhelper*
+debian/*.substvars
+*.deb

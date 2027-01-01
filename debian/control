@@ -1,0 +1,31 @@
+Source: slabflux
+Section: libdevel
+Priority: optional
+Maintainer: Kristof Barta <kbartadev@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://github.com/kbartadev/slabflux
+Vcs-Git: https://github.com/kbartadev/slabflux.git
+Vcs-Browser: https://github.com/kbartadev/slabflux
+Rules-Requires-Root: no
+
+Package: libslabflux-dev
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Recommends: g++ (>= 12) | clang (>= 16),
+            cmake (>= 3.20),
+            liburing-dev,
+            libnuma-dev,
+            libdpdk-dev,
+            libxdp-dev,
+            libbpf-dev
+Suggests: libsodium-dev
+Description: Deterministic C++20 header-only low-latency execution substrate
+ SlabFlux is a zero-allocation-after-ignition C++20 header-only substrate
+ providing lock-free SPSC/MPMC conduits, preallocated slab pools,
+ hardware-accelerated SHA-256/AES-128-GCM primitives, SIMD HTTP/1.1 parsing,
+ and optional io_uring/AF_XDP/DPDK kernel-bypass adapters.
+ .
+ This package installs the public headers, CMake package configuration,
+ pkg-config metadata, and license notices.

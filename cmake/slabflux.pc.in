@@ -1,0 +1,7 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+includedir=${prefix}/include
+
+Name: slabflux
+Description: Deterministic C++20 header-only low-latency execution substrate
+Version: @PROJECT_VERSION@
+Cflags: -I${includedir} -std=c++20

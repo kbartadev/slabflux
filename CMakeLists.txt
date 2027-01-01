@@ -256,9 +256,41 @@ configure_package_config_file(
 install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/slabflux_config.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/slabflux_config_version.cmake"
-    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/slabflux_meta.cmake"
     DESTINATION lib/cmake/slabflux
 )
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/slabflux_meta.cmake")
+    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/slabflux_meta.cmake"
+        DESTINATION lib/cmake/slabflux
+    )
+endif()
+
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/slabflux.pc.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/slabflux.pc"
+    @ONLY
+)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/slabflux.pc"
+    DESTINATION share/pkgconfig
+)
+
+# -------------------------------------------------------------
+# Debian / APT Packaging (CPack DEB)
+# -------------------------------------------------------------
+set(CPACK_PACKAGE_NAME "libslabflux-dev")
+set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+set(CPACK_PACKAGE_VENDOR "SlabFlux")
+set(CPACK_PACKAGE_CONTACT "Kristof Barta <kbartadev@users.noreply.github.com>")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Deterministic C++20 header-only low-latency execution substrate")
+set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "all")
+set(CPACK_DEBIAN_PACKAGE_SECTION "libdevel")
+set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "g++ (>= 12) | clang (>= 16), cmake (>= 3.20), liburing-dev, libnuma-dev, libdpdk-dev, libxdp-dev, libbpf-dev")
+set(CPACK_DEBIAN_PACKAGE_SUGGESTS "libsodium-dev")
+set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://github.com/kbartadev/slabflux")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+set(CPACK_GENERATOR "DEB")
+include(CPack)
 
 if(CMAKE_EXPORT_COMPILE_COMMANDS)
     add_custom_command(

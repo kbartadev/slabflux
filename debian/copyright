@@ -1,0 +1,11 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: slabflux
+Upstream-Contact: Kristof Barta <kbartadev@users.noreply.github.com>
+Source: https://github.com/kbartadev/slabflux
+
+Files: *
+Copyright: 2026 Kristof Barta
+License: LicenseRef-SlabFlux-Source-Available
+ This package is distributed under the SLABFLUX Source-Available and
+ Ecosystem License. See /usr/share/doc/libslabflux-dev/LICENSE.md and
+ /usr/share/doc/libslabflux-dev/NOTICE.md for full terms and conditions.
