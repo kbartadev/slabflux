@@ -529,8 +529,9 @@ namespace slabflux::net {
                 return;
             }
 
-            // CRITICAL FIX: Port 0 Multiplexing Filter
+            // CRITICAL FIX: Port 0 Multiplexing Filter & TCP Land Attack (CVE-1999-0016)
             if (SL_EXPECT_FALSE(hdr->tcp_src_port == 0 || hdr->tcp_dst_port == 0)) GW_DROP("tcp zero port");
+            if (SL_EXPECT_FALSE(hdr->ip_src == hdr->ip_dst && hdr->tcp_src_port == hdr->tcp_dst_port)) GW_DROP("tcp land attack");
 
             if (SL_EXPECT_FALSE(length < 54)) GW_DROP("tcp short"); // Minimum valid TCP segment
 
