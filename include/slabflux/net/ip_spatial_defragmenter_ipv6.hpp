@@ -10,6 +10,7 @@
 #include <cstring>
 #include <string_view>
 #include <vector>
+#include "slabflux/core/endian.hpp"
 #include "slabflux/core/hot_path_alignment.hpp"
 #include "slabflux/core/mpsc_pool.hpp"
 #include "slabflux/net/raw_tcp_ipv6_frame.hpp" // For raw_ipv6_header

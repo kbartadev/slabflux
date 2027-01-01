@@ -56,6 +56,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <rte_ethdev.h>
 #include <rte_mbuf.h>
 #include <rte_cycles.h>
