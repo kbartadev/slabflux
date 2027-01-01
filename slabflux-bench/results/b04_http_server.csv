@@ -1,0 +1,4 @@
+mode,cores,pipeline,total_reqs,elapsed_s,req_per_sec,avg_us_per_req
+keepalive_1c_p1,1,1,40000,0.143063,279597,3.57658
+pipelined_1c_p16,1,16,160000,0.0364557,4.38888e+06,0.227848
+reuseport_4c_p16,4,16,640000,0.0337859,1.89428e+07,0.0527904
