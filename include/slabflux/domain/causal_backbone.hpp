@@ -53,7 +53,7 @@
 
 #pragma once
 
-#include "../core/pinned_slab_allocator.hpp"
+#include "slabflux/core/pinned_allocator_isolated.hpp"
 #include "../core/spsc_conduit.hpp"
 #include "../core/timing_wheel.hpp"
 #include "../rte/error_arbiter.hpp"

@@ -51,6 +51,7 @@
  * See accompanying LICENSE and NOTICE files for the integrated terms of use.
  * ============================================================================*/
 #pragma once
+#include "slabflux/compute/vector_lane_256.hpp"
 #include "wire_frame_lsn.hpp"
 #include "../core/hole_puncher.hpp"
 #include "../core/sf_node_ctx.hpp"

@@ -61,7 +61,7 @@
 #include <new>
 #include <liburing.h>
 #include "../core/wire_frame_lsn.hpp"
-#include "zero_copy_egress.hpp"
+#include "slabflux/hft/zero_copy_egress.hpp"
 
 namespace slabflux::net {
 
