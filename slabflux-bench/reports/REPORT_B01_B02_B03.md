@@ -65,13 +65,20 @@ hugepages_total=0
 | 1024 B | 4096 | `rigtorp_spsc` | 52.9 [52.2, 53.6] | 0.95× (Verified disadvantage) |
 | 1024 B | 4096 | `folly_pcq` | 42.1 [41.6, 42.4] | 1.19× (Verified advantage) |
 
+## 4. B02: Cross-Core Execution Handoff (Adjacent Physical Cores 0 & 1)
+
+| Implementation | Mean (95% CI) | p50 | p99 | p99.9 | p99.99 | Max | S_L |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `slabflux_spsc` | 79.6 [78.5, 80.8] | 76 | 103 | 143 | 0 | 90520 | baseline |
+| `seastar_smp_submit_to` | 768.9 [765.5, 772.1] | 738 | 917 | 1566 | 0 | 460264 | 9.66× (Verified advantage) |
+
 ## 5. B03: 5-Stage Deterministic Pipeline (10 Runs, 200K msgs/run, Byte-Identical Checksum Errors = 0)
 
 | Config | Implementation | Mean (95% CI) | p50 | p99 | p99.9 | p99.99 | J_99.99 | Max | Miss >1µs | Miss >5µs | Miss >10µs |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `B03_P1_1C` | `slabflux_static` | 19.7 [19.6, 19.7] | 20 | 21 | 21 | 27 | 7 | 17453 | 0.0014% | 0.0001% | 0.0001% |
 | `B03_P1_1C` | `virtual_dynamic` | 19.7 [19.7, 19.8] | 20 | 21 | 24 | 38 | 18 | 27873 | 0.0019% | 0.0002% | 0.0002% |
-| `B03_P2_2C` | `slabflux_2core_spsc` | 102.8 [99.0, 109.0] | 101 | 132 | 152 | 2304 | 2204 | 2197048 | 0.0145% | 0.0049% | 0.0042% |
+| `B03_P2_2C` | `slabflux_2core_spsc` | 102.8 [99.1, 108.9] | 101 | 132 | 152 | 2304 | 2204 | 2197048 | 0.0145% | 0.0049% | 0.0042% |
 
 ## 6. Scope & Unmeasured Suites (Inconclusive)
 - **Cross-NUMA (`B01`/`B02`):** Single-NUMA system (`numa_nodes=1`).
