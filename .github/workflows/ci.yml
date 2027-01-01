@@ -42,6 +42,27 @@ jobs:
             -Iinclude tests/core/verify_hot_path.cpp -lpthread -o verify_asan
           ./verify_asan
 
+      - name: Strict warning check on core hot-path headers
+        run: |
+          for h in \
+            slabflux/core/spsc_ring_conduit.hpp \
+            slabflux/core/mpmc_sharded_conduit.hpp \
+            slabflux/transport/baremetal_parser.hpp \
+            slabflux/security/aes_gcm_hardware.hpp \
+            slabflux/security/sha256_hardware.hpp \
+            slabflux/core/local_pool.hpp \
+            slabflux/core/mpmc_pool.hpp; do
+            echo "#include \"$h\"" | ${{ matrix.cxx }} -std=c++20 -O2 -Wall -Wextra -Wformat=2 -Wundef \
+              -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 -fsyntax-only -Iinclude -x c++ -
+          done
+
+      - name: Run B06 zero-allocation-after-ignition suite
+        run: |
+          mkdir -p slabflux-bench/results
+          ${{ matrix.cxx }} -std=c++20 -O2 -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
+            -Iinclude slabflux-bench/workloads/b06_memory/b06_memory.cpp -lpthread -o b06_memory
+          ./b06_memory
+
       - name: Run hot-path verification (TSan)
         run: |
           ${{ matrix.cxx }} -std=c++20 -O2 -g -msha -maes -mpclmul -mssse3 -msse4.2 -mavx2 \
