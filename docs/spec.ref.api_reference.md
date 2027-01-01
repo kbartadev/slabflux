@@ -69,10 +69,7 @@ Hardware-accelerated computational kernels and execution guards.
 | Component | Description |
 | :--- | :--- |
 | [`error_arbiter`](../include/slabflux/rte/error_arbiter.hpp) | Resiliency logic that quarantines bad events into a lock-free ring instead of crashing. |
-| `fault_severity` | Enum for indicating fault severity (WARNING, CRITICAL, PANIC). |
-| `fault_record` | 16-byte atomic record containing error codes and LSN markers for auditing/error_arbiter. |
-| `avx512_search_backend` | AVX-512 optimized state container capable of 8-key searches per cycle. |
-| `branchless_engine` | Execution motor featuring zero-branch logic and integrated temporal guards. |
+| [`avx512_search_backend`](../include/slabflux/compute/simd_engine.hpp) | AVX-512 optimized state container capable of 8-key searches per cycle. |
 | [`temporal_guard`](../include/slabflux/compute/temporal_guard.hpp) | In-band cycle-budget enforcer that detects processing stalls via RDTSC. |
 | [`intrinsics`](../include/slabflux/hw/intrinsics.hpp) | Platform-agnostic wrappers for SIMD (AVX2/AVX-512), BMI, and cache control. |
 | [`path_guard`](../include/slabflux/compute/path_guard.hpp) | Compile-time directives forcing unrolled branches into linear execution limits. |
@@ -98,8 +95,8 @@ Technical signal wrappers and hardware multiplexing.
 | Component | Description |
 | :--- | :--- |
 | [`iron_ring_buffer`](../include/slabflux/bridge/signal_backbone.hpp) | Enhanced SIMD buffer featuring software pre-fetching to hide cache latency. |
-| `signal` | Envelope providing RDTSC hardware tagging and CRC32 data integrity. |
-| `simd_vector` | Hardware-aligned (alignas 32/64 byte) vector signal structure. |
+| [`sovereign_signal`](../include/slabflux/security/sovereign_signal.hpp) | Envelope providing RDTSC hardware tagging and CRC32 data integrity. |
+| [`simd_vector`](../include/slabflux/compute/simd_ring_buffer.hpp) | Hardware-aligned (alignas 32/64 byte) vector signal structure. |
 | [`slabflux::net::multicast_egress`](../include/slabflux/net/multicast_egress.hpp) | UDP Multicast broadcaster node for low-latency state replication. |
 | [`slabflux::net::delta_broadcaster`](../include/slabflux/net/delta_broadcaster.hpp) | Dispatches sparse bit-diff changes instead of full frames. |
 | [`slabflux::net::delta_compressor`](../include/slabflux/net/delta_compressor.hpp) | Hardware-accelerated bit-packing mechanism for delta replication. |
@@ -122,13 +119,13 @@ Precision synchronization and distributed system coordination.
 | [`clock_steerer`](../include/slabflux/sys/clock_steerer.hpp) | Logic for continuous drift correction of the timeline. |
 | [`lsn_heartbeat`](../include/slabflux/sys/lsn_heartbeat.hpp) | Microsecond-precision stall detector for sequence numbers. |
 | [`causal_mesh`](../include/slabflux/cluster/causal_mesh.hpp) | Topological mapping defining connected instances. |
-| `causal_header` | Bit-exact header for network events ensuring global causal order. |
+| [`causal_header`](../include/slabflux/cluster/causal_mesh.hpp) | Bit-exact header for network events ensuring global causal order. |
 | [`mesh_map`](../include/slabflux/sys/mesh_map.hpp) | Wait-free registry for process discovery and IPC shared memory mapping. |
 | [`static_topology`](../include/slabflux/sys/static_topology.hpp) | Compile-time hardware specification for ultra-optimized deployments. |
 | [`failover_orchestrator`](../include/slabflux/orchestration/failover_orchestrator.hpp) | High-availability state manager for the cluster. |
 | [`fused_nexus_node`](../include/slabflux/core/fused_nexus_node.hpp) | Authoritative state anchor preventing split-brain scenarios. |
 | [`wire_frame_lsn`](../include/slabflux/core/wire_frame_lsn.hpp) | Unit comprising a network frame payload and its associated LSN sequence number. |
-| `state_replay_ring` | Specialized cluster-state container for global synchronization. |
+| [`replay_saga`](../include/slabflux/core/replay_saga.hpp) | Specialized cluster-state container for global synchronization. |
 | [`cluster_orchestrator`](../include/slabflux/cluster/cluster_orchestrator.hpp) | Central state machine orchestrating network rebinding and node life-cycles. |
 | [`slabflux::dist::distributed_mesh_router`](../include/slabflux/dist/distributed_mesh_router.hpp) | IPC/Network routing node ensuring causally consistent delivery. |
 | [`slabflux::dist::discovery_beacon`](../include/slabflux/dist/discovery_beacon.hpp) | Multicast presence announcer for auto-forming the cluster nodes. |
@@ -162,8 +159,8 @@ Linux-native zero-syscall I/O and protocol parsing.
 
 | Component | Description |
 | :--- | :--- |
-| `io_uring_ingress` | High-performance Linux-native zero-syscall I/O loop. |
-| `async_journal` | Asynchronous write-ahead logging (WAL) for system state. |
+| [`io_uring_ingress` (`uring_ingress.hpp`)](../include/slabflux/io/uring_ingress.hpp) | High-performance Linux-native zero-syscall I/O loop. |
+| [`io_uring_durable_journal`](../include/slabflux/io/io_uring_durable_journal.hpp) | Asynchronous write-ahead logging (WAL) for system state. |
 | [`network_conduit`](../include/slabflux/core/network_conduit.hpp) | TCP-based conduit operating via `bind_socket` and `poll_tx/rx`. |
 | [`matrix_nexus`](../include/slabflux/hft/matrix_nexus.hpp) | Protocol-agnostic entry point binding network data directly to the logical core. |
 | [`http_request_event`](../include/slabflux/transport/http.hpp) | 64-byte aligned HTTP event with AVX2 buffer. |
