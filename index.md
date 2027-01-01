@@ -41,6 +41,7 @@ The documentation is organized by functional domain to support rapid integration
 | Resource | Focus |
 | :--- | :--- |
 | **[Hardening & Tuning](./docs/spec.29.operating.system.hardening.md)** | Kernel isolation, Intel CAT partitioning, and the STS specification. |
+| **[Security & Exploit Hardening](./docs/SECURITY_HARDENING.md)** | Audited CVE mitigations, ASan/UBSan exploit regression suite, and `libFuzzer` coverage. |
 | **[Operational Index](./docs/operations/ops.index.md)** | Deployment runbooks, troubleshooting, and micro-latency telemetry. |
 | **[Build & Integration](./docs/spec.08.build.and.integration.md)** | Reproducible build standards and toolchain requirements. |
 | **[APT / Debian Packaging](./docs/APT_PACKAGING.md)** | `libslabflux-dev` `.deb` build, `pkg-config`, CMake config, and local APT install. |
