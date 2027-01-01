@@ -170,14 +170,15 @@ namespace slabflux::net {
                 if (version == 0) return; // Version Negotiation packet
                 
                 uint8_t dcid_len = *ptr++;
-                if (SL_EXPECT_FALSE(ptr + dcid_len > end)) return;
+                // RFC 9000 §17.2: QUIC v1 CID length <= 20; prevent stack buffer overflow into dcid.data[20]
+                if (SL_EXPECT_FALSE(dcid_len > 20 || ptr + dcid_len >= end)) return;
                 
                 quic_connection_id dcid{dcid_len, {0}};
                 std::memcpy(dcid.data, ptr, dcid_len);
                 ptr += dcid_len;
                 
                 uint8_t scid_len = *ptr++;
-                if (SL_EXPECT_FALSE(ptr + scid_len > end)) return;
+                if (SL_EXPECT_FALSE(scid_len > 20 || ptr + scid_len > end)) return;
                 
                 quic_connection_id scid{scid_len, {0}};
                 std::memcpy(scid.data, ptr, scid_len);
@@ -233,6 +234,7 @@ namespace slabflux::net {
                     tcb->rx_initial_hp.encrypt_block(reinterpret_cast<const uint8_t*>(data) + sample_offset, hp_mask);
                     
                     alignas(64) uint8_t packet_buf[1500];
+                    if (SL_EXPECT_FALSE(len > sizeof(packet_buf))) return;
                     std::memcpy(packet_buf, data, len); // L1-resident clone for mutation
                     
                     packet_buf[0] ^= hp_mask[0] & 0x0F; // Unmask Long Header flags
@@ -244,6 +246,7 @@ namespace slabflux::net {
                         packet_number = (packet_number << 8) | packet_buf[pn_offset + i];
                     }
                     
+                    if (SL_EXPECT_FALSE(payload_len < pn_length + 16)) return;
                     size_t header_len = pn_offset + pn_length;
                     size_t encrypted_payload_len = payload_len - pn_length;
                     
@@ -279,6 +282,7 @@ namespace slabflux::net {
                 tcb->rx_app_hp.encrypt_block(reinterpret_cast<const uint8_t*>(data) + sample_offset, hp_mask);
                 
                 alignas(64) uint8_t packet_buf[1500];
+                if (SL_EXPECT_FALSE(len > sizeof(packet_buf))) return;
                 std::memcpy(packet_buf, data, len);
                 
                 packet_buf[0] ^= hp_mask[0] & 0x1F; // Short header mask uses 0x1F
@@ -291,6 +295,7 @@ namespace slabflux::net {
                 }
                 
                 size_t header_len = pn_offset + pn_length;
+                if (SL_EXPECT_FALSE(len < header_len + 16)) return;
                 size_t encrypted_payload_len = len - header_len;
                 
                 // 2. Decrypt Payload (AEAD AES-128-GCM)
