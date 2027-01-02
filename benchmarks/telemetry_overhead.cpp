@@ -56,12 +56,37 @@
  */
 
 #include <benchmark/benchmark.h>
+#include <algorithm>
 #include <atomic>
 #include <thread>
 #include <vector>
+#ifndef _WIN32
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#endif
 #include "slabflux/supplemental/telemetry.hpp"
 
 using namespace slabflux;
+
+namespace {
+    inline void restore_fair_scheduler() noexcept {
+#ifndef _WIN32
+        struct sched_param sp{};
+        sp.sched_priority = 0;
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+        const long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+        if (ncpu > 0) {
+            cpu_set_t mask;
+            CPU_ZERO(&mask);
+            for (long c = 0; c < ncpu && c < CPU_SETSIZE; ++c) {
+                CPU_SET(static_cast<int>(c), &mask);
+            }
+            pthread_setaffinity_np(pthread_self(), sizeof(mask), &mask);
+        }
+#endif
+    }
+}
 
 // Mock Node to wrap with telemetry
 struct mock_compute_node {
@@ -91,14 +116,19 @@ static void BM_Compute_No_Scraping_MultiThreaded(benchmark::State& state) {
     mock_compute_node node;
     slabflux::supplemental::telemetry_wrapper<mock_compute_node> wrapper(node);
 
-    // Ensure threads are pinned to avoid OS scheduler interference
-    slabflux::core::hardware_topology::pin_thread(state.thread_index());
+    const int ncpus = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    if (state.threads() <= ncpus) {
+        slabflux::core::hardware_topology::pin_thread(state.thread_index());
+    } else {
+        restore_fair_scheduler();
+    }
 
     for (auto _ : state) {
         wrapper.on_event(); // Increments the internal counter
         node.process_event();
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 BENCHMARK(BM_Compute_No_Scraping_MultiThreaded)
     ->ThreadRange(1, 8) // Test with 1 to 8 threads
@@ -111,7 +141,8 @@ BENCHMARK(BM_Compute_No_Scraping_MultiThreaded)
 static void BM_Compute_With_Aggressive_Scraping(benchmark::State& state) {
     mock_compute_node node;
     slabflux::supplemental::telemetry_wrapper<mock_compute_node> wrapper(node);
-    
+
+    restore_fair_scheduler();
     std::atomic<bool> running{true};
     
     // Start a background scraper thread that reads as fast as possible

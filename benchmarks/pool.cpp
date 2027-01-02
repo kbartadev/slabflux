@@ -52,9 +52,15 @@
  * ============================================================================*/
 
 #include <benchmark/benchmark.h>
+#include <algorithm>
 #include <thread>
 #include <atomic>
 #include <vector>
+#ifndef _WIN32
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#endif
 #include "slabflux/core/local_pool.hpp"
 #include "slabflux/core/mpmc_pool.hpp"
 #include "slabflux/core/spsc_pool.hpp"
@@ -69,6 +75,25 @@
 #include "slabflux/core/hardware_topology.hpp"
 
 using namespace slabflux::core;
+
+namespace {
+    inline void restore_fair_scheduler() noexcept {
+#ifndef _WIN32
+        struct sched_param sp{};
+        sp.sched_priority = 0;
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+        const long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+        if (ncpu > 0) {
+            cpu_set_t mask;
+            CPU_ZERO(&mask);
+            for (long c = 0; c < ncpu && c < CPU_SETSIZE; ++c) {
+                CPU_SET(static_cast<int>(c), &mask);
+            }
+            pthread_setaffinity_np(pthread_self(), sizeof(mask), &mask);
+        }
+#endif
+    }
+}
 
 /**
  * @brief Benchmark Payload.
@@ -251,18 +276,25 @@ BENCHMARK(BM_Pool_Hybrid_Batch_Throughput)->UseRealTime();
  */
 static void BM_Pool_Hybrid_Contention_Scaling(benchmark::State& state) {
     static mpsc_hybrid_pool<bench_event, 262144, reclaim_strategy::automatic> pool;
-    hardware_topology::pin_thread(state.thread_index());
+    const int ncpus = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    const bool oversubscribed = (state.threads() > ncpus);
+    if (!oversubscribed) {
+        hardware_topology::pin_thread(state.thread_index());
+    } else {
+        restore_fair_scheduler();
+    }
 
     for (auto _ : state) {
         auto* ptr = pool.make_raw();
         while (SL_UNLIKELY(!ptr)) {
-            _mm_pause();
+            if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             ptr = pool.make_raw();
         }
         benchmark::DoNotOptimize(ptr);
         pool.release(ptr);
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 BENCHMARK(BM_Pool_Hybrid_Contention_Scaling)->ThreadRange(1, 8)->UseRealTime();
 
@@ -331,20 +363,25 @@ template <size_t Lanes>
 static void BM_Pool_MPMC_Contention_Scaling(benchmark::State& state) {
     // Static pool shared across all benchmark threads
     static mpmc_pool<bench_event, 262144, Lanes> pool;
-    
-    // Ensure threads are pinned to avoid OS scheduler interference
-    hardware_topology::pin_thread(state.thread_index());
+    const int ncpus = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    const bool oversubscribed = (state.threads() > ncpus);
+    if (!oversubscribed) {
+        hardware_topology::pin_thread(state.thread_index());
+    } else {
+        restore_fair_scheduler();
+    }
 
     for (auto _ : state) {
         auto* ptr = pool.make_raw();
         while (SL_UNLIKELY(!ptr)) {
-            _mm_pause(); // Stabilize L3 bus traffic
+            if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             ptr = pool.make_raw();
         }
         benchmark::DoNotOptimize(ptr);
         pool.release(ptr); // Ensure items processed is set
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 BENCHMARK_TEMPLATE(BM_Pool_MPMC_Contention_Scaling, 1)
     ->Name("BM_Pool_Contention_SingleLane")->ThreadRange(1, 8)->UseRealTime();
@@ -417,41 +454,49 @@ BENCHMARK(BM_Pool_MPSC_Batch_Throughput)->UseRealTime();
 static void BM_Pool_MPSC_Contention_Scaling(benchmark::State& state) {
     using PoolType = slabflux::core::mpsc_pool<bench_event, 1048576, slabflux::core::reclaim_strategy::manual>;
     using HandoffType = slabflux::core::mpmc_conduit<bench_event*, 1048576, 8>;
-    
-    // Global unique pointer safely managed across threads
+
     static std::unique_ptr<PoolType> shared_pool = nullptr;
     static std::unique_ptr<HandoffType> handoff = nullptr;
+    static std::atomic<bool> ready{false};
     static std::atomic<int> active_threads{0};
 
+    const int ncpus = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    const bool oversubscribed = (state.threads() > ncpus);
+
+    // Ensure fair scheduling during setup so oversubscribed threads do not starve
+    // under inherited SCHED_FIFO prio 99 before the barrier completes.
+    restore_fair_scheduler();
+
     // 1. Thread registration for lifetime tracking
+    active_threads.fetch_add(1, std::memory_order_acq_rel);
     if (state.thread_index() == 0) {
         shared_pool = std::make_unique<PoolType>();
         handoff = std::make_unique<HandoffType>();
+        ready.store(true, std::memory_order_release);
+    } else {
+        while (!ready.load(std::memory_order_acquire)) { std::this_thread::yield(); }
     }
-    active_threads.fetch_add(1, std::memory_order_release);
 
-    // Wait until the pool is fully constructed on all threads
-    while (handoff == nullptr) { _mm_pause(); }
-
-    // Lock hardware affinity
-    slabflux::core::hardware_topology::pin_thread(state.thread_index());
+    // Only elevate to SCHED_FIFO when threads <= physical cores
+    if (!oversubscribed) {
+        slabflux::core::hardware_topology::pin_thread(state.thread_index());
+    }
 
     // --- HOT PATH MEASUREMENT LOOP ---
     if (state.thread_index() == 0) {
         // OWNER: Allocates from the MPSC pool and distributes to workers via the MPMC conduit
         for (auto _ : state) {
             shared_pool->reclaim_returns();
-            
+
             bench_event* local_batch[32];
             size_t allocated = shared_pool->make_batch(local_batch, 32);
             if (allocated > 0) {
                 size_t pushed = handoff->push_batch(local_batch, allocated);
                 if (pushed < allocated) {
-                    // Return items that didn't fit into the channel back to the pool
                     shared_pool->release_batch(local_batch + pushed, allocated - pushed);
                 }
             } else {
-                _mm_pause();
+                if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
         }
     } else {
@@ -460,33 +505,30 @@ static void BM_Pool_MPSC_Contention_Scaling(benchmark::State& state) {
         for (auto _ : state) {
             bench_event* local_batch[32];
             size_t popped = handoff->pop_batch(local_batch, 32);
-            
+
             if (popped > 0) {
                 shared_pool->release_batch(local_batch, popped);
                 items_processed += popped;
             } else {
-                _mm_pause();
+                if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
         }
         state.SetItemsProcessed(items_processed);
     }
     // --- END HOT PATH ---
 
-    // 2. Safe teardown protocol
-    // Signal that this thread has finished
+    // 2. Safe teardown protocol: drop SCHED_FIFO before spinning on sibling exit
+    restore_fair_scheduler();
     active_threads.fetch_sub(1, std::memory_order_acq_rel);
 
     if (state.thread_index() == 0) {
-        // The main thread waits until ALL producer threads have fully stopped and exited the loop
-        while (active_threads.load(std::memory_order_acquire) > 0) { _mm_pause(); }
-        
-        // Drain any remaining items from the channel and pool for cleanliness
+        while (active_threads.load(std::memory_order_acquire) > 0) { std::this_thread::yield(); }
+
         bench_event* trash[32];
         while (handoff->pop_batch(trash, 32) > 0) {}
         shared_pool->reclaim_returns();
 
-        // Once all threads are dead and guaranteed not to touch memory anymore,
-        // the main thread safely destroys the pool before the program's official exit phase.
+        ready.store(false, std::memory_order_release);
         handoff.reset();
         shared_pool.reset();
     }

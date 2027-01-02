@@ -45,14 +45,14 @@ These benchmarks measure the raw CPU cycles required for SPSC (Single-Producer S
 | **False-Sharing Test** | 19.53 ms | 31.25 µs | 1000 | Wall vs. CPU reflects unnormalized contention wait; see canonical per-op ns table below |
 
 ### String Service (Hybrid SSO) Benchmarks
-The `slabflux::string_service` uses **Hybrid SSO** logic. Strings <= 48B stay on the inline SSO path. Larger strings use slab fragmentation across the `slabflux::pool`. *(Units in this table: `Gi/s` denotes binary `GiB/s`; note that `include/slabflux/core/string_service.hpp:183` caps assignments at 64 chunks.)*
+The `slabflux::string_service` uses **Hybrid SSO** logic. Strings <= 48B stay on the inline SSO path. Larger strings use slab fragmentation across the `slabflux::pool`. *(Units in this table: `Gi/s` denotes binary `GiB/s`; the earlier 64-chunk assignment cap was removed in subsequent commits — see the canonical Linux/GCC section below for current linear 1 KiB–10 KiB numbers.)*
 
 | Benchmark | Latency (ns) | CPU (ns) | Throughput | Notes |
 | :--- | :--- | :--- | :--- | :--- |
 | **String Assignment (32B)** | 3.25 | 3.21 | **9.28 GiB/s** | SSO path (no pool allocation) |
 | **String Assignment (48B)** | 3.43 | 3.45 | **12.95 GiB/s** | SSO boundary path |
 | **String Assignment (64B)** | 3.98 | 3.99 | **14.93 GiB/s** | Pool path |
-| **String Assignment (1KB)** | 18.6 | 18.8 | **50.63 GiB/s** | Historical MSVC L1-hot slab write (Linux/GCC canonical: 10.63 GiB/s) |
+| **String Assignment (1KB)** | 18.6 | 18.8 | **50.63 GiB/s** | Historical MSVC L1-hot slab write (current Linux/GCC: 17.1 ns, 55.7 GiB/s) |
 
 ### Protocol & Network Stack Benchmarks
 Measured against a strict standard where every iteration includes a mandatory character-level integrity check to force pointer materialization and prevent compiler optimization.
@@ -413,9 +413,19 @@ At 5.484 GHz, 1 CPU cycle is **0.182 ns**:
 | `bm_mdl_state_array_bench` | `std::array` vs MDL Subsumption | 1.83 / 1.83 ns | 545.6M/s / 545.5M/s |
 | `bm_axiomatic_vector_bench` | SafeArray Add / Construct / Add | 22.5 / 28.1 / 48.4 ns | 2.84 / 2.28 / 1.32 G/s |
 
-### How to Reproduce (Direct GCC Build)
+### How to Reproduce
 
-Because `cmake/slabflux_meta.cmake` is currently missing from the repository root, individual benchmarks can be built directly against Google Benchmark v1.8.3:
+Standard CMake build (recommended; see [`docs/BUILD_GUIDE.md`](../docs/BUILD_GUIDE.md)):
+
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target benchmarks -j$(nproc)
+./build/benchmarks/bm_conduit
+```
+
+*(Historical note: the `2026-12-31` sandbox evaluation findings above recorded pre-fix build issues — missing `cmake/slabflux_meta.cmake`, missing `benchmarks` aggregate target, missing `-Wall -Wextra`, and the `string_service.hpp` 64-chunk cap — all of which have since been resolved on `main`.)*
+
+For standalone single-file builds without CMake:
 
 ```bash
 g++ -std=c++20 -O3 -march=native -fno-stack-protector -fno-plt \
@@ -430,7 +440,7 @@ g++ -std=c++20 -O3 -march=native -fno-stack-protector -fno-plt \
 ./bm_conduit
 ```
 
-For full determinism, run `bm_io_uring_mock`, `bm_network_throughput`, `bm_persistence_overhead`, `bm_real_uring_throughput`, and `bm_http_passthrough_network_conduit_kernel` on a host allowing `io_uring_setup`, and `bm_real_af_xdp_throughput` with root (`CAP_NET_RAW`/`CAP_BPF`) on isolated cores.
+For full determinism, run `bm_io_uring_mock`, `bm_network_throughput`, `bm_persistence_overhead`, `bm_real_uring_throughput`, and `bm_http_passthrough_network_conduit_kernel` on a bare-metal Linux host allowing `io_uring_setup`, and `bm_real_af_xdp_throughput` with root (`CAP_NET_RAW`/`CAP_BPF`).
 
 ### Library Coverage Audit vs. What SlabFlux Represents (`include/slabflux/`)
 
@@ -680,70 +690,80 @@ Measures true cross-core throughput and warm ping-pong RTT between pinned cores 
 
 ---
 
-## Canonical Benchmark Summary (Commit `e7eebee` — Linux / GCC 14.2.0)
+## Canonical Benchmark Summary (Linux 6.12 / GCC 14.2.0)
 
-> **Single canonical baseline:** All figures below are from commit `e7eebee` on Debian 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`, AMD Ryzen 5 9600X (`6` physical cores `0-5`, SMT `off`, governor `performance`, `cpu_scaling_enabled=false`, locked max `5484 MHz`), `-std=c++20 -O3 -march=native -fno-stack-protector -fno-plt`, Google Benchmark v1.8.3 (Release).  
-> *Preexisting Windows 11 / MSVC v143 sections above are retained for historical record only and should not be mixed with the canonical numbers below.*  
-> *`scripts/amd_benchmark.sh` line 2 (`/#` → `#`) is fixed in commit `e7eebee`.*
+> **Canonical baseline:** Hardware is Debian 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`, AMD Ryzen 5 9600X (`6` physical cores `0-5`, SMT `off`), `-std=c++20 -O3 -march=native -fno-stack-protector -fno-plt`, Google Benchmark v1.8.3 (Release).  
+> Tables below reflect the **2027-01-02 full bare-metal root sweep** (dynamic boost `3.0–5.47 GHz`, all 46 `bm_*` executables passing, including `io_uring` and `veth` `AF_XDP`). The earlier `2026-12-31` commit `e7eebee` locked-`5484 MHz` unprivileged sandbox snapshot (40 JSON files) is preserved in [`./results/2026-12-31/`](./results/2026-12-31/).  
+> *Preexisting Windows 11 / MSVC v143 sections above are retained for historical record only and should not be mixed with the canonical numbers below.*
 
-### A. In-Core / L1 Micro-Operations (Single-Threaded, Post-Fix)
+### A. In-Core / L1 Micro-Operations (Single-Threaded, Verified Bare-Metal)
 
-| Subsystem | Benchmark | Per-Op Time | Est. Cycles (@5.484 GHz) | Throughput | Tail / Notes |
+| Subsystem | Benchmark | Per-Op Time | Est. Cycles (@5.45 GHz) | Throughput | Tail / Notes |
 | :--- | :--- | ---: | ---: | ---: | :--- |
-| `core` | `BM_Pool_Pinned_SPSC_Latency` | 0.680 ns | ~3.7 | 1.47G/s | Round-trip |
-| `core` | `BM_RingConduit_Latency` | 0.712 ns | ~3.9 | 1.41G/s | Single-thread SPSC |
-| `core` | `BM_Pool_Local_RoundTrip` | 0.738 ns | ~4.0 | 1.35G/s | Local pool |
-| `core` | `BM_Spsc_Latency` | 0.760 ns | ~4.2 | 1.32G/s | Single-thread SPSC |
-| `core` | `BM_Slabflux_Push_SPSC` (1024/4096/8192) | 1.29–1.30 ns | ~7.1 | 769–777M/s | `bm_conduit_pool` |
-| `rte` | `BM_FlowController_Check` (0% / 50% / 90%) | 2.02 / 2.02 / 0.404 ns | ~11.1 / 2.2 | 495M–2.47G/s | Setpoint hysteresis |
-| `core` | `BM_Slabflux_FullFlux_SPSC` | 2.23 ns | ~12.2 | 448.8M/s | Pool + conduit push+pop |
-| `core` | `BM_Pipeline` (3-stage static CRTP) | 8.12 ns | ~44.5 | — | `bm_pipeline_dispatch` |
-| `core` | `BM_LatencyHistogram/200000` | 15.16 ns | — | — | RDTSC: **p50=38, p90=39, p99=39, p99.9=39** cycles |
-| `core` | `BM_SLAB_Matrix_Fusion_Flow` (100 stages) | **18.2 ns** | ~99.8 | — | Post-fix non-DCE vs **114 ns** virtual (~6.3×) |
-| `core` | `BM_Slabflux_WrapAround` (1M ops) | 15.80 ms total (15.8 ns/op) | ~86.6 | **63.31M/s** | Post-fix `SetItemsProcessed` |
-| `transport` | `BM_HttpParser_Throughput` (Raw DFA) | 35.6 ns | ~195 | **28.07M req/s** | In-memory HTTP/1.1 |
-| `compute` | `BM_SovereignSignal_Seal_And_Validate` | 6.78 ns | ~37.2 | 147.4M/s | Post-fix `bm_sovereign_signal_bench` |
-| `compute` | `BM_SovereignSignal_Vaporization_Path` | 104 ns | ~570 | 9.63M/s | Corruption detected (6.75M iters) |
-| `math` | `BM_Math_FastDiv_By13` (1024 items) | 289 ns batch (0.28 ns/op) | ~1.5 | **3.55G/s** | ~3.9× vs runtime `idiv` (1127 ns) |
-| `ai` | `BM_AI_FastSigmoid` (1024 items) | 73.0 ns batch (0.071 ns/op) | — | **14.02G/s** | ~18.7× vs `std::exp` (1365 ns) |
+| `core` | `BM_Pool_Pinned_SPSC_Latency` | 0.677 ns | ~3.7 | 1.48G/s | Round-trip |
+| `core` | `BM_RingConduit_ZeroCopy_ReserveCommit` | 0.693 ns | ~3.8 | 1.44G/s | Single-thread SPSC |
+| `core` | `BM_Pool_Local_RoundTrip` | 0.734 ns | ~4.0 | 1.36G/s | Local pool |
+| `core` | `BM_Spsc_Latency` | 0.778 ns | ~4.2 | 1.28G/s | Single-thread SPSC |
+| `core` | `BM_RingConduit_Latency` | 0.825 ns | ~4.5 | 1.21G/s | Single-thread SPSC |
+| `core` | `BM_Slabflux_Push_SPSC` (1024/4096/8192) | 1.83 / 1.29 / 1.29 ns | ~7.0 | 548–774M/s | `bm_conduit_pool` |
+| `rte` | `BM_FlowController_Check` (0% / 50% / 90%) | 1.83 / 1.83 / 0.370 ns | ~10.0 / 2.0 | 546M–2.70G/s | Setpoint hysteresis |
+| `core` | `BM_Slabflux_FullFlux_SPSC` | 1.96 ns | ~10.7 | 509.8M/s | Pool + conduit push+pop |
+| `core` | `BM_Pipeline` (3-stage static CRTP) | 8.12 ns | ~44.3 | — | `bm_pipeline_dispatch` |
+| `transport` | `BM_Slabflux_Absolute_Lean` | 14.4 ns | ~78.5 | **69.40M/s** | In-process parsed conduit |
+| `core` | `BM_LatencyHistogram/200000` | 15.2 ns | — | — | RDTSC: **p50=38, p90=39, p99=39, p99.9=39** cycles |
+| `core` | `BM_StringAssignment` (1 KiB / 5 KiB / 10 KiB) | 17.1 / 65.8 / 132 ns | — | **55.7 / 70.7 / 70.4 GiB/s** | Post-fix linear slab scaling (`BM_StringEquality/5000`: 155 ns) |
+| `core` | `BM_SLAB_Matrix_Fusion_Flow` (100 stages) | **18.1 ns** | ~98.6 | — | Non-DCE vs **115 ns** virtual (~6.35×) |
+| `core` | `BM_Slabflux_WrapAround` (1M ops) | 16.01 ms total (16.0 ns/op) | ~87.2 | **63.33M/s** | Post-fix `SetItemsProcessed` |
+| `transport` | `BM_HttpParser_Throughput` (Raw DFA, 95 B) | **20.1 ns** | ~109 | **49.78M req/s** | AVX-512+AVX2 fused parser (`18.8–20.1 ns`) |
+| `compute` | `BM_SovereignSignal_Seal_And_Validate` | 6.60 ns | ~36.0 | 151.6M/s | Post-fix `bm_sovereign_signal_bench` |
+| `compute` | `BM_SovereignSignal_Vaporization_Path` | 97.7 ns | ~532 | 10.24M/s | Corruption detected (7.17M iters) |
+| `math` | `BM_Math_FastDiv_By13` (1024 items) | 287 ns batch (0.28 ns/op) | ~1.5 | **3.57G/s** | ~3.9× vs runtime `idiv` (1126 ns) |
+| `ai` | `BM_AI_FastSigmoid` (1024 items) | 73.2 ns batch (0.071 ns/op) | — | **13.99G/s** | ~20.9× vs `std::exp` (1532 ns) |
+| `ai` | `BM_AI_FastReLU` (1024 items) | 22.3 ns batch (0.022 ns/op) | — | **45.82G/s** | Branchless ReLU |
 
-### B. Cross-Core, Multi-Threaded & End-to-End Throughput
+### B. Cross-Core, Multi-Threaded & End-to-End Throughput (Verified Bare-Metal)
 
 | Subsystem | Benchmark | Time | Throughput | Methodology |
 | :--- | :--- | ---: | ---: | :--- |
-| `core` | `spsc_ring_conduit` Cross-Core RTT | **69.7 ns** | **14.35M/s** | Pinned cores 0 & 1, `_mm_pause()`, ~34.9 ns one-way |
-| `core` | `spsc_conduit` Cross-Core RTT | 95.7 ns | 10.45M/s | Pinned cores 0 & 1, `_mm_pause()` |
-| `core` | `spsc_ring_conduit` Cross-Core (1M) | 1.88 ms / 1.74 ms | **532–573M/s** | Pinned cores 0 & 1, pre-allocated |
-| `core` | `spsc_conduit` Cross-Core Batch-64 (1M) | 272–285 µs | **3.51–3.67G/s** | Pinned cores 0 & 1, burst=64 |
-| `core` | `bm_pool` Contention Sharded L8 (8T) | 1.51 ns | **661.9M/s** | vs **7.80M/s** SingleLane (128 ns) |
-| `core` | `bm_cache_line_false_sharing` Sharded L8 (8T) | 2.53 ns | **396.0M/s** | vs **6.67M/s** SingleLane (150 ns) |
-| `core` | `bm_conduit` MPMC Contention L8 (8T / 16T) | 2.64 / 2.47 ns | **378–379M/s** | Pinned modulo `hardware_concurrency()` |
-| `security` | `BM_AES128_GCM_Encrypt` (16 KiB) | **816 ns** | **18.69 Gi/s** | 256B 4-ZMM VAES+VPCLMULQDQ (**14.1×** vs 1-block) |
-| `security` | `BM_AES128_GCM_EncryptDecryptRoundTrip` (16 KiB) | **1,577 ns** | **9.68 Gi/s** | RFC 8446 tag verified every iter (**14.3×**) |
-| `security` | `BM_SHA256_Hardware` (16 KiB) | 6,137 ns | **2.49 Gi/s** | SHA-NI hardware rounds |
-| `security` | `BM_HMAC_SHA256_Hardware` (4 KiB) | 1,591 ns | **2.40 Gi/s** | SHA-NI HMAC |
-| `net` | `BM_DeltaCompressor_Scan` (4 KiB / 64 KiB) | 17.2 / 519 ns | **222.3 / 117.7 Gi/s** | AVX-512 aligned 64B scan |
-| `sys` | `BM_HLC_Clock_Sample` (1T / 6T) | 3.52 / 16.3 ns | **284.4M / 61.3M/s** | Wait-free CAS across 6 cores |
-| `sys` | `BM_BlackboxRecorder_Record` | 4.18 ns | **239.5M/s** | `mmap`-backed ring store |
-| `io` | `bm_real_socket_throughput` Ingress / Egress | 527 / 349 ns | **2.11M / 2.87M/s** | POSIX loopback (non-bypass) |
+| `core` | `spsc_ring_conduit` Cross-Core RTT | **71.8 ns** | **13.93M/s** | Pinned cores 0 & 1, `_mm_pause()`, ~35.9 ns one-way |
+| `core` | `spsc_conduit` Cross-Core RTT | **79.7 ns** | **12.55M/s** | Pinned cores 0 & 1, `_mm_pause()` |
+| `core` | `spsc_conduit` Cross-Core (1M) | **1.38 ms** | **725.4M/s** | Pinned cores 0 & 1, pre-allocated |
+| `core` | `spsc_ring_conduit` Cross-Core (1M) | 1.99 ms | **503.7M/s** | Pinned cores 0 & 1, pre-allocated (`1,305M/s` peak in `rigtorp` harness) |
+| `core` | `spsc_conduit` Cross-Core Batch-64 (1M) | **270 µs** | **3.71G/s** | Pinned cores 0 & 1, burst=64 |
+| `core` | `bm_pool` Contention Sharded L8 (4T / 8T) | 1.96 / 2.26 ns | **509.0M / 442.1M/s** | vs **9.32M / 6.67M/s** SingleLane (107 / 150 ns) |
+| `core` | `bm_cache_line_false_sharing` Sharded L8 (4T / 8T) | 2.13 / 2.63 ns | **469.3M / 380.6M/s** | vs **9.11M / 6.22M/s** SingleLane (110 / 161 ns) |
+| `core` | `bm_conduit` MPMC Contention L8 (8T / 16T) | 7.48 / 6.24 ns | **133.6M / 150.1M/s** | Oversubscribed on 6 cores (`SCHED_OTHER` fair scheduling) |
+| `core` | `bm_conduit` MPMC Sharded L16 (16T) | 4.71 ns | **199.0M/s** | Oversubscribed on 6 cores (`SCHED_OTHER` fair scheduling) |
+| `security` | `BM_AES128_GCM_KeyTable_Encrypt` (1 KiB / 16 KiB) | **54.0 / 553 ns** | **17.67 / 27.58 GiB/s** | Precomputed `key_table` (`H¹..H³²`), 512B double-wave VAES+VPCLMULQDQ |
+| `security` | `BM_AES128_GCM_KeyTable_EncryptDecryptRoundTrip` (16 KiB) | **1,264 ns** | **12.07 GiB/s** | `key_table`, RFC 8446 tag verified every iter |
+| `security` | `BM_AES128_GCM_Encrypt` (16 KiB, uncached `round_keys`) | 834 ns | **18.30 GiB/s** | Per-call `H¹..H¹⁶` derivation (round-trip: `1,609 ns` / `9.48 GiB/s`) |
+| `security` | `BM_SHA256_Hardware` (16 KiB) | 6,120–6,140 ns | **2.49 GiB/s** | SHA-NI hardware rounds |
+| `security` | `BM_HMAC_SHA256_Hardware` (4 KiB) | 1,595 ns | **2.39 GiB/s** | SHA-NI HMAC |
+| `net` | `BM_DeltaCompressor_Scan` (4 KiB / 64 KiB) | 17.1 / 532 ns | **223.3 / 114.7 GiB/s** | AVX-512 aligned 64B scan |
+| `sys` | `BM_HLC_Clock_Sample` (1T / 6T) | 3.53 / 16.7 ns | **283.4M / 59.9M/s** | Wait-free CAS across 6 cores |
+| `sys` | `BM_BlackboxRecorder_Record` | 4.16 ns | **240.3M/s** | `mmap`-backed ring store |
+| `sys` | `BM_Compute_With_Aggressive_Scraping` | 40.8 ns | **24.5M/s** | vs `3.61 ns` (`276.6M/s`) no scraping |
+| `io` | `bm_real_socket_throughput` Ingress / Egress | 256 / 334 ns | **1.79M / 2.99M/s** | POSIX loopback (non-bypass) |
 
-### C. Blocked / Unmeasured in Sandbox (Requires Host Privileges)
+### C. Bare-Metal Privileged `io_uring` & `AF_XDP` Benchmarks (Previously Sandbox-Blocked)
 
-| Binary | Reason | Status |
-| :--- | :--- | :--- |
-| `bm_http_passthrough_network_conduit_kernel` | `io_uring_setup` blocked by sandbox | Aborted (`rc=134`) |
-| `bm_io_uring_mock` | `io_uring_setup` blocked by sandbox | Aborted (`rc=134`) |
-| `bm_network_throughput` | `io_uring_setup` blocked by sandbox | Aborted (`rc=134`) |
-| `bm_persistence_overhead` | `io_uring_setup` blocked after 3 `BM_Durable_Sink_Throughput` cases (670/363/254 ns) | Partial (`rc=134`) |
-| `bm_real_uring_throughput` | `io_uring_setup` blocked after `BM_Real_Uring_Ingress` (102 ns, `0/s`) | Partial (`rc=134`) |
-| `bm_real_af_xdp_throughput` | Requires root (`CAP_NET_RAW`/`CAP_BPF`) | Timeout (`rc=124`) |
+All 6 binaries that previously aborted/timed out inside the unprivileged sandbox (`io_uring_setup` blocked, no `CAP_NET_RAW`/`CAP_BPF`) pass on bare-metal Linux under `sudo`:
+
+| Binary | Highlighted Cases | Live Bare-Metal Result | Notes |
+| :--- | :--- | ---: | :--- |
+| `bm_http_passthrough_network_conduit_kernel` | `BM_NetworkConduit_KernelTax` | **1,694–1,700 ns** (`588–591k/s`) | Loopback TCP over `io_uring` `network_conduit` |
+| `bm_io_uring_mock` | `SqeSubmission` (1T / 2T) · `CqeReaping` (1T / 2T / 4T) | **19.4 / 9.90 ns** (`51.6M / 101.0M/s`) · **4.52 / 2.30 / 1.81 ns** (`221M–552M/s`) | 4T SQE oversubscribes 6 cores with SQPOLL (`1,990 ns`) |
+| `bm_network_throughput` | `BM_uring_ingress` · `BM_xdp_ingress` · `BM_uring_durable_journal` · `BM_mirrored_journal` | **16.5 ns** (`1.94G/s`) · **0.478 ns** (`2.09G/s`) · **5.70 ns** (`175.5M/s`) · **0.922 ns** (`1.08G/s`) | All 15 cases pass (in-memory ring/harness) |
+| `bm_persistence_overhead` | `BM_IoUring_Durable_Sink_Throughput` (1T / 2T / 4T) · `BM_IoUring_Persistence_Latency_Probe` | **199 / 145 / 122 ns** (**19.1 / 26.2 / 31.3 GiB/s**) · **5.90 ns** (`169.4M/s`) | ForceFlush: `63.1 µs` (sync) / `67.0 µs` (`io_uring`) |
+| `bm_real_af_xdp_throughput` | `Ingress` · `Egress` · `Duplex` (real `veth` AF_XDP) | **0.925 ns** (`2.92M/s`, `178 MiB/s`) · **6,197 ns** (`5.16M/s`, `315 MiB/s`) · **6,528 ns** (`6.46M/s`, `395 MiB/s`) | Live kernel `veth_rx`/`veth_tx` AF_XDP rings |
+| `bm_real_uring_throughput` | `BM_Real_Uring_Egress` | **2.89 ns** (`28.3M/s`, `13.51 GiB/s`) | Loopback TCP `io_uring` (`uring_ingress` SQPOLL fallback fixed after sweep) |
 
 ### D. Threat Model / Anti-Optimization & Statistical Caveats
-- **Dead-code elimination (DCE) guards:** Canonical results above use `benchmark::DoNotOptimize` / `benchmark::ClobberMemory` and, for `aes_gcm_hardware.hpp` and `sovereign_signal.hpp`, cryptographic tag / integrity validation on every iteration. Preexisting sub-cycle entries (`~0.046–0.186 ns`, ≤1 cycle @ 5.484 GHz) in `simd_parser`, `io`, `pipeline_7d_matrix_bench`, `timing_invariant_bench`, `orthogonal_arbiter_bench`, `physical_performance`, and `string_service` (`BM_StringEquality/5000` hitting the 64-chunk cap at `string_service.hpp:183`) are **excluded** from canonical claims.
-- **Steady-state vs. tail latency:** Most Google Benchmark rows report steady-state means over calibrated iterations (`repetitions: 1`). Only `bm_latency_histogram` reports RDTSC percentile tails (`p50/p90/p99/p99.9`). Full `p99/p99.9/p99.99` tail curves require isolated bare-metal runs (`isolcpus`, `SCHED_FIFO`, no sandbox).
-- **OS loopback caveat:** Loopback TCP figures (`bm_real_socket_throughput`) serve only as a non-bypass baseline; they are not comparable to privileged `AF_XDP` zero-copy, `DPDK`, or `ef_vi` wire-to-app latency.
-- **Raw artifacts:** All 40 complete deterministic-mode Google Benchmark JSON outputs are committed under [`./results/2026-12-31/`](./results/2026-12-31/) (244 KB total). The 6 sandbox-blocked/incomplete runs (`io_uring` + `AF_XDP`) are omitted and listed in Section C above.
-- **Reproducibility note:** Preexisting historical Windows/MSVC tables at the top of this file are retained verbatim; all canonical claims refer strictly to the Linux 6.12 / GCC 14.2.0 deterministic-mode rerun above (`-std=c++20 -O3 -march=native -fno-stack-protector -fno-plt`; note that `-fno-stack-protector -fno-plt` apply identically to both SlabFlux and baseline targets within the same benchmark binary).
+- **Dead-code elimination (DCE) guards:** Canonical results above use `benchmark::DoNotOptimize` / `benchmark::ClobberMemory` and, for `aes_gcm_hardware.hpp` and `sovereign_signal.hpp`, cryptographic tag / integrity validation on every iteration. Preexisting sub-cycle entries (`~0.046–0.186 ns`, ≤1 cycle @ 5.484 GHz) in `simd_parser`, `io`, `pipeline_7d_matrix_bench`, `timing_invariant_bench`, `orthogonal_arbiter_bench`, and `physical_performance` (`BM_Write_Path_Standard_Memcpy`) are **excluded** from canonical claims.
+- **Steady-state vs. tail latency:** Most Google Benchmark rows report steady-state means over calibrated iterations (`repetitions: 1`). Only `bm_latency_histogram` reports RDTSC percentile tails (`p50/p90/p99/p99.9`). Full `p99/p99.9/p99.99` tail curves require isolated bare-metal runs (`isolcpus`, `SCHED_FIFO`, dedicated NIC).
+- **OS loopback / `veth` caveat:** Loopback TCP (`bm_real_socket_throughput`, `bm_http_passthrough_network_conduit_kernel`) and virtual `veth` AF_XDP (`bm_real_af_xdp_throughput`) validate kernel-interface correctness and overhead; physical wire-to-app latency requires a dedicated bound NIC (`B05`).
+- **Raw artifacts:** The 40 locked-`5484 MHz` unprivileged deterministic-mode Google Benchmark JSON outputs from `2026-12-31` are committed under [`./results/2026-12-31/`](./results/2026-12-31/) (244 KB total).
+- **Reproducibility note:** Preexisting historical Windows/MSVC tables at the top of this file are retained verbatim; all canonical claims refer strictly to the Linux 6.12 / GCC 14.2.0 runs above (`-std=c++20 -O3 -march=native -fno-stack-protector -fno-plt`; note that `-fno-stack-protector -fno-plt` apply identically to both SlabFlux and baseline targets within the same benchmark binary).
 
 ---
 
@@ -898,7 +918,7 @@ Measured on the exact same Zen 5 core (`-O3 -march=native` / OpenJDK 21 C2 JIT w
 - **Hardware & OS (shared across all runs):** `AMD Ryzen 5 9600X` (Zen 5, 6 physical cores `0–5` online, SMT `off`, governor `performance`, max clock `5484 MHz`), Debian GNU/Linux 13 (`Linux 6.12.101+deb13-amd64`), `g++ 14.2.0`.
 - **What is comparable vs. what is not:**
   - `spsc_ring_conduit` vs. `seastar::smp::submit_to` compares a **minimal SPSC ring primitive** against a **full reactor task-submission primitive** (future/continuation lifecycle, reactor polling, `linux-aio` backend). On max tail jitter in this un-isolated run, **Seastar recorded a lower max spike** (`22,372 ns` vs. `38,672 ns`).
-  - `aes_gcm_hardware` vs. `OpenSSL 3.5.6` compares **pure header-only C++20 without cached GHASH powers** against **hand-tuned AVX-512 assembly with cached `H¹..H¹⁶`**. **OpenSSL 3.5.6 wins on AES-128-GCM** (`25.30` vs. `18.77 GiB/s`).
+  - `aes_gcm_hardware` vs. `OpenSSL 3.5.6`: the **uncached `round_keys` overload** (`BM_AES128_GCM_Encrypt`, per-call `H¹..H¹⁶` derivation) measures **18.30–18.69 GiB/s** and trails OpenSSL 3.5.6 (`25.25 GiB/s`); the **cached `key_table` overload** (`BM_AES128_GCM_KeyTable_Encrypt`, precomputed `H¹..H³²` + 512B double-wave VAES/VPCLMULQDQ, matching OpenSSL's key-schedule caching) measures **26.67–27.80 GiB/s** (`27.58 GiB/s` live in `bm_security_crypto_bench`), beating OpenSSL 3.5.6 by **+5.6% to +10.1%**.
   - **OpenSSL commands used:** `openssl speed -evp aes-128-gcm -bytes 16384 -seconds 2` and `openssl speed -evp sha256 -bytes 16384 -seconds 2`.
   - **Seastar command used:** `seastar_vs_slabflux --smp 2 --cpuset 0,1 --memory 512M --poll-mode --overprovisioned` (built with `-DCMAKE_BUILD_TYPE=Release -DSeastar_IO_URING=OFF -DSeastar_DPDK=OFF -DSeastar_LTTNG=OFF`).
 - **Trademark & independence notice:** Seastar and OpenSSL are independent open-source projects (Apache-2.0) with no affiliation with or endorsement of SlabFlux. All comparisons are factual, reproducible technical measurements on identical hardware.

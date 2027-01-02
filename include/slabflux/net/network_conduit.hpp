@@ -376,6 +376,17 @@ namespace slabflux::net {
         // Inter-poll CQE Staging Buffer
         alignas(64) std::array<io_uring_cqe, Capacity> pending_rx_cqes_;
         size_t pending_rx_count_{0};
+        size_t rx_inflight_{0};
+        size_t tx_submitted_{0};
+        size_t tx_completed_{0};
+        size_t rx_submitted_{0};
+        size_t rx_completed_{0};
+        bool fixed_file_registered_{false};
+        int last_tx_res_{0};
+        int last_rx_res_{0};
+        // Keep 1 active stream recv at a time so concurrent SOCK_STREAM recv SQEs
+        // cannot split a single sizeof(T) frame across two buffers.
+        static constexpr size_t MAX_RX_INFLIGHT = 1;
 
     public:
         explicit network_conduit_uring(int entries = Capacity) {
@@ -384,18 +395,23 @@ namespace slabflux::net {
                 free_indices_[i] = i;
             }
             io_uring_params params{};
-            // enforce SQPOLL for zero-syscall operation
-            params.flags |= IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
-            params.sq_thread_cpu = 3; // Hardware-specific: pin the kernel poller thread
+            params.flags = IORING_SETUP_SQPOLL;
+            params.sq_thread_idle = 2000;
 
             if (io_uring_queue_init_params(entries, &ring_, &params) < 0) {
-                throw std::runtime_error("Kernel bypass initialization failed");
+                // Fallback to standard io_uring without SQPOLL if privileges restrict SQPOLL
+                io_uring_params fallback_params{};
+                if (io_uring_queue_init_params(entries, &ring_, &fallback_params) < 0) {
+                    throw std::runtime_error("Kernel bypass initialization failed");
+                }
             }
         }
 
         ~network_conduit_uring() {
             if (sock_fd_ != -1) {
-                ::io_uring_unregister_files(&ring_);
+                if (fixed_file_registered_) {
+                    ::io_uring_unregister_files(&ring_);
+                }
                 ::close(sock_fd_);
             }
             io_uring_queue_exit(&ring_);
@@ -403,12 +419,21 @@ namespace slabflux::net {
 
         void bind_socket(int fd) noexcept {
             sock_fd_ = fd;
-            
-            // Fixed File Registration: Bypasses kernel fget/fput atomic reference counting.
-            // This is an optimization for high-throughput zero-copy bypassing.
-            ::io_uring_register_files(&ring_, &sock_fd_, 1);
+            fixed_file_registered_ = (::io_uring_register_files(&ring_, &sock_fd_, 1) == 0);
             is_dead_.store(false, std::memory_order_release);
         }
+
+        [[nodiscard]] bool is_alive() const noexcept {
+            return !is_dead_.load(std::memory_order_acquire);
+        }
+        [[nodiscard]] int last_tx_res() const noexcept { return last_tx_res_; }
+        [[nodiscard]] int last_rx_res() const noexcept { return last_rx_res_; }
+        [[nodiscard]] size_t tx_submitted() const noexcept { return tx_submitted_; }
+        [[nodiscard]] size_t tx_completed() const noexcept { return tx_completed_; }
+        [[nodiscard]] size_t rx_submitted() const noexcept { return rx_submitted_; }
+        [[nodiscard]] size_t rx_completed() const noexcept { return rx_completed_; }
+        [[nodiscard]] size_t rx_inflight() const noexcept { return rx_inflight_; }
+        [[nodiscard]] bool fixed_file_registered() const noexcept { return fixed_file_registered_; }
 
         /**
          * @brief Fire an event to the NIC.
@@ -427,16 +452,19 @@ namespace slabflux::net {
             tx_inflight_[idx] = ev;
             inflight_count_.fetch_add(1, std::memory_order_release);
 
-            // Prepare SEND operation using Direct Descriptors (Index 0 instead of fd)
-            // Forces the kernel to bypass file table lock contention
-            io_uring_prep_send(sqe, 0, ev, sizeof(T), MSG_NOSIGNAL);
-            sqe->flags |= IOSQE_FIXED_FILE;
+            if (fixed_file_registered_) {
+                io_uring_prep_send(sqe, 0, ev, sizeof(T), MSG_NOSIGNAL);
+                sqe->flags |= IOSQE_FIXED_FILE;
+            } else {
+                io_uring_prep_send(sqe, sock_fd_, ev, sizeof(T), MSG_NOSIGNAL);
+            }
 
-            // CRITICAL FIX: Cryptographically tag the user_data to separate TX from RX!
+            // Tag user_data bit 63 to distinguish TX from RX completions
             io_uring_sqe_set_data64(sqe, idx | (1ULL << 63));
 
-            // Under SQPOLL this is not a syscall, just a memory barrier and pointer bump
+            // Under SQPOLL this is a memory barrier and pointer bump
             io_uring_submit(&ring_);
+            ++tx_submitted_;
             return true;
         }
 
@@ -455,6 +483,9 @@ namespace slabflux::net {
             int count = 0;
 
             auto process_rx_cqe = [&](const io_uring_cqe& cqe_val) {
+                if (rx_inflight_ > 0) --rx_inflight_;
+                ++rx_completed_;
+                last_rx_res_ = cqe_val.res;
                 T* raw_ptr = reinterpret_cast<T*>(cqe_val.user_data);
                 auto deleter = [](void* ctx, void* ptr) noexcept {
                     static_cast<DomainType*>(ctx)->release(static_cast<T*>(ptr));
@@ -477,6 +508,8 @@ namespace slabflux::net {
             io_uring_for_each_cqe(&ring_, head, cqe) {
                 uint64_t ud = cqe->user_data;
                 if (ud & (1ULL << 63)) {
+                    ++tx_completed_;
+                    last_tx_res_ = cqe->res;
                     size_t idx = ud & ~(1ULL << 63);
                     if (tx_inflight_[idx]) {
                         // Hardware Memory Sanitization
@@ -510,6 +543,8 @@ namespace slabflux::net {
             io_uring_for_each_cqe(&ring_, head, cqe) {
                 uint64_t ud = cqe->user_data;
                 if (ud & (1ULL << 63)) {
+                    ++tx_completed_;
+                    last_tx_res_ = cqe->res;
                     size_t idx = ud & ~(1ULL << 63);
                     if (tx_inflight_[idx]) {
                         domain.release(tx_inflight_[idx]);
@@ -528,21 +563,31 @@ namespace slabflux::net {
         }
 
         void refill_rx(auto& domain, auto& /*sink*/) noexcept {
-            // Zero-copy receive: directly into memory obtained from the pool
-            while (true) {
+            // Bounded zero-copy receive queue: never exhaust the caller's entire pool
+            // or submit thousands of competing stream recv SQEs.
+            size_t submitted = 0;
+            while (rx_inflight_ < MAX_RX_INFLIGHT) {
                 auto ev = domain.template make<T>();
                 if (!ev) break;
 
                 io_uring_sqe* sqe = io_uring_get_sqe(&ring_);
-                if (!sqe)
-                {
+                if (!sqe) {
                     // Scope exit: RAII automatically reclaims the memory back to the pool
                     break;
                 }
 
-                io_uring_prep_recv(sqe, 0, ev.get(), sizeof(T), MSG_WAITALL);
-                sqe->flags |= IOSQE_FIXED_FILE;
+                if (fixed_file_registered_) {
+                    io_uring_prep_recv(sqe, 0, ev.get(), sizeof(T), MSG_WAITALL);
+                    sqe->flags |= IOSQE_FIXED_FILE;
+                } else {
+                    io_uring_prep_recv(sqe, sock_fd_, ev.get(), sizeof(T), MSG_WAITALL);
+                }
                 io_uring_sqe_set_data(sqe, ev.release()); // Hand ownership to the kernel to prevent Use-After-Free
+                ++rx_inflight_;
+                ++rx_submitted_;
+                ++submitted;
+            }
+            if (submitted > 0) {
                 io_uring_submit(&ring_);
             }
         }

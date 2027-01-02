@@ -58,32 +58,31 @@ static void BM_Real_Socket_Ingress(benchmark::State& state) {
     int tx_fd, rx_fd;
     setup_loopback(tx_fd, rx_fd);
 
+    std::atomic<bool> ready{false};
     std::atomic<bool> running{true};
     std::thread traffic_generator([&]() {
         char dummy[512] = {0};
+        ready.store(true, std::memory_order_release);
         while (running.load(std::memory_order_relaxed)) {
             ::send(tx_fd, dummy, sizeof(dummy), MSG_NOSIGNAL);
             _mm_pause();
         }
     });
 
+    while (!ready.load(std::memory_order_acquire)) { std::this_thread::yield(); }
     io::socket_ingress<transport::raw_tcp_frame, mock_logic, Pool> ingress(rx_fd, logic, pool);
 
     for (auto _ : state) {
-        uint64_t before = logic.count.load(std::memory_order_relaxed);
         ingress.poll();
-        if (logic.count.load(std::memory_order_relaxed) == before) {
-            state.PauseTiming(); _mm_pause(); state.ResumeTiming();
-        }
     }
 
-    running = false;
+    running.store(false, std::memory_order_release);
     traffic_generator.join();
     close(tx_fd); close(rx_fd);
     state.SetBytesProcessed(logic.count.load() * 512);
     state.SetItemsProcessed(logic.count.load());
 }
-BENCHMARK(BM_Real_Socket_Ingress)->Unit(benchmark::kNanosecond);
+BENCHMARK(BM_Real_Socket_Ingress)->Iterations(50000)->Unit(benchmark::kNanosecond)->UseRealTime();
 
 static void BM_Real_Socket_Egress(benchmark::State& state) {
     using NetBus = core::spsc_conduit<transport::raw_tcp_frame*, 1024>;
@@ -119,6 +118,6 @@ static void BM_Real_Socket_Egress(benchmark::State& state) {
     state.SetBytesProcessed(state.iterations() * 512);
     state.SetItemsProcessed(state.iterations());
 }
-BENCHMARK(BM_Real_Socket_Egress)->Unit(benchmark::kNanosecond);
+BENCHMARK(BM_Real_Socket_Egress)->Iterations(50000)->Unit(benchmark::kNanosecond)->UseRealTime();
 
 BENCHMARK_MAIN();

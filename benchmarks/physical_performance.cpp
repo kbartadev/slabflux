@@ -95,29 +95,48 @@ static void BM_Conduit_Bus_Throughput(benchmark::State& state) {
     // STATIC, so all threads see the same memory!
     static core::pool<test_event, 262144> global_pool;
     static conduit<test_event*, 65536> global_bus;
+    static std::atomic<bool> peer_done{false};
+
+    // Reset before Google Benchmark's internal StartKeepRunning barrier so both
+    // threads observe peer_done == false before entering the loop body.
+    if (state.thread_index() == 0) {
+        peer_done.store(false, std::memory_order_release);
+    }
 
     if (state.thread_index() == 0) {
         // Producer
-        for (auto _ : state) {
+        while (state.KeepRunning()) {
+            if (peer_done.load(std::memory_order_acquire)) continue;
             auto ev = global_pool.make();
+            while (!ev) {
+                if (peer_done.load(std::memory_order_acquire)) break;
+                _mm_pause();
+                ev = global_pool.make();
+            }
             if (!ev) continue;
-            // This is where we send the data
-            while (!global_bus.try_push(ev.get())) { _mm_pause(); }
-            ev.release();
-        }
-    }
-    else {
-        // Consumer
-        for (auto _ : state) {
-            test_event* ev = nullptr;
-            // This is where we receive it
-            while (!(ev = global_bus.try_pop(global_pool))) {
-                // Safety brake: if the test ends, don't keep spinning
-                if (!state.KeepRunningBatch(1)) return;
+            bool pushed = false;
+            while (!(pushed = global_bus.try_push(ev.get()))) {
+                if (peer_done.load(std::memory_order_acquire)) break;
                 _mm_pause();
             }
-            benchmark::DoNotOptimize(ev);
+            if (pushed) ev.release();
         }
+        peer_done.store(true, std::memory_order_release);
+    } else {
+        // Consumer
+        while (state.KeepRunning()) {
+            if (peer_done.load(std::memory_order_acquire)) continue;
+            auto ev = global_bus.try_pop(global_pool);
+            while (!ev) {
+                if (peer_done.load(std::memory_order_acquire)) break;
+                _mm_pause();
+                ev = global_bus.try_pop(global_pool);
+            }
+            if (ev) benchmark::DoNotOptimize(ev.get());
+        }
+        peer_done.store(true, std::memory_order_release);
+        // Drain any leftover items so the static bus/pool stays clean across passes
+        while (global_bus.try_pop(global_pool)) {}
     }
     state.SetItemsProcessed(state.iterations());
 }
@@ -146,8 +165,8 @@ BENCHMARK(BM_VectorLane_Propagate)->UseRealTime(); // Ensure UseRealTime is appl
  * Non-temporal stores (NT) bypass the cache hierarchy, preserving L1/L2 for logic.
  */
 static void BM_Write_Path_NT(benchmark::State& state) {
-    alignas(64) bench_event src;
-    alignas(64) bench_event dst;
+    alignas(64) bench_event src{};
+    alignas(64) bench_event dst{};
 
     for (auto _ : state) {
         core::non_temporal_writer::stream_write(&dst, &src);
@@ -155,11 +174,14 @@ static void BM_Write_Path_NT(benchmark::State& state) {
     }
     state.SetBytesProcessed(state.iterations() * sizeof(bench_event));
 }
-BENCHMARK(BM_Write_Path_NT)->UseRealTime();
+// Fixed iteration count prevents Google Benchmark from calibrating in the
+// sub-ns WC-buffer fast path and extrapolating 1B iterations into a ~60 ns
+// sfence/DRAM flush regime (which otherwise stalls for >60s on Zen 5).
+BENCHMARK(BM_Write_Path_NT)->Iterations(5000000)->UseRealTime();
 
 static void BM_Write_Path_Standard_Memcpy(benchmark::State& state) {
-    alignas(64) bench_event src;
-    alignas(64) bench_event dst;
+    alignas(64) bench_event src{};
+    alignas(64) bench_event dst{};
     for (auto _ : state) {
         std::memcpy(&dst, &src, sizeof(bench_event));
         benchmark::DoNotOptimize(dst);

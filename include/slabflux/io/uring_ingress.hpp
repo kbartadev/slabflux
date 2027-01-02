@@ -136,10 +136,20 @@ namespace slabflux::io {
         explicit uring_ingress(int sock, TargetConduit& conduit, std::atomic<bool>& running)
         : socket_fd_(sock), conduit_(conduit), running_sentinel_(running) {
             io_uring_params params{};
-            params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_COOP_TASKRUN | IORING_SETUP_SINGLE_ISSUER;
+            params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_SINGLE_ISSUER;
             params.sq_thread_idle = 2000;
 
-            if (::io_uring_queue_init_params(TotalEntries, &ring_, &params) == 0) {
+            int ret = ::io_uring_queue_init_params(TotalEntries, &ring_, &params);
+            if (ret < 0) {
+                params = io_uring_params{};
+                params.flags = IORING_SETUP_SQPOLL;
+                params.sq_thread_idle = 2000;
+                ret = ::io_uring_queue_init_params(TotalEntries, &ring_, &params);
+            }
+            if (ret < 0) {
+                ret = ::io_uring_queue_init(TotalEntries, &ring_, 0);
+            }
+            if (ret == 0) {
                 valid_ = true;
                 setup_provided_buffer_ring();
                 prime_multishot_receive();

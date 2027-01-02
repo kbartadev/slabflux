@@ -52,10 +52,15 @@
  * ============================================================================*/
 
 #include <benchmark/benchmark.h>
+#include <chrono>
 #include <memory>
 #include <cstring>
 #include <atomic>
+#include <string>
 #include <string_view>
+#ifndef _WIN32
+#include <netinet/tcp.h>
+#endif
 
 #include "slabflux/core.hpp"
 #include "slabflux/transport/http_frame.hpp"
@@ -101,15 +106,24 @@ struct kernel_conduit_factory {
         connect(tx, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
         rx = accept(listener, nullptr, nullptr);
 
+#ifdef _WIN32
         set_nonblocking(tx);
         set_nonblocking(rx);
+#else
+        // Keep sockets blocking for io_uring so IORING_OP_RECV + MSG_WAITALL
+        // arms async kernel poll instead of immediately failing with -EAGAIN.
+        int one = 1;
+        setsockopt(tx, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+        setsockopt(rx, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+#endif
         close_socket(listener);
     }
 };
 
 static void BM_NetworkConduit_KernelTax(benchmark::State& state) {
-    auto domain = std::make_unique<runtime_domain<routed_http_event>>();
-    auto& pool = domain->get_pool<routed_http_event>();
+    auto tx_domain = std::make_unique<runtime_domain<routed_http_event>>();
+    auto rx_domain = std::make_unique<runtime_domain<routed_http_event>>();
+    auto& tx_pool = tx_domain->get_pool<routed_http_event>();
     compute_sink core_logic;
 
     slabflux::os::socket_t tx_fd, rx_fd;
@@ -120,45 +134,86 @@ static void BM_NetworkConduit_KernelTax(benchmark::State& state) {
     tx_bridge->bind_socket(tx_fd);
     rx_bridge->bind_socket(rx_fd);
 
+    // Pre-arm RX ring before entering the timed loop
+    rx_bridge->poll_rx(*rx_domain, core_logic);
+
     const char* raw_req = "GET /price HTTP/1.1\r\nHost: slabflux.hft\r\n\r\n";
     std::string_view req_view(raw_req);
 
     for (auto _ : state) {
-        auto ev = pool.make();
-        if (ev) {
-            ev->reset();
-            if (transport::baremetal_parser::parse(req_view, *ev) == transport::parser_status::OK) {
-                // Use blocking wait for the benchmark to ensure zero drop during tax measurement
-                while (SL_EXPECT_FALSE(!tx_bridge->push(ev))) { _mm_pause(); }
+        auto ev = tx_pool.make();
+        while (SL_EXPECT_FALSE(!ev)) {
+            tx_bridge->poll_tx(*tx_domain);
+            ev = tx_pool.make();
+            _mm_pause();
+        }
+        ev->reset();
+        if (transport::baremetal_parser::parse(req_view, *ev) == transport::parser_status::OK) {
+#ifndef _WIN32
+            // Release RAII ownership to network_conduit_uring (drain_tx_cqes releases back to tx_domain)
+            routed_http_event* raw_ev = ev.release();
+            while (SL_EXPECT_FALSE(!tx_bridge->push(raw_ev))) {
+                tx_bridge->poll_tx(*tx_domain);
+                _mm_pause();
             }
+#else
+            while (SL_EXPECT_FALSE(!tx_bridge->push(ev))) {
+                tx_bridge->poll_tx(*tx_domain);
+                _mm_pause();
+            }
+#endif
         }
 
-        // 1. Kick the Kernel (send syscall)
-        tx_bridge->poll_tx(*domain);
+        // 1. Kick the Kernel / reap TX completions
+        tx_bridge->poll_tx(*tx_domain);
 
-        // 2. Robust Polling for Kernel Delivery
+        // 2. Poll for Kernel Delivery (real wall-clock deadline instead of short spin count)
         uint64_t start_count = core_logic.verified_count;
         bool success = false;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
 
-        for (int retry = 0; retry < 5000; ++retry) {
-            rx_bridge->poll_rx(*domain, core_logic);
+        while (true) {
+            rx_bridge->poll_rx(*rx_domain, core_logic);
+            tx_bridge->poll_tx(*tx_domain);
             if (core_logic.verified_count > start_count) {
                 success = true;
                 break;
             }
-            std::atomic_signal_fence(std::memory_order_acq_rel);
+            if (std::chrono::steady_clock::now() >= deadline) {
+                break;
+            }
+            _mm_pause();
         }
 
         if (!success) {
-            state.SkipWithError("Kernel Timeout: Socket failed to deliver data.");
+            std::string msg = "Kernel Timeout: Socket failed to deliver data (tx_alive="
+                + std::to_string(tx_bridge->is_alive())
+                + ", rx_alive=" + std::to_string(rx_bridge->is_alive())
+#ifndef _WIN32
+                + ", tx_sub=" + std::to_string(tx_bridge->tx_submitted())
+                + ", tx_done=" + std::to_string(tx_bridge->tx_completed())
+                + ", tx_res=" + std::to_string(tx_bridge->last_tx_res())
+                + ", rx_sub=" + std::to_string(rx_bridge->rx_submitted())
+                + ", rx_done=" + std::to_string(rx_bridge->rx_completed())
+                + ", rx_inf=" + std::to_string(rx_bridge->rx_inflight())
+                + ", rx_res=" + std::to_string(rx_bridge->last_rx_res())
+                + ", fixed=" + std::to_string(tx_bridge->fixed_file_registered()) + "/" + std::to_string(rx_bridge->fixed_file_registered())
+#endif
+                + ", verified=" + std::to_string(core_logic.verified_count) + ")";
+            state.SkipWithError(msg.c_str());
             break;
         }
     }
 
     state.SetItemsProcessed(core_logic.verified_count);
 
+    // Bridges close their bound sockets on destruction on Linux; destroy before domains.
+    tx_bridge.reset();
+    rx_bridge.reset();
+#ifdef _WIN32
     slabflux::os::close_socket(tx_fd);
     slabflux::os::close_socket(rx_fd);
+#endif
 }
 
 BENCHMARK(BM_NetworkConduit_KernelTax)->Unit(benchmark::kNanosecond);

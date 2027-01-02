@@ -21,8 +21,8 @@ All comparisons measured live on the same machine (**AMD Ryzen 5 9600X**, Zen 5,
 
 | Workload | SlabFlux (header-only C++20) | Competitor | Margin |
 | :--- | ---: | ---: | :--- |
-| **AES-128-GCM (`16 KiB`, 1 core)** | **26.67–27.80 GiB/s** (`549 ns`) | OpenSSL 3.5.6 (asm): `25.25 GiB/s` | **+5.6% to +10.1% faster** |
-| **AES-128-GCM (`1 KiB` / `64 B`)** | **17.44 / 1.04 GiB/s** | OpenSSL 3.5.6: `6.76 / 0.65 GiB/s` | **2.58× / +59% faster** |
+| **AES-128-GCM (`16 KiB`, 1 core, `key_table`)** | **26.67–27.80 GiB/s** (`549–553 ns`) *(uncached `round_keys`: `18.3 GiB/s`)* | OpenSSL 3.5.6 (asm): `25.25 GiB/s` | **+5.6% to +10.1% faster** |
+| **AES-128-GCM (`1 KiB` / `64 B`, `key_table`)** | **17.44–17.67 / 1.04–1.05 GiB/s** | OpenSSL 3.5.6: `6.76 / 0.65 GiB/s` | **2.58× / +59% faster** |
 | **SHA-256 (`16 KiB`, 1 core)** | **2.48–2.49 GiB/s** | OpenSSL 3.5.6 (SHA-NI): `2.46 GiB/s` | **+1.2% faster** |
 | **HTTP/1.1 Parser (`95 B`, 3h)** | **18.82 ns/req** (`53.1 M/s`) | `picohttpparser`: `25.93 ns` · `uWebSockets`: `39.99 ns` · `llhttp`: `52.32 ns` · `Boost.Beast`: `85.72 ns` · `Netty`: `514.6 ns` | **1.38× – 27.3× faster** |
 | **HTTP/1.1 Parser (`786 B`, 15h JWT)** | **85.28 ns/req** (**8.58 GiB/s**) | `picohttpparser`: `115.99 ns` · `uWebSockets`: `138.19 ns` · `llhttp`: `243.87 ns` · `Boost.Beast`: `577.1 ns` | **1.36× – 6.7× faster** |
@@ -32,7 +32,7 @@ All comparisons measured live on the same machine (**AMD Ryzen 5 9600X**, Zen 5,
 | **MPMC 1-by-1 (2P/2C)** | **79.96–91.51 M/s** | `rigtorp::MPMC`: `29.08 M/s` · `moodycamel` (tokens): `29.75 M/s` · `boost::lockfree::queue`: `6.87 M/s` | **2.75× – 12.6× faster** |
 | **HTTP/1.1 Server (`4c`, pipelined-16)** | **18.94M req/s** (`0.053 µs/req`) | Single-core `p=1`: `279.6K req/s` (`3.58 µs`) · `p=16`: `4.39M req/s` | **67.7× vs unbatched** |
 
-> *Honest scope notes: `spsc_ring_conduit` is a bare fixed-type C++20 SPSC ring (Seastar/Disruptor/Agrona provide fuller scheduling, fan-out, or cross-process framing). Bare-metal `io_uring` / `AF_XDP` zero-copy NIC benchmarks require host privileges outside CI. Full win/loss/variance notes live in [`benchmarks/INDEX.md`](./benchmarks/INDEX.md).*
+> *Honest scope notes: `spsc_ring_conduit` is a bare fixed-type C++20 SPSC ring (Seastar/Disruptor/Agrona provide fuller scheduling, fan-out, or cross-process framing). Local bare-metal `io_uring` and `veth` `AF_XDP` benchmarks pass under root (`bm_real_af_xdp_throughput`, `bm_http_passthrough_network_conduit_kernel`, `bm_persistence_overhead`, `bm_io_uring_mock`, `bm_network_throughput`); physical-NIC wire-to-wire `B05` / `p99.99` soak tests require root and a dedicated bound NIC outside CI. Full win/loss/variance notes live in [`benchmarks/INDEX.md`](./benchmarks/INDEX.md).*
 
 ---
 
@@ -226,15 +226,16 @@ Core hot-path primitives are continuously verified via [`.github/workflows/ci.ym
 
 - **Crypto KATs:** SHA-256 NIST vectors (`""`, `"abc"`), HMAC-SHA256 RFC 4231 Test Case 2, AES-128-GCM round-trip + forged-tag/ciphertext rejection across 18 boundary lengths (`0..16384B`).
 - **Concurrency & Safety:** `spsc_ring_conduit` (500K strict FIFO), `mpmc_sharded_conduit` (200K 4T conservation), `mpmc_conduit` (100K 4T conservation), full/empty exhaustion recovery, zero post-ignition heap-allocation trap (`operator new`), `string_service` up to 32 KiB.
-- **Canonical Zen 5 Benchmarks** (`AMD Ryzen 5 9600X`, 6 physical cores, SMT off, GCC 14.2.0, locked `5484 MHz`; 40 raw JSON artifacts in [`benchmarks/results/2026-12-31/`](./benchmarks/results/2026-12-31/)):
-  - Cross-core SPSC (`spsc_ring_conduit`): **68.7–79.9 ns RTT**, up to **1,305M/s** one-way (batch-64: **3.51–3.67G/s**).
+- **Canonical Zen 5 Benchmarks** (`AMD Ryzen 5 9600X`, 6 physical cores, SMT off, GCC 14.2.0; 40 locked-`5484 MHz` JSON artifacts in [`benchmarks/results/2026-12-31/`](./benchmarks/results/2026-12-31/) plus full bare-metal `io_uring`/`AF_XDP` rerun in [`benchmarks/INDEX.md`](./benchmarks/INDEX.md)):
+  - Cross-core SPSC (`spsc_ring_conduit` / `spsc_conduit`): **68.7–79.9 ns RTT** (`71.8 ns` / `79.7 ns` in `bm_spsc_hft_bench`), **504–725M/s** one-way (`1,305M/s` peak in `rigtorp` harness; batch-64: **3.51–3.71G/s**).
   - Sharded MPMC (`mpmc_sharded_conduit`, L8): **155M/s** 1P/1C 1-by-1; **1.87G/s** 3P/3C bulk-64.
-  - AES-128-GCM (16 KiB, exact Intel Algorithm 1 GHASH + 512B double-wave VAES+VPCLMULQDQ): **26.67–27.80 GiB/s** encrypt, **11.33 GiB/s** verified round-trip.
-  - 100-stage static dispatch (non-DCE): **18.2 ns** vs **114 ns** virtual (~6.3×).
-  - HTTP/1.1 parser (`baremetal_parser`, AVX-512 + AVX2 fused): **18.82 ns** (**53.1M req/s**) on 95 B; **85.28 ns** (**8.58 GiB/s**) on 786 B 15-header requests.
+  - AES-128-GCM (16 KiB, exact Intel Algorithm 1 GHASH + 512B double-wave VAES+VPCLMULQDQ): **26.67–27.80 GiB/s** (`27.58 GiB/s` / `553 ns` live in `BM_AES128_GCM_KeyTable_Encrypt`), **11.33–12.07 GiB/s** verified round-trip (`key_table`); uncached `round_keys` overload: **18.30 GiB/s** encrypt, **9.48 GiB/s** round-trip.
+  - 100-stage static dispatch (non-DCE): **18.1–18.2 ns** vs **114–115 ns** virtual (~6.3×).
+  - HTTP/1.1 parser (`baremetal_parser`, AVX-512 + AVX2 fused): **18.82–20.1 ns** (**49.8–53.1M req/s**) on 95 B; **85.28 ns** (**8.58 GiB/s**) on 786 B 15-header requests.
   - SHA-256 (SHA-NI, 16 KiB, register-resident): **2.48–2.49 GiB/s**.
+  - Bare-metal Linux `io_uring` / `AF_XDP` (`veth`): `BM_Real_AF_XDP_Ingress/Egress/Duplex` **2.92M / 5.16M / 6.46M/s** (`178 / 315 / 395 MiB/s`), `BM_NetworkConduit_KernelTax` **1,694 ns (`591k/s`)**, `BM_IoUring_Durable_Sink_Throughput` **19.1–31.3 GiB/s**.
 - **Standalone header audit:** **354 / 393** headers pass `g++ -std=c++20 -fsyntax-only` (**95.2%** of the 372 non-SDK headers; 21 require optional `DPDK`/`libsodium`, 18 have legacy/drift issues).
-- **Open / unverified outside CI:** Bare-metal `io_uring` / `AF_XDP` wire-to-wire `p99.99` soak tests (sandboxed/privileged), multi-socket NUMA testing, and formal third-party certifications.
+- **Open / unverified outside CI:** Physical-NIC wire-to-wire `AF_XDP`/`DPDK` `p99.99` soak tests (dedicated bound NIC), multi-socket NUMA testing, and formal third-party certifications.
 
 ---
 

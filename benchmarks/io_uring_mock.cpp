@@ -53,11 +53,15 @@
 
 #include <benchmark/benchmark.h>
 #include <liburing.h>
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#include <algorithm>
 #include <atomic>
 #include <vector>
 #include <stdexcept>
 #include <thread>
-#include "slabflux/io/uring_shim.hpp" // For uring_shim functions
+#include "slabflux/io/uring_shim.hpp"
 #include <chrono>
 
 #include "slabflux/core/hardware_topology.hpp"
@@ -65,6 +69,38 @@
 
 using namespace slabflux;
 using namespace slabflux::io;
+
+namespace {
+    inline void set_fair_affinity(int cpu_id) noexcept {
+        struct sched_param sp{};
+        sp.sched_priority = 0;
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+
+        const long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+        if (ncpu > 0) {
+            cpu_set_t set;
+            CPU_ZERO(&set);
+            CPU_SET(cpu_id % static_cast<int>(ncpu), &set);
+            pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
+        }
+    }
+
+    inline void restore_fair_scheduler() noexcept {
+        struct sched_param sp{};
+        sp.sched_priority = 0;
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+
+        const long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+        if (ncpu > 0) {
+            cpu_set_t mask;
+            CPU_ZERO(&mask);
+            for (long c = 0; c < ncpu && c < CPU_SETSIZE; ++c) {
+                CPU_SET(static_cast<int>(c), &mask);
+            }
+            pthread_setaffinity_np(pthread_self(), sizeof(mask), &mask);
+        }
+    }
+}
 
 // Mock event structure
 struct mock_event {
@@ -74,14 +110,17 @@ struct mock_event {
 // Mock io_uring setup for measuring internal overheads
 class MockUring {
 public:
-    io_uring ring;
+    io_uring ring{};
     static constexpr int QUEUE_DEPTH = 256;
 
-    MockUring(int cpu_id) {
+    explicit MockUring(int sq_cpu) {
         io_uring_params params{};
-        params.flags |= IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
-        params.sq_thread_cpu = cpu_id;
-        slabflux::io::uring_shim::ring_init(QUEUE_DEPTH, &ring, params.flags, 0); // sq_idle = 0 for default
+        params.flags = IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
+        params.sq_thread_cpu = static_cast<uint32_t>(sq_cpu);
+        params.sq_thread_idle = 2000;
+        if (::io_uring_queue_init_params(QUEUE_DEPTH, &ring, &params) < 0) {
+            throw std::runtime_error("io_uring_queue_init_params failed");
+        }
     }
 
     ~MockUring() {
@@ -91,72 +130,89 @@ public:
 
 // Benchmark for io_uring SQE submission overhead (no actual I/O)
 static void BM_IoUring_SqeSubmission(benchmark::State& state) {
-    const int sq_cpu = state.thread_index() % 4;
+    const int ncpus = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    const int tid = static_cast<int>(state.thread_index());
+    const int user_cpu = tid % ncpus;
+    const int sq_cpu = (tid + std::max(1, ncpus / 2)) % ncpus;
+    const bool disjoint_cores = (state.threads() * 2 <= ncpus) && (user_cpu != sq_cpu);
+
     MockUring mock_uring(sq_cpu);
-    
-    // Pin the user thread to a different core than the kernel poller (e.g., offset by 4)
-    slabflux::core::hardware_topology::pin_thread((sq_cpu + 4) % 12);
 
-    mock_event ev_data;
+    // Only use SCHED_FIFO when user threads and kernel SQPOLL threads occupy strictly
+    // disjoint cores; otherwise a SCHED_FIFO 99 spinner starves the SCHED_OTHER io_uring-sq thread.
+    if (disjoint_cores) {
+        slabflux::core::hardware_topology::pin_thread(user_cpu);
+    } else {
+        set_fair_affinity(user_cpu);
+    }
 
-    // We'll submit in batches to better reflect real-world io_uring usage
-    constexpr int SUBMISSION_BATCH_SIZE = MockUring::QUEUE_DEPTH / 4; // Submit smaller batches
+    mock_event ev_data{};
+
+    // Submit in batches to reflect real-world io_uring usage
+    constexpr int SUBMISSION_BATCH_SIZE = MockUring::QUEUE_DEPTH / 4;
     int sqe_count = 0;
 
     for (auto _ : state) {
         io_uring_sqe* sqe = slabflux::io::uring_shim::get_sqe(&mock_uring.ring);
-        while (SL_UNLIKELY(!sqe)) { // Spin-wait until SQE is available
-            // Submit any pending SQEs to give the kernel poller work
+        while (SL_UNLIKELY(!sqe)) {
             if (sqe_count > 0) {
                 slabflux::io::uring_shim::submit(&mock_uring.ring);
                 sqe_count = 0;
             }
-            
-            // Reap completions to free up SQE slots
+
             io_uring_cqe* cqe;
             while (io_uring_peek_cqe(&mock_uring.ring, &cqe) == 0) {
-                ::io_uring_cqe_seen(&mock_uring.ring, cqe); // Not in shim, fine.
+                ::io_uring_cqe_seen(&mock_uring.ring, cqe);
             }
-            
-            _mm_pause(); // Yield to allow kernel poller to run
+
+            if (disjoint_cores) {
+                _mm_pause();
+            } else {
+                std::this_thread::yield();
+            }
             sqe = slabflux::io::uring_shim::get_sqe(&mock_uring.ring);
         }
-        // Prepare a dummy NOP operation
         io_uring_prep_nop(sqe);
         io_uring_sqe_set_data64(sqe, reinterpret_cast<uint64_t>(&ev_data));
         sqe_count++;
 
-        // Submit in batches or if the queue is almost full
         if (sqe_count >= SUBMISSION_BATCH_SIZE) {
             slabflux::io::uring_shim::submit(&mock_uring.ring);
             sqe_count = 0;
         }
     }
 
-    // Ensure all remaining SQEs are submitted at the end of the benchmark
     if (sqe_count > 0) {
         slabflux::io::uring_shim::submit(&mock_uring.ring);
     }
 
-    // Reap all completions to clean up
     io_uring_cqe* cqe;
     while (io_uring_peek_cqe(&mock_uring.ring, &cqe) == 0) {
-        ::io_uring_cqe_seen(&mock_uring.ring, cqe); // Not in shim, fine.
+        ::io_uring_cqe_seen(&mock_uring.ring, cqe);
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 BENCHMARK(BM_IoUring_SqeSubmission)->ThreadRange(1, 4)->UseRealTime();
 
 // Benchmark for io_uring CQE reaping overhead (no actual I/O)
 static void BM_IoUring_CqeReaping(benchmark::State& state) {
-    const int sq_cpu = state.thread_index() % 4;
+    const int ncpus = std::max(1, static_cast<int>(std::thread::hardware_concurrency()));
+    const int tid = static_cast<int>(state.thread_index());
+    const int user_cpu = tid % ncpus;
+    const int sq_cpu = (tid + std::max(1, ncpus / 2)) % ncpus;
+    const bool disjoint_cores = (state.threads() * 2 <= ncpus) && (user_cpu != sq_cpu);
+
     MockUring mock_uring(sq_cpu);
-    
-    slabflux::core::hardware_topology::pin_thread((sq_cpu + 4) % 12);
 
-    mock_event ev_data;
+    if (disjoint_cores) {
+        slabflux::core::hardware_topology::pin_thread(user_cpu);
+    } else {
+        set_fair_affinity(user_cpu);
+    }
 
-    // Pre-fill the CQ with some dummy completions
+    mock_event ev_data{};
+
     for (int i = 0; i < MockUring::QUEUE_DEPTH / 2; ++i) {
         io_uring_sqe* sqe = io_uring_get_sqe(&mock_uring.ring);
         io_uring_prep_nop(sqe);
@@ -167,10 +223,11 @@ static void BM_IoUring_CqeReaping(benchmark::State& state) {
     for (auto _ : state) {
         io_uring_cqe* cqe;
         while (io_uring_peek_cqe(&mock_uring.ring, &cqe) == 0) {
-            io_uring_cqe_seen(&mock_uring.ring, cqe); // This is the operation being measured
+            io_uring_cqe_seen(&mock_uring.ring, cqe);
         }
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 BENCHMARK(BM_IoUring_CqeReaping)->ThreadRange(1, 4)->UseRealTime();
 

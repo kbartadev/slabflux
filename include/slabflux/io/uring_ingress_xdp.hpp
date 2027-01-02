@@ -54,6 +54,7 @@
 #pragma once
 #include <sys/socket.h>
 #include <immintrin.h>
+#include <algorithm>
 #include <cstdint>
 #include <cstddef>
 #include "slabflux/io/xdp_shim.hpp"
@@ -129,7 +130,12 @@ namespace slabflux::io {
             // 1. PEEK RX RING (Collect available descriptors)
             uint32_t rx_idx = 0;
             const uint32_t rcvd = xdp_shim::rx_peek(&rx_ring, BATCH_SIZE, &rx_idx);
-            if (SL_EXPECT_TRUE(rcvd == 0)) return;
+            if (SL_EXPECT_TRUE(rcvd == 0)) {
+                if (SL_UNLIKELY(xdp_shim::fill_needs_wakeup(&fill_ring))) {
+                    ::recvmsg(xdp_shim::socket_fd(xsk_), nullptr, MSG_DONTWAIT);
+                }
+                return;
+            }
 
             // 2. INDIRECTION HOISTING: Cache base pointers in registers
             const char* __restrict__ umem_base = static_cast<const char*>(buffer_area_);
@@ -220,7 +226,7 @@ namespace slabflux::io {
             umem_p.fill_size = 2048; 
             umem_p.comp_size = 2048;
             umem_p.frame_size = 4096;
-            umem_p.headroom = 0;
+            umem_p.headroom = static_cast<uint32_t>(DATA_OFFSET);
             umem_p.flags = 0;
 
             if (xdp_shim::umem_create(&umem_, buffer_area_, buffer_size_, &fill_ring, &comp_ring, umem_p) < 0) {
@@ -234,7 +240,26 @@ namespace slabflux::io {
             sock_p.bind_flags = 0;
 
             if (xdp_shim::socket_create(&xsk_, ifname, queue_id, umem_, &rx_ring, &tx_ring, sock_p) < 0) {
+                xdp_shim::umem_delete(umem_);
+                umem_ = nullptr;
                 return false;
+            }
+
+            // Prime the AF_XDP Fill Ring with UMEM chunks inside the payload region
+            // so the kernel/NIC can deliver RX frames immediately.
+            const std::size_t payload_region = std::min(buffer_size_, pool.capacity() * sizeof(T));
+            const uint32_t max_frames = static_cast<uint32_t>(payload_region / umem_p.frame_size);
+            const uint32_t initial_fill = std::min<uint32_t>(umem_p.fill_size / 2, max_frames);
+            uint32_t fill_idx = 0;
+            const uint32_t reserved = xdp_shim::fill_reserve(&fill_ring, initial_fill, &fill_idx);
+            for (uint32_t i = 0; i < reserved; ++i) {
+                *xdp_shim::fill_addr(&fill_ring, fill_idx + i) = static_cast<uint64_t>(i) * umem_p.frame_size;
+            }
+            if (reserved > 0) {
+                xdp_shim::fill_submit(&fill_ring, reserved);
+            }
+            if (xdp_shim::fill_needs_wakeup(&fill_ring)) {
+                ::recvmsg(xdp_shim::socket_fd(xsk_), nullptr, MSG_DONTWAIT);
             }
 
             return true;

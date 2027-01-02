@@ -63,7 +63,34 @@
 #include "slabflux/core/mpmc_matrix_conduit.hpp"
 #include "slabflux/core/hardware_topology.hpp"
 
+#ifndef _WIN32
+#include <pthread.h>
+#include <sched.h>
+#include <unistd.h>
+#endif
+
 using namespace slabflux::core;
+
+namespace {
+    // Prevent SCHED_FIFO priority-99 self-deadlock when a pinned/RT thread spawns
+    // sibling threads or when ThreadRange(2, 16) oversubscribes physical cores under sudo.
+    inline void restore_fair_scheduler() noexcept {
+#ifndef _WIN32
+        struct sched_param sp{};
+        sp.sched_priority = 0;
+        pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
+        const long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
+        if (ncpu > 0) {
+            cpu_set_t mask;
+            CPU_ZERO(&mask);
+            for (long c = 0; c < ncpu && c < CPU_SETSIZE; ++c) {
+                CPU_SET(static_cast<int>(c), &mask);
+            }
+            pthread_setaffinity_np(pthread_self(), sizeof(mask), &mask);
+        }
+#endif
+    }
+}
 
 /** @brief Latency Matrix: Measures atomic round-trip cost for 1 item. */
 template <typename Conduit, typename T>
@@ -140,9 +167,15 @@ static void BM_MpmcConduit_ContentionThroughput(benchmark::State& state) {
     // Note: In the current mpmc_conduit, Lanes is ignored by logic but valid as a template param.
     static mpmc_conduit<uint64_t, 262144, Lanes> shared_conduit;
 
-    // Physical Affinity: Pinning isolates MESI overhead without exceeding online cores.
+    // Physical Affinity: Only elevate to SCHED_FIFO when threads <= physical cores;
+    // oversubscribed SCHED_FIFO threads starve each other on Linux.
     const unsigned core_count = std::max(1u, std::thread::hardware_concurrency());
-    hardware_topology::pin_thread(static_cast<int>(state.thread_index() % core_count));
+    const bool oversubscribed = (state.threads() > static_cast<int>(core_count));
+    if (!oversubscribed) {
+        hardware_topology::pin_thread(static_cast<int>(state.thread_index() % core_count));
+    } else {
+        restore_fair_scheduler();
+    }
 
     const uint64_t val = 0xFEEDFACE;
     const bool is_producer = (state.thread_index() % 2 == 0);
@@ -153,18 +186,19 @@ static void BM_MpmcConduit_ContentionThroughput(benchmark::State& state) {
         if (is_producer) {
             while (SL_EXPECT_FALSE(!shared_conduit.try_push(val))) {
                 if (!state.KeepRunning()) return;
-                _mm_pause();
+                if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
         } else {
             uint64_t out;
             while (SL_EXPECT_FALSE(!shared_conduit.try_pop(out))) {
                 if (!state.KeepRunning()) return;
-                _mm_pause();
+                if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
             benchmark::DoNotOptimize(out);
         }
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 
 /** @brief MPMC Sharded Contention Analysis */
@@ -173,9 +207,13 @@ static void BM_MpmcShardedConduit_ContentionThroughput(benchmark::State& state) 
     // Distributed Matrix: Sharded lane instance to bypass L3 bus bottlenecks
     static mpmc_sharded_conduit<uint64_t, 262144, Lanes> shared_conduit;
 
-    // Physical Affinity: Pinning isolates MESI overhead and prevents migration jitter.
     const unsigned core_count = std::max(1u, std::thread::hardware_concurrency());
-    hardware_topology::pin_thread(static_cast<int>(state.thread_index() % core_count));
+    const bool oversubscribed = (state.threads() > static_cast<int>(core_count));
+    if (!oversubscribed) {
+        hardware_topology::pin_thread(static_cast<int>(state.thread_index() % core_count));
+    } else {
+        restore_fair_scheduler();
+    }
 
     const uint64_t val = 0xFEEDFACE;
     const bool is_producer = (state.thread_index() % 2 == 0);
@@ -186,18 +224,19 @@ static void BM_MpmcShardedConduit_ContentionThroughput(benchmark::State& state) 
         if (is_producer) {
             while (SL_EXPECT_FALSE(!shared_conduit.try_push(val))) {
                 if (!state.KeepRunning()) return;
-                _mm_pause();
+                if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
         } else {
             uint64_t out;
             while (SL_EXPECT_FALSE(!shared_conduit.try_pop(out))) {
                 if (!state.KeepRunning()) return;
-                _mm_pause();
+                if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
             benchmark::DoNotOptimize(out);
         }
     }
     state.SetItemsProcessed(state.iterations());
+    restore_fair_scheduler();
 }
 
 // Ring (Zero-Copy)
@@ -269,10 +308,17 @@ static void BM_MatrixConduit_CrossCore_Throughput(benchmark::State& state) {
     const size_t lane_id = 0;
     mpmc_matrix_conduit<uint64_t, 65536, 8> conduit;
     std::atomic<bool> running{true};
+    std::atomic<bool> consumer_ready{false};
     std::atomic<size_t> total_processed{0};
+
+    // Restore fair scheduling before spawning consumer so it does not inherit
+    // single-core SCHED_FIFO prio 99 from a previous calibration pass and starve
+    // on Core 1 before it can migrate to Core 2.
+    restore_fair_scheduler();
 
     std::thread consumer([&]() {
         hardware_topology::pin_thread(2); // Consumer on isolated core
+        consumer_ready.store(true, std::memory_order_release);
         uint64_t out[32];
         while (running.load(std::memory_order_relaxed)) {
             size_t n = conduit.pop_batch_lane(lane_id, out, 32);
@@ -280,6 +326,10 @@ static void BM_MatrixConduit_CrossCore_Throughput(benchmark::State& state) {
             if (n == 0) _mm_pause();
         }
     });
+
+    while (!consumer_ready.load(std::memory_order_acquire)) {
+        std::this_thread::yield();
+    }
 
     hardware_topology::pin_thread(1); // Producer on adjacent core
     uint64_t val = 1;
@@ -289,6 +339,7 @@ static void BM_MatrixConduit_CrossCore_Throughput(benchmark::State& state) {
 
     running.store(false, std::memory_order_release);
     consumer.join();
+    restore_fair_scheduler();
 
     state.SetItemsProcessed(state.iterations());
     state.counters["total_popped"] = static_cast<double>(total_processed.load());

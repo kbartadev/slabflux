@@ -182,9 +182,11 @@ static void BM_Persistence_Latency_Probe(benchmark::State& state) {
         }
     }
 
+    state.SetItemsProcessed(state.iterations());
     std::filesystem::remove(log_path);
 }
-BENCHMARK(BM_Persistence_Latency_Probe)->UseRealTime();
+// 1 GiB journal / 512 B sector stride = 2,097,152 max slots; cap iterations to stay within arena.
+BENCHMARK(BM_Persistence_Latency_Probe)->Iterations(500000)->UseRealTime();
 
 // Measures the latency impact of io_uring Zero-Copy persistence.
 static void BM_IoUring_Persistence_Latency_Probe(benchmark::State& state) {
@@ -208,9 +210,11 @@ static void BM_IoUring_Persistence_Latency_Probe(benchmark::State& state) {
         }
     }
 
+    state.SetItemsProcessed(state.iterations());
     std::filesystem::remove(log_path);
 }
-BENCHMARK(BM_IoUring_Persistence_Latency_Probe)->UseRealTime();
+// 1 GiB journal / 512 B sector stride = 2,097,152 max slots; cap iterations to stay within arena.
+BENCHMARK(BM_IoUring_Persistence_Latency_Probe)->Iterations(500000)->UseRealTime();
 
 // Measures the overhead of force_flush, which ensures data is written to disk.
 static void BM_Durable_Journal_ForceFlush(benchmark::State& state) {
