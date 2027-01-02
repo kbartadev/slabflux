@@ -172,6 +172,12 @@ namespace slabflux::security {
             if (msr_fd_ < 0) {
                 throw std::runtime_error("SLABFLUX FATAL: Panoptic Reticle failed to mount MSR interface. Verify CAP_SYS_RAWIO.");
             }
+
+            if (has_wx_violation()) {
+                close(msr_fd_);
+                msr_fd_ = -1;
+                throw std::runtime_error("SLABFLUX FATAL: Panoptic Reticle trapped W^X memory violation (RWX mapping detected).");
+            }
         }
 
         ~panoptic_reticle() {
@@ -240,6 +246,49 @@ namespace slabflux::security {
         }
 
     private:
+        static bool has_wx_violation() noexcept {
+            int maps_fd = ::open("/proc/self/maps", O_RDONLY | O_CLOEXEC);
+            if (maps_fd < 0) return false;
+
+            char buf[4096];
+            // Line parser state: 0=addr, 1=perms, 2=rest-of-line
+            int field = 0;
+            int perm_idx = 0;
+            bool has_w = false;
+            bool has_x = false;
+            bool violation = false;
+
+            ssize_t n = 0;
+            while (!violation && (n = ::read(maps_fd, buf, sizeof(buf))) > 0) {
+                for (ssize_t i = 0; i < n; ++i) {
+                    const char c = buf[i];
+                    if (c == '\n') {
+                        if (has_w && has_x) {
+                            violation = true;
+                            break;
+                        }
+                        field = 0;
+                        perm_idx = 0;
+                        has_w = false;
+                        has_x = false;
+                    } else if (field == 0) {
+                        if (c == ' ') field = 1;
+                    } else if (field == 1) {
+                        if (c == ' ') {
+                            field = 2;
+                        } else {
+                            if (perm_idx == 1 && c == 'w') has_w = true;
+                            if (perm_idx == 2 && c == 'x') has_x = true;
+                            ++perm_idx;
+                        }
+                    }
+                }
+            }
+            if (has_w && has_x) violation = true;
+            ::close(maps_fd);
+            return violation;
+        }
+
         uint64_t compute_hardware_hash() const noexcept {
             uint64_t hash = 0xFFFFFFFF;
             const uint64_t* ptr = reinterpret_cast<const uint64_t*>(text_start_);

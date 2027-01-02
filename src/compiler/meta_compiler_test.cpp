@@ -210,6 +210,7 @@ TEST_F(MetadataCompilerTest, TestStaticAssertAndAttributes) {
 TEST_F(MetadataCompilerTest, TestModernNamespaceSyntax) {
     // C++17 nested namespace syntax: namespace A::B
     digest(R"(
+        struct base {};
         namespace outer::inner::deep {
             struct leaf_node : base {};
         }
@@ -218,16 +219,16 @@ TEST_F(MetadataCompilerTest, TestModernNamespaceSyntax) {
     auto inheritance = parser.retrieve_inheritance();
     EXPECT_TRUE(inheritance.contains("::outer::inner::deep::leaf_node"));
     
-    // Prefix check
+    // Prefix check: global base resolves to ::base from nested namespace
     if (inheritance.contains("::outer::inner::deep::leaf_node")) {
         auto b = inheritance.at("::outer::inner::deep::leaf_node").bases[0];
-        // Mivel a base nincs az outer::inner::deep-ben, a qualify ::base-t csinál belőle
         EXPECT_EQ(b, "::base");
     }
 }
 
 TEST_F(MetadataCompilerTest, TestDeepNamespaceAndAttributeSkipping) {
     digest(R"(
+        struct base_node {};
         namespace outer { namespace inner {
             class alignas(128) [[nodiscard]] hardware_core : public base_node {
                 void compute() {

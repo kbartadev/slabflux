@@ -69,12 +69,12 @@ using namespace slabflux::bridge;
 TEST(SharedStateBufferTest, NUMAAllocAndStateSync) {
     #if SLABFLUX_HAS_NUMA_SYS_FLAGS
     // ADR 005 & 006 Compliance Validation Guard Track
-    // Skip execution if running on single-socket hardware where remote NUMA mapping nodes do not exist
-    if (numa_available() < 0 || numa_max_node() < 1) {
-        GTEST_SKIP() << "Skipping: Physical CPU topology does not feature multi-socket remote NUMA domains.";
+    if (numa_available() < 0) {
+        GTEST_SKIP() << "Skipping: Kernel NUMA memory policy API is unavailable.";
     }
 
     auto slab = shared_state_slab<float, 8>::create();
+    ASSERT_NE(slab, nullptr);
 
     // Assert cache-aligned allocation matching ADR 007 requirements
     EXPECT_EQ(reinterpret_cast<uintptr_t>(slab) % 64, 0);
@@ -83,7 +83,7 @@ TEST(SharedStateBufferTest, NUMAAllocAndStateSync) {
     slab->published_lsn.store(100);
     EXPECT_EQ(slab->published_lsn.load(std::memory_order_acquire), 100);
 
-    delete slab;
+    shared_state_slab<float, 8>::destroy(slab);
     #else
     GTEST_SKIP() << "Skipping: Architecture compiled without native libnuma development flags.";
     #endif

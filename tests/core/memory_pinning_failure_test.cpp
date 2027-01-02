@@ -59,46 +59,75 @@
 
 #include <sys/resource.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <unistd.h>
+#include <cerrno>
 
 #include "slabflux/core/pinned_allocator_spsc.hpp"
 
 TEST(MemoryPinning, SpscAllocatorSurvivesMemlockDenial) {
-    const rlimit previous = [] {
-        rlimit current{};
-        getrlimit(RLIMIT_MEMLOCK, &current);
-        return current;
-    }();
+    // Isolate RLIMIT_MEMLOCK=0 inside a child process so lowering rlim_max
+    // never poisons subsequent tests in unified binaries (e.g. all_slabflux).
+    pid_t pid = ::fork();
+    ASSERT_GE(pid, 0);
 
-    rlimit deny{};
-    deny.rlim_cur = 0;
-    deny.rlim_max = 0;
-    ASSERT_EQ(setrlimit(RLIMIT_MEMLOCK, &deny), 0);
+    if (pid == 0) {
+        if (::geteuid() == 0) {
+            // Drop CAP_IPC_LOCK so RLIMIT_MEMLOCK=0 is genuinely enforced.
+            (void)::setgid(65534);
+            (void)::setuid(65534);
+        }
+        rlimit deny{};
+        deny.rlim_cur = 0;
+        deny.rlim_max = 0;
+        if (::setrlimit(RLIMIT_MEMLOCK, &deny) != 0) _exit(2);
 
-    slabflux::core::pinned_allocator_spsc<int, 64> allocator;
-    int* slot = allocator.make_raw();
-    EXPECT_NE(slot, nullptr);
-    allocator.free(slot);
+        slabflux::core::pinned_allocator_spsc<int, 64> allocator;
+        int* slot = allocator.make_raw();
+        if (slot == nullptr) _exit(3);
+        allocator.free(slot);
+        _exit(0);
+    }
 
-    // Best-effort restore; may fail without CAP_SYS_RESOURCE.
-    (void)setrlimit(RLIMIT_MEMLOCK, &previous);
+    int status = 0;
+    ASSERT_EQ(::waitpid(pid, &status, 0), pid);
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), 0);
 }
 
 TEST(MemoryPinning, MlockOnAnonymousMappingFailsCleanlyUnderZeroLimit) {
-    if (geteuid() == 0) {
-        GTEST_SKIP() << "Test bypassed: root privileges override RLIMIT_MEMLOCK via CAP_IPC_LOCK.";
+    // Isolate RLIMIT_MEMLOCK=0 (and privilege drop when invoked under sudo)
+    // in a child process so mlock denial is always verified without skipping
+    // and without mutating parent process limits.
+    pid_t pid = ::fork();
+    ASSERT_GE(pid, 0);
+
+    if (pid == 0) {
+        if (::geteuid() == 0) {
+            if (::setgid(65534) != 0 || ::setuid(65534) != 0) _exit(2);
+        }
+
+        void* mem = ::mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        if (mem == MAP_FAILED) _exit(3);
+
+        rlimit deny{};
+        deny.rlim_cur = 0;
+        deny.rlim_max = 0;
+        if (::setrlimit(RLIMIT_MEMLOCK, &deny) != 0) _exit(4);
+
+        const int rc = ::mlock(mem, 4096);
+        const int err = errno;
+        ::munmap(mem, 4096);
+
+        if (rc == 0) _exit(5);
+        if (err != ENOMEM && err != EPERM) _exit(6);
+        _exit(0);
     }
-    void* mem = ::mmap(nullptr, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    ASSERT_NE(mem, MAP_FAILED);
 
-    rlimit deny{};
-    deny.rlim_cur = 0;
-    deny.rlim_max = 0;
-    ASSERT_EQ(setrlimit(RLIMIT_MEMLOCK, &deny), 0);
-
-    EXPECT_NE(::mlock(mem, 4096), 0);
-
-    munmap(mem, 4096);
+    int status = 0;
+    ASSERT_EQ(::waitpid(pid, &status, 0), pid);
+    ASSERT_TRUE(WIFEXITED(status));
+    EXPECT_EQ(WEXITSTATUS(status), 0);
 }
 
 #endif  // !_WIN32

@@ -83,8 +83,16 @@ struct alignas(64) shared_state_slab {
 
     static shared_state_slab* create() {
         int node = numa_node_of_cpu(sched_getcpu());
+        if (node < 0) node = 0;
         void* ptr = numa_alloc_onnode(sizeof(shared_state_slab), node);
+        if (!ptr) return nullptr;
         return new (ptr) shared_state_slab();
+    }
+
+    static void destroy(shared_state_slab* ptr) noexcept {
+        if (!ptr) return;
+        ptr->~shared_state_slab();
+        numa_free(ptr, sizeof(shared_state_slab));
     }
 };
 
