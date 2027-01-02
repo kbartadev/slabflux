@@ -1,11 +1,9 @@
 # SlabFlux I/O: Baremetal Egress ([`slabflux/io/baremetal_egress.hpp`](../../../include/slabflux/io/baremetal_egress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard blocking `write()` / `send()` syscalls stall the calling thread on kernel socket or file-descriptor transitions and copy user-space payloads into kernel buffers on every transmission.
-- **What It Is For & Where It Fits:** `baremetal_egress` (`slabflux::io`) wraps Linux `io_uring` (preferring `IORING_SETUP_SQPOLL` with `IORING_SETUP_SQ_AFF` and falling back gracefully to standard `io_uring`) to submit non-blocking, zero-copy writes directly from caller-supplied pinned memory (`const EventType*`) to a target socket or file descriptor. Downstream egress threads call `send()` to dispatch fixed-size events or packets asynchronously without blocking on completion harvesting.
-
 ## 1. Architectural Overview
-`slabflux::io::baremetal_egress` provides a zero-copy network/file descriptor egress engine built on Linux `io_uring`.
+Standard blocking `write()` / `send()` syscalls stall the calling thread on kernel socket or file-descriptor transitions and copy user-space payloads into kernel buffers on every transmission.
+
+`baremetal_egress` (`slabflux::io`) wraps Linux `io_uring` (preferring `IORING_SETUP_SQPOLL` with `IORING_SETUP_SQ_AFF` and falling back gracefully to standard `io_uring`) to submit non-blocking, zero-copy writes directly from caller-supplied pinned memory (`const EventType*`) to a target socket or file descriptor. Downstream egress threads call `send()` to dispatch fixed-size events or packets asynchronously without blocking on completion harvesting.
 
 - **Execution & Concurrency Model:** Designed for a single producer thread submitting fixed-size `EventType` payloads to an `io_uring` submission queue. When permitted by the kernel, it enables `IORING_SETUP_SQPOLL` with CPU affinity (`IORING_SETUP_SQ_AFF`) so a kernel submission-queue polling thread drains SQEs asynchronously without per-send syscalls.
 - **Memory Model:** Transmits directly from the caller-supplied `const EventType*` address (intended to reside in pinned slab memory) without intermediate user-space copies.

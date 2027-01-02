@@ -33,7 +33,6 @@ If the pool is completely exhausted, it does not throw `std::bad_alloc`. Instead
 - `static_deleter()`
 - `release_batch()`
 - `make_batch()`
-- `constexpr()`
 - `get_index()`
 - `get_by_index()`
 - `make_raw()`

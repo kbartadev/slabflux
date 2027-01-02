@@ -1,10 +1,10 @@
 # SlabFlux Transport: Egress Envelope ([`slabflux/transport/egress_envelope.hpp`](../../../include/slabflux/transport/egress_envelope.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Raw network transports (`io_uring`, sockets, DPDK mbufs, `AF_XDP`) deliver arbitrary byte bursts that split or coalesce application protocol messages, and coupling stream reassembly to a single I/O backend or using shared synchronized maps introduces lock contention and runtime polymorphism overhead on the ingress path.
-- **What It Is For & Where It Fits:** `slabflux::transport::tcp_stream_defragmenter` (defined in `egress_envelope.hpp`) is a `core::demuxer`-compatible L4/L5 stream reassembly stage that uses compile-time trait extraction (`if constexpr (requires { ... })`), a `thread_local` 1024-slot `session_context` ring, and a `ProtocolParser` (such as `baremetal_parser`) to reassemble fragmented packets into complete `ProtocolState` frames before dispatching them to `NextHandler`.
-
 ## 1. Architectural Overview
+Raw network transports (`io_uring`, sockets, DPDK mbufs, `AF_XDP`) deliver arbitrary byte bursts that split or coalesce application protocol messages, and coupling stream reassembly to a single I/O backend or using shared synchronized maps introduces lock contention and runtime polymorphism overhead on the ingress path.
+
+`slabflux::transport::tcp_stream_defragmenter` (defined in `egress_envelope.hpp`) is a `core::demuxer`-compatible L4/L5 stream reassembly stage that uses compile-time trait extraction (`if constexpr (requires { ... })`), a `thread_local` 1024-slot `session_context` ring, and a `ProtocolParser` (such as `baremetal_parser`) to reassemble fragmented packets into complete `ProtocolState` frames before dispatching them to `NextHandler`.
+
 - **Namespace**: `slabflux::transport`
 - **Role in SlabFlux**: Stateless L4/L5 stream boundary defragmentation engine (`tcp_stream_defragmenter`) that reassembles fragmented inbound network bursts into complete application-layer protocol frames before dispatching them downstream.
 - **Execution & Memory Model**: Fully integrates with `core::demuxer` fold expressions via `using event_types = std::tuple<InboundEnvelope>;` and `on(InboundEnvelope&) noexcept`. Agnostic to underlying network I/O runtimes (`io_uring`, sockets, DPDK mbufs, `AF_XDP`, or raw memory descriptors) through compile-time `if constexpr (requires { ... })` trait extraction.

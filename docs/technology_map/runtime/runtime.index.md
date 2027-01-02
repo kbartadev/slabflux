@@ -1,9 +1,8 @@
 # SLABFLUX Runtime Technology Map: Index
 
-## Why This Subsystem Exists
+## Overview
 OS scheduler preemption, thread migration across cores, and dynamic loop dispatching introduce tail-latency spikes in event-processing nodes. The Runtime subsystem provides a minimal, deterministic single-thread execution loop that pins itself to a physical CPU core and polls statically bound conduits without blocking syscalls.
 
-## How It Fits Into SlabFlux
 The Runtime subsystem (`slabflux::runtime`) pairs a pre-allocated `slabflux::core::runtime_domain_base` memory domain with compile-time `conduit_binding` pairs inside `node_runtime`, driving continuous non-blocking `poll_rx` and `poll_tx` cycles across all bound I/O conduits.
 
 ## 1. Global Application Lifecycle

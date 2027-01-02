@@ -1,13 +1,11 @@
 # SlabFlux SYS: Time ([`slabflux/sys/time.hpp`](../../../include/slabflux/sys/time.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard OS timekeeping (`std::chrono::system_clock`, `clock_gettime`) can incur vDSO overhead or kernel-mode fallbacks, NTP slewing discontinuities, and speculative out-of-order instruction execution around unserialized `rdtsc` reads, which skews sub-microsecond timestamping across distributed nodes.
-- **What It Is For & Where It Fits:** `slabflux::sys::time` is a lightweight clock wrapper that serializes the instruction stream with `_mm_lfence()` before reading `__rdtsc()` and adds a calibrated signed offset (`global_offset_`) synchronized to a White Rabbit PTP Atomic Grandmaster TAI pulse (`sync_with_hardware_pulse`). Engineers use `absolute_now()` when low-overhead, serialized hardware timestamps aligned to a global TAI reference are needed.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`time.hpp` provides `slabflux::sys::time`, a lightweight clock wrapper that aligns the CPU Time Stamp Counter (TSC) to an external White Rabbit PTP Atomic Grandmaster TAI timeline via a calibrated signed offset.
+Standard OS timekeeping (`std::chrono::system_clock`, `clock_gettime`) can incur vDSO overhead or kernel-mode fallbacks, NTP slewing discontinuities, and speculative out-of-order instruction execution around unserialized `rdtsc` reads, which skews sub-microsecond timestamping across distributed nodes.
+
+`slabflux::sys::time` is a lightweight clock wrapper that serializes the instruction stream with `_mm_lfence()` before reading `__rdtsc()` and adds a calibrated signed offset (`global_offset_`) synchronized to a White Rabbit PTP Atomic Grandmaster TAI pulse (`sync_with_hardware_pulse`). Engineers use `absolute_now()` when low-overhead, serialized hardware timestamps aligned to a global TAI reference are needed.
 
 ## 2. Data Structures & Memory Layout
 

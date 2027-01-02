@@ -2,14 +2,12 @@
 
 **Header:** [`include/slabflux/hft/matrix_nexus.hpp`](../../../include/slabflux/hft/matrix_nexus.hpp)
 
-## Background & Purpose
-- **Why It Exists:** Traditional POSIX socket loops (`recv`/`epoll`) incur per-packet syscall overhead, kernel-to-user-space buffer copies, and wake-up latency, while per-connection dynamic buffers fragment memory and stall L1 caches under bursty network traffic.
-- **What It Is For & Where It Fits:** `matrix_nexus` is the kernel-bypassing `io_uring` network ingress engine in `slabflux::hft`. It pairs an `IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF` ring with a kernel-shared `io_uring_buf_ring` backed by `slabflux::core::pool<char, Capacity>` and a multishot receive SQE (`io_uring_prep_recv_multishot`), feeding received `inbound_frame` slices zero-copy into `slabflux::transport::tcp_stream_defragmenter` and `baremetal_parser` before invoking `BusinessLogic`. Use it as the top-level ingress poll loop (`poll_and_execute`) for HFT or low-latency TCP/HTTP services running on Linux `io_uring`.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-`matrix_nexus` is the kernel-bypassing `io_uring` network ingress engine for HFT workloads. It pairs an SQPOLL-enabled `io_uring` instance with a kernel-registered `io_uring_buf_ring` backed by a `slabflux::core::pool<char, Capacity>` and a multishot receive SQE (`io_uring_prep_recv_multishot`). Received chunks are fed zero-copy into a `tcp_stream_defragmenter` and `baremetal_parser` pipeline to reassemble `http_frame` sessions and invoke `BusinessLogic`.
+Traditional POSIX socket loops (`recv`/`epoll`) incur per-packet syscall overhead, kernel-to-user-space buffer copies, and wake-up latency, while per-connection dynamic buffers fragment memory and stall L1 caches under bursty network traffic.
+
+`matrix_nexus` is the kernel-bypassing `io_uring` network ingress engine in `slabflux::hft`. It pairs an `IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF` ring with a kernel-shared `io_uring_buf_ring` backed by `slabflux::core::pool<char, Capacity>` and a multishot receive SQE (`io_uring_prep_recv_multishot`), feeding received `inbound_frame` slices zero-copy into `slabflux::transport::tcp_stream_defragmenter` and `baremetal_parser` before invoking `BusinessLogic`. Use it as the top-level ingress poll loop (`poll_and_execute`) for HFT or low-latency TCP/HTTP services running on Linux `io_uring`.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`template<typename BusinessLogic, size_t Capacity = 1024> struct alignas(slabflux::core::CACHE_LINE_SIZE) matrix_nexus`**

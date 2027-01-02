@@ -1,13 +1,9 @@
 # SlabFlux Core: Replay Saga ([`slabflux/core/replay_saga.hpp`](../../../include/slabflux/core/replay_saga.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Rebuilding deterministic state after a crash or restart by issuing per-record `read()` system calls over a durable journal incurs repeated user/kernel context switches, page-cache copies, and unpredictable I/O latency. Without synchronized sequence-number tracking during recovery, replayed state can also diverge from the node's committed LSN horizon.
-- **What It Is For & Where It Fits:** `slabflux::core::replay_saga<Payload>` is the crash-recovery and deterministic state-reconstruction engine in `slabflux::core`. It memory-maps a journal of `wire_frame_lsn<Payload>` records via `mmap(..., MAP_SHARED | MAP_POPULATE, ...)` and streams each frame's payload into `slabflux::compute::vector_lane_256<64>` while advancing `sf_node_ctx::commit(frame.lsn)`. Engineers invoke `replay_saga::execute` during node startup or recovery before live traffic resumes, optionally stopping at a specific `target_lsn`.
-
 ## 1. Architectural Overview
-`slabflux::core::replay_saga<Payload>` is a deterministic state reconstruction engine. To recover exact internal state after a crash or restart, `replay_saga` memory-maps a durable journal file of `wire_frame_lsn<Payload>` records and sequentially replays them through a `slabflux::compute::vector_lane_256<64>` compute engine while advancing the committed horizon in `sf_node_ctx`.
+Rebuilding deterministic state after a crash or restart by issuing per-record `read()` system calls over a durable journal incurs repeated user/kernel context switches, page-cache copies, and unpredictable I/O latency. Without synchronized sequence-number tracking during recovery, replayed state can also diverge from the node's committed LSN horizon.
 
-By replacing per-frame `read()` system calls with a single zero-copy `mmap(..., MAP_SHARED | MAP_POPULATE, ...)` mapping, the replay path avoids syscall overhead and streams contiguous 64-byte-aligned frames directly from mapped pages.
+`slabflux::core::replay_saga<Payload>` is the crash-recovery and deterministic state-reconstruction engine in `slabflux::core`. It memory-maps a journal of `wire_frame_lsn<Payload>` records via `mmap(..., MAP_SHARED | MAP_POPULATE, ...)` and streams each frame's payload into `slabflux::compute::vector_lane_256<64>` while advancing `sf_node_ctx::commit(frame.lsn)`. Engineers invoke `replay_saga::execute` during node startup or recovery before live traffic resumes, optionally stopping at a specific `target_lsn`.
 
 ## 2. Data Structures, Memory Layout & Alignment
 `replay_saga` is parameterized on `typename Payload` and stores two non-owning references:

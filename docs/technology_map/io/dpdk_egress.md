@@ -1,11 +1,9 @@
 # SlabFlux I/O: dpdk_egress ([`slabflux/io/dpdk_egress.hpp`](../../../include/slabflux/io/dpdk_egress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Transmitting packets through the OS kernel socket stack incurs syscall overhead, `sk_buff` allocations, and payload copies between user-space buffers and kernel buffers. Even naive DPDK transmit loops copy payloads into `rte_mbuf`s or drop/reorder frames when `rte_mbuf` allocation fails.
-- **What It Is For & Where It Fits:** `slabflux::io::dpdk_egress` is the dedicated NIC transmit stage running on a core-pinned egress thread. It pops `EventType*` batches from an upstream `ConduitType`, attaches `rte_mbuf` external buffer descriptors directly to existing `PoolType` slab slots (`rte_pktmbuf_attach_extbuf`), submits bursts via `rte_eth_tx_burst`, and returns slots to `PoolType` via `slab_free_callback` when the NIC PMD completes transmission. Use it as the outbound DPDK NIC sink for zero-copy transmission of slab-allocated events.
-
 ## 1. Architectural Overview
-`slabflux::io::dpdk_egress` governs high-velocity, zero-copy Ethernet frame transmission directly to a DPDK NIC transmit queue, bypassing the OS networking stack.
+Transmitting packets through the OS kernel socket stack incurs syscall overhead, `sk_buff` allocations, and payload copies between user-space buffers and kernel buffers. Even naive DPDK transmit loops copy payloads into `rte_mbuf`s or drop/reorder frames when `rte_mbuf` allocation fails.
+
+`slabflux::io::dpdk_egress` is the dedicated NIC transmit stage running on a core-pinned egress thread. It pops `EventType*` batches from an upstream `ConduitType`, attaches `rte_mbuf` external buffer descriptors directly to existing `PoolType` slab slots (`rte_pktmbuf_attach_extbuf`), submits bursts via `rte_eth_tx_burst`, and returns slots to `PoolType` via `slab_free_callback` when the NIC PMD completes transmission. Use it as the outbound DPDK NIC sink for zero-copy transmission of slab-allocated events.
 
 - **Execution & Concurrency Model:** Runs `poll()` on a dedicated egress thread bound to a `(port_id, queue_id)` pair. Consumes batches of `EventType*` pointers from a conduit (`ConduitType`), attaches them as external buffers to DPDK `rte_mbuf` descriptors, and transmits them via `rte_eth_tx_burst`.
 - **Memory Model:** Eliminates payload copying by attaching `rte_mbuf` descriptors directly to existing slab memory slots (`rte_pktmbuf_attach_extbuf`) and returning slots to `PoolType` via `slab_free_callback` when the NIC PMD frees the `rte_mbuf`.

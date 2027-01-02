@@ -1,13 +1,11 @@
 # SlabFlux SYS: Offset Pointer ([`slabflux/sys/offset_ptr.hpp`](../../../include/slabflux/sys/offset_ptr.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard C++ raw pointers store absolute virtual addresses, which become invalid whenever a shared-memory region (`mmap`), arena, or memory-mapped snapshot is mapped at a different base virtual address across processes or restarts.
-- **What It Is For & Where It Fits:** Encapsulates an 8-byte signed byte displacement relative to `this` (`std::ptrdiff_t offset_`, reserving `0` for `nullptr`), enabling self-relative pointer graphs to relocate across arbitrary virtual base addresses without pointer fixups. Engineers should use it for linked structures inside shared memory or relocatable memory arenas on 64-bit targets.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`offset_ptr<T>` is a self-relative smart pointer for memory-relocatable data structures (such as shared memory or mapped regions at varying virtual base addresses). Instead of storing an absolute virtual address, it stores the signed byte displacement between `this` and the target object.
+Standard C++ raw pointers store absolute virtual addresses, which become invalid whenever a shared-memory region (`mmap`), arena, or memory-mapped snapshot is mapped at a different base virtual address across processes or restarts.
+
+Encapsulates an 8-byte signed byte displacement relative to `this` (`std::ptrdiff_t offset_`, reserving `0` for `nullptr`), enabling self-relative pointer graphs to relocate across arbitrary virtual base addresses without pointer fixups. Engineers should use it for linked structures inside shared memory or relocatable memory arenas on 64-bit targets.
 
 ## 2. Dependencies
 - Standard library: `<cstdint>`, `<cstddef>`

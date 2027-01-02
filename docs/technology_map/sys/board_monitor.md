@@ -1,11 +1,11 @@
 # SlabFlux Sys: Board Monitor ([`slabflux/sys/board_monitor.hpp`](../../../include/slabflux/sys/board_monitor.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Tracking cluster node progress in dynamic associative containers (`std::unordered_map` or `std::map`) introduces heap allocations, hash/tree pointer chasing, and lock contention, while packing per-node counters contiguously without alignment causes false sharing across cores updating different nodes.
-- **What It Is For & Where It Fits:** `board_monitor` maintains a fixed-size, cache-line-aligned array (`std::array<node_telemetry, 256>`) to track per-node `last_processed_lsn` and `health_score` and detect nodes whose lag exceeds `max_allowed_lag` (1000 LSNs), incrementing `rebirth_triggered_count_` for snapshot resynchronization. It serves as the cluster lag-auditing component for node health monitoring (`report_lsn`, `evaluate_health`, `total_rebirths`). Use it on deterministic monitoring paths where bounded-node LSN lag must be checked without allocations.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
+
+Tracking cluster node progress in dynamic associative containers (`std::unordered_map` or `std::map`) introduces heap allocations, hash/tree pointer chasing, and lock contention, while packing per-node counters contiguously without alignment causes false sharing across cores updating different nodes.
+
+`board_monitor` maintains a fixed-size, cache-line-aligned array (`std::array<node_telemetry, 256>`) to track per-node `last_processed_lsn` and `health_score` and detect nodes whose lag exceeds `max_allowed_lag` (1000 LSNs), incrementing `rebirth_triggered_count_` for snapshot resynchronization. It serves as the cluster lag-auditing component for node health monitoring (`report_lsn`, `evaluate_health`, `total_rebirths`).
 
 `board_monitor` tracks replication/processing progress across up to `MAX_NODES` (256) cluster nodes and audits per-node lag against a master Log Sequence Number (LSN) horizon. When a node's lag exceeds `max_allowed_lag`, the monitor triggers node rebirth accounting to flag desynchronized nodes for snapshot resynchronization.
 

@@ -1,13 +1,11 @@
 # SlabFlux Security: TLS Record Layer ([`slabflux/security/tls_record_layer.hpp`](../../../include/slabflux/security/tls_record_layer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Conventional TLS termination copies payloads across multiple socket and decryption buffers, scatters per-connection state across heap allocations (causing TLB misses at high connection counts), and couples record framing to blocking I/O. At scale, TLB thrashing and extra memory copies dominate per-packet latency.
-- **What It Is For & Where It Fits:** `tls_record_layer.hpp` sits between `net::tcp_gateway` (Layer 4 TCP byte streams) and a downstream `PlaintextDefragmenter` (Layer 7 plaintext parser). It pre-allocates `tls_session_block` entries in a 2 MB HugePage-backed `tls_crypto_registry` (falling back to standard anonymous `mmap`), frames incoming streams via `tls_record_extractor`, drives `tls_handshake_machine` over `net::virtual_tcp_socket`, and decrypts application records in place using `aes_gcm_hardware` before forwarding plaintext frames downstream.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`tls_record_layer.hpp` implements the pipeline middlebox connecting Layer 4 TCP byte streams to Layer 7 plaintext parsers (`PlaintextDefragmenter`). It defragments TLS 1.3 records across TCP MTU boundaries, drives the TLS 1.3 handshake state machine, performs zero-allocation in-place AES-GCM decryption, and handles periodic ticket/key rotation.
+Conventional TLS termination copies payloads across multiple socket and decryption buffers, scatters per-connection state across heap allocations (causing TLB misses at high connection counts), and couples record framing to blocking I/O. At scale, TLB thrashing and extra memory copies dominate per-packet latency.
+
+`tls_record_layer.hpp` sits between `net::tcp_gateway` (Layer 4 TCP byte streams) and a downstream `PlaintextDefragmenter` (Layer 7 plaintext parser). It pre-allocates `tls_session_block` entries in a 2 MB HugePage-backed `tls_crypto_registry` (falling back to standard anonymous `mmap`), frames incoming streams via `tls_record_extractor`, drives `tls_handshake_machine` over `net::virtual_tcp_socket`, and decrypts application records in place using `aes_gcm_hardware` before forwarding plaintext frames downstream.
 
 - **Role in SlabFlux**: Terminates TLS 1.3 record framing and encryption between `net::tcp_gateway` and downstream L7 defragmenters.
 - **Execution & Memory Model**: Pre-allocates up to `MaxConnections` (default `1,048,576`) `tls_session_block` entries in 2 MB HugePages (`MAP_HUGETLB | MAP_HUGE_2MB`, falling back to standard anonymous `mmap` if HugePages are unavailable) to minimize TLB misses on session lookups. Record decryption mutates the reassembly buffer in place to avoid extra copies.

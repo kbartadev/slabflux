@@ -1,14 +1,11 @@
 # SlabFlux SYS: Entropy ([`slabflux/sys/entropy.hpp`](../../../include/slabflux/sys/entropy.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard C++ and OS entropy interfaces such as `std::random_device` or reading `/dev/urandom` / `getrandom(2)` cross the user-kernel boundary via syscalls and can block or contend on kernel entropy-pool locks when the pool is depleted. On latency-sensitive initialization or hot-path re-seeding paths, a blocking syscall introduces unpredictable tail latency and breaks zero-syscall isolation.
-- **What It Is For & Where It Fits:** `entropy` provides a zero-syscall, non-blocking 64-bit hardware entropy source (`get_quantum_seed`) in `slabflux::sys`. It queries `isa_guard::detect().has_rdrand` to draw directly from the CPU's hardware TRNG (`_rdrand64_step`) fused with TSC cycle jitter and the physical APIC ID, falling back to a TSC and stack-address mix when `RDRAND` is unavailable or exhausted. Engineers should use `entropy::get_quantum_seed()` whenever a thread needs a fast, non-blocking 64-bit seed without kernel transitions.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`entropy` provides a zero-syscall, 64-bit hardware entropy source (`get_quantum_seed`) for seeding cryptographic and non-deterministic operations. It prioritizes hardware thermal-noise randomness via x86 `RDRAND` fused with CPU topology and cycle-timing jitter, and falls back to a TSC/stack-address mix when `RDRAND` is unavailable or exhausted.
+Standard C++ and OS entropy interfaces such as `std::random_device` or reading `/dev/urandom` / `getrandom(2)` cross the user-kernel boundary via syscalls and can block or contend on kernel entropy-pool locks when the pool is depleted. On latency-sensitive initialization or hot-path re-seeding paths, a blocking syscall introduces unpredictable tail latency and breaks zero-syscall isolation.
+
+`entropy` provides a zero-syscall, non-blocking 64-bit hardware entropy source (`get_quantum_seed`) in `slabflux::sys`. It queries `isa_guard::detect().has_rdrand` to draw directly from the CPU's hardware TRNG (`_rdrand64_step`) fused with TSC cycle jitter and the physical APIC ID, falling back to a TSC and stack-address mix when `RDRAND` is unavailable or exhausted. Engineers should use `entropy::get_quantum_seed()` whenever a thread needs a fast, non-blocking 64-bit seed without kernel transitions.
 
 ## 2. Dependencies
 - Standard/Intrinsic headers: `<immintrin.h>`, `<stdexcept>`, `<x86intrin.h>`, `<cpuid.h>`

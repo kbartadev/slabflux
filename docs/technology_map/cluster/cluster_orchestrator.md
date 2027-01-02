@@ -1,11 +1,9 @@
 # SlabFlux Cluster: Cluster Orchestrator ([`slabflux/cluster/cluster_orchestrator.hpp`](../../../include/slabflux/cluster/cluster_orchestrator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Mutex-guarded membership tables, heap-allocated node maps, and blocking failover routines introduce lock contention, cache-line false sharing, and unpredictable tail latency during health checks and node recovery.
-- **What It Is For & Where It Fits:** `slabflux::cluster::cluster_orchestrator` maintains a cache-line-isolated, Structure-of-Arrays (SoA) 32-node membership and `pulse_gate` matrix, enabling O(1) wait-free pulse ingestion (`on_pulse`) and deterministic failover (`initiate_node_rebirth`) backed by `slabflux::io::durable_journal<cluster_event_marker>`. Use it as the cluster-layer coordinator for node lifecycle transitions (`NodeState`), health heartbeats, and NVMe-backed failure markers.
-
 ## 1. Architectural Overview
-`slabflux::cluster::cluster_orchestrator` coordinates cluster node lifecycle phases, lock-free/wait-free failover execution, and O(1) health visibility across a fixed 32-node membership matrix backed by `slabflux::io::durable_journal<cluster_event_marker>`.
+Mutex-guarded membership tables, heap-allocated node maps, and blocking failover routines introduce lock contention, cache-line false sharing, and unpredictable tail latency during health checks and node recovery.
+
+`slabflux::cluster::cluster_orchestrator` maintains a cache-line-isolated, Structure-of-Arrays (SoA) 32-node membership and `pulse_gate` matrix, enabling O(1) wait-free pulse ingestion (`on_pulse`) and deterministic failover (`initiate_node_rebirth`) backed by `slabflux::io::durable_journal<cluster_event_marker>`. Use it as the cluster-layer coordinator for node lifecycle transitions (`NodeState`), health heartbeats, and NVMe-backed failure markers.
 
 - **Namespace**: `slabflux::cluster`
 - **Execution & Memory Model**: Uses a Structure-of-Arrays (SoA) layout that decouples `pulse_gates_` (`std::array<std::atomic<uint64_t>, 32>`) from `membership_matrix_` (`std::array<pulse_vector, 32>`) to enable contiguous AVX-512 / AVX2 vectorization without gather instructions.

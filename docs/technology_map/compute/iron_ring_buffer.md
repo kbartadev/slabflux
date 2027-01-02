@@ -2,12 +2,10 @@
 
 > **Header status:** `iron_ring_buffer` is defined as a template alias in [`include/slabflux/bridge/signal_backbone.hpp`](../../../include/slabflux/bridge/signal_backbone.hpp) (`namespace slabflux::conduit`), mapping `iron_ring_buffer<N, Size>` to `slabflux::bridge::signal_backbone<Size, N>`. A separate compute-layer variant, `simd_ring_buffer<Dim, ContextSize>`, is defined in [`include/slabflux/compute/simd_ring_buffer.hpp`](../../../include/slabflux/compute/simd_ring_buffer.hpp).
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Dynamic ring buffers and naive circular queues incur heap allocations, integer modulo division (`%`) on every index wrap, and cache-line false sharing when cursors and ring slots share a 64-byte cache line.
-- **What It Is For & Where It Fits:** `slabflux::conduit::iron_ring_buffer<N, Size>` (aliased to `slabflux::bridge::signal_backbone<Size, N>`) provides a fixed-capacity, power-of-two, 64-byte cache-line-aligned ring buffer for `simd_vector<Dim>` payloads with bitwise index masking, `_MM_HINT_T0` L1 prefetching, and `integrity_validator` checksums. Use it in the bridge/conduit layer (`tests/bridge/conduit_primitives_test.cpp`) for deterministic, zero-allocation signal history buffering.
-
 ## 1. Architectural Overview
-`iron_ring_buffer` (`signal_backbone`) is a fixed-capacity, cache-line-aligned ring buffer for `simd_vector<Dim>` payloads. It eliminates modulo division through power-of-two bitmasking, provides L1 cache prefetching for upcoming slots, and exposes hardware-backed integrity checksum computation via `integrity_validator`.
+Dynamic ring buffers and naive circular queues incur heap allocations, integer modulo division (`%`) on every index wrap, and cache-line false sharing when cursors and ring slots share a 64-byte cache line.
+
+`slabflux::conduit::iron_ring_buffer<N, Size>` (aliased to `slabflux::bridge::signal_backbone<Size, N>`) provides a fixed-capacity, power-of-two, 64-byte cache-line-aligned ring buffer for `simd_vector<Dim>` payloads with bitwise index masking, `_MM_HINT_T0` L1 prefetching, and `integrity_validator` checksums. Use it in the bridge/conduit layer (`tests/bridge/conduit_primitives_test.cpp`) for deterministic, zero-allocation signal history buffering.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

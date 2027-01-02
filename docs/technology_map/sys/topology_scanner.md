@@ -1,13 +1,11 @@
 # SlabFlux SYS: Topology Scanner ([`slabflux/sys/topology_scanner.hpp`](../../../include/slabflux/sys/topology_scanner.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Passing data between an ingress core and a compute core across different CPU sockets or separate L3 cache domains (CCXs/chiplets) forces cache-line transfers over slower inter-socket or inter-die interconnects, inflating SPSC ring-buffer latency. Relying on `sysfs` topology files can also be misleading or unavailable inside restricted containers.
-- **What It Is For & Where It Fits:** `topology_scanner` probes hardware topology directly via CPUID Leaf `0x01` initial APIC IDs on target logical CPUs to determine whether two cores share an L3 cache domain (`share_l3_cache`). Deployment and runtime setup code can call `enforce_proximity(ingress_cpu, compute_cpu)` to reject cross-L3 core pairings with a `std::runtime_error` before starting the pipeline.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`topology_scanner.hpp` provides hardware-level L3 cache proximity discovery and enforcement using CPUID Leaf `0x01` rather than container-exposed `sysfs` topology masks.
+Passing data between an ingress core and a compute core across different CPU sockets or separate L3 cache domains (CCXs/chiplets) forces cache-line transfers over slower inter-socket or inter-die interconnects, inflating SPSC ring-buffer latency. Relying on `sysfs` topology files can also be misleading or unavailable inside restricted containers.
+
+`topology_scanner` probes hardware topology directly via CPUID Leaf `0x01` initial APIC IDs on target logical CPUs to determine whether two cores share an L3 cache domain (`share_l3_cache`). Deployment and runtime setup code can call `enforce_proximity(ingress_cpu, compute_cpu)` to reject cross-L3 core pairings with a `std::runtime_error` before starting the pipeline.
 
 ## 2. Data Structures & Memory Layout
 `topology_scanner` is a stateless utility class with no member fields.

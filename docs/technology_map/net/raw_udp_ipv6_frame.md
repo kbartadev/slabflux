@@ -1,10 +1,10 @@
 # SlabFlux Net: Raw UDP IPv6 Frame ([`slabflux/net/raw_udp_ipv6_frame.hpp`](../../../include/slabflux/net/raw_udp_ipv6_frame.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Beyond the syscall and kernel-copy overhead of standard POSIX UDP sockets, an Ethernet II + IPv6 + UDP header totals 62 wire bytes—two bytes short of a 64-byte L1 cache line. Naive packed overlays without alignment padding cause arrays or consecutive header slots to straddle cache-line boundaries, degrading L1 cache efficiency during high-rate packet processing.
-- **What It Is For & Where It Fits:** `raw_udp_ipv6_frame` maps the 62-byte Ethernet II + IPv6 + UDP header plus 2 bytes of explicit trailing padding into a single `alignas(64)` 64-byte struct. User-space networking components such as `tcp_gateway` and raw DPDK/DMA UDP handlers overlay `raw_udp_ipv6_frame*` onto packet buffers for zero-copy header parsing and construction with guaranteed L1 cache-line alignment. Use it on IPv6 UDP kernel-bypass paths where 64-byte cache-line isolation is needed.
-
 ## 1. Architectural Overview
+Beyond the syscall and kernel-copy overhead of standard POSIX UDP sockets, an Ethernet II + IPv6 + UDP header totals 62 wire bytes—two bytes short of a 64-byte L1 cache line. Naive packed overlays without alignment padding cause arrays or consecutive header slots to straddle cache-line boundaries, degrading L1 cache efficiency during high-rate packet processing.
+
+`raw_udp_ipv6_frame` maps the 62-byte Ethernet II + IPv6 + UDP header plus 2 bytes of explicit trailing padding into a single `alignas(64)` 64-byte struct. User-space networking components such as `tcp_gateway` and raw DPDK/DMA UDP handlers overlay `raw_udp_ipv6_frame*` onto packet buffers for zero-copy header parsing and construction with guaranteed L1 cache-line alignment.
+
 - **Namespace:** `slabflux::net`
 - **Role in SlabFlux:** Provides a stateless, flat, byte-packed physical memory map for an Ethernet II / IPv6 / UDP datagram header. Designed for zero-copy packet header inspection and construction over raw DMA buffers with L1 cache-line alignment.
 - **Execution & Concurrency Model:** Pure POD layout type; stateless and thread-safe across immutable RX buffers or thread-local TX buffers.

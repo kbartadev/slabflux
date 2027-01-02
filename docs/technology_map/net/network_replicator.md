@@ -1,13 +1,11 @@
 # SlabFlux NET: Network Replicator ([`slabflux/net/network_replicator.hpp`](../../../include/slabflux/net/network_replicator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Replicating log frames to multiple followers via standard POSIX `send()` syscalls incurs a user-to-kernel syscall transition per follower and copies the frame payload into kernel socket buffers (`sk_buff`) for every replica. Under high-throughput fan-out, those repeated syscalls and memory copies add tail-latency jitter and saturate CPU cycles, while dynamic follower containers (`std::vector`) risk heap allocations on the replication path.
-- **What It Is For & Where It Fits:** `network_replicator` provides a lightweight, fixed-capacity (up to `MAX_REPLICAS = 32`) zero-copy fan-out engine over Linux `io_uring`. It accepts `wire_frame_lsn<Payload>*` pointers from upstream log producers and directly appends `io_uring_prep_send_zc` submission queue entries (SQEs) into a caller-managed `io_uring` ring, allowing the NIC/kernel to DMA directly from the caller's frame memory. Use it when a single-threaded or ring-owning producer needs low-jitter, zero-copy replication to up to 32 followers without quorum state tracking.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::net` (brings `slabflux::core` into scope via `using namespace slabflux::core;`)
 
-`network_replicator.hpp` implements zero-copy log scattering across replica followers using Linux `io_uring`. Rather than invoking blocking `send()` syscalls or copying payloads into socket buffers, it enqueues `io_uring_prep_send_zc` submission queue entries (SQEs) directly against a caller-supplied `io_uring` ring.
+Replicating log frames to multiple followers via standard POSIX `send()` syscalls incurs a user-to-kernel syscall transition per follower and copies the frame payload into kernel socket buffers (`sk_buff`) for every replica. Under high-throughput fan-out, those repeated syscalls and memory copies add tail-latency jitter and saturate CPU cycles, while dynamic follower containers (`std::vector`) risk heap allocations on the replication path.
+
+`network_replicator` provides a lightweight, fixed-capacity (up to `MAX_REPLICAS = 32`) zero-copy fan-out engine over Linux `io_uring`. It accepts `wire_frame_lsn<Payload>*` pointers from upstream log producers and directly appends `io_uring_prep_send_zc` submission queue entries (SQEs) into a caller-managed `io_uring` ring, allowing the NIC/kernel to DMA directly from the caller's frame memory.
 
 ## 2. Data Structures & Memory Layout
 `template<typename Payload> class network_replicator`:

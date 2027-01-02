@@ -1,13 +1,11 @@
 # SlabFlux Security: mTLS Policy Engine ([`slabflux/security/mtls_policy_engine.hpp`](../../../include/slabflux/security/mtls_policy_engine.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Evaluating per-subnet mutual TLS (mTLS) requirements using `std::vector`, hash maps, or mutex-guarded rule tables introduces heap allocations, pointer chasing, and lock contention on the connection-accept hot path.
-- **What It Is For & Where It Fits:** Provides a lock-free, fixed-capacity (`MAX_RULES = 128`) static IPv4 subnet policy table (`mtls_policy_engine`) with 16-byte-aligned `subnet_rule` entries. Control-plane startup code (such as `src/ai_system_runner.cpp`) registers mandatory mTLS subnets via `enforce_for_subnet`, and ingress/TLS handshake paths query `is_mtls_required(src_ip)` with zero heap allocation or locking.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`mtls_policy_engine` is a static policy engine that manages IPv4 subnet-level rules for enforcing mutual TLS (mTLS) client certificate verification on high-security ingress paths.
+Evaluating per-subnet mutual TLS (mTLS) requirements using `std::vector`, hash maps, or mutex-guarded rule tables introduces heap allocations, pointer chasing, and lock contention on the connection-accept hot path.
+
+`mtls_policy_engine.hpp` provides a lock-free, fixed-capacity (`MAX_RULES = 128`) static IPv4 subnet policy table (`mtls_policy_engine`) with 16-byte-aligned `subnet_rule` entries. Control-plane startup code (such as `src/ai_system_runner.cpp`) registers mandatory mTLS subnets via `enforce_for_subnet`, and ingress/TLS handshake paths query `is_mtls_required(src_ip)` with zero heap allocation or locking.
 
 - **Role in SlabFlux**: Evaluated on incoming connections/handshakes to determine whether a source IPv4 address falls within a subnet that mandates client certificate authentication.
 - **Memory & Concurrency Model**: Stores rules in a fixed-capacity static inline array (`MAX_RULES = 128`) indexed by an atomic counter (`rule_count_`). Avoids heap allocation and locks on the hot read path.

@@ -1,10 +1,10 @@
 # SlabFlux I/O: SHM Ingress ([`slabflux/io/shm_ingress.hpp`](../../../include/slabflux/io/shm_ingress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Receiving cross-process events via kernel IPC primitives (`read`, `recv`, pipes, or sockets) incurs syscall transitions and kernel-to-user copies, while naive shared-memory readers pay per-event atomic cursor updates and cache misses.
-- **What It Is For & Where It Fits:** `slabflux::io::shm_ingress` is the reception half of SlabFlux's unidirectional shared-memory IPC framework. It polls a cross-process `slabflux::core::spsc_ring_conduit<EventType, Capacity>` mapped via `bridge::shm_bridge`, dispatches contiguous slices (`on_vector_batch`) or unrolled frames (`on_raw_frame`) directly to a downstream `PipelineLogic` handler in bursts of up to 32 events, and amortizes cursor updates with a single `consume_n`. Use it on the consumer side of a one-way cross-process shared-memory link.
-
 ## 1. Architectural Overview
+Receiving cross-process events via kernel IPC primitives (`read`, `recv`, pipes, or sockets) incurs syscall transitions and kernel-to-user copies, while naive shared-memory readers pay per-event atomic cursor updates and cache misses.
+
+`slabflux::io::shm_ingress` is the reception half of SlabFlux's unidirectional shared-memory IPC framework. It polls a cross-process `slabflux::core::spsc_ring_conduit<EventType, Capacity>` mapped via `bridge::shm_bridge`, dispatches contiguous slices (`on_vector_batch`) or unrolled frames (`on_raw_frame`) directly to a downstream `PipelineLogic` handler in bursts of up to 32 events, and amortizes cursor updates with a single `consume_n`.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `shm_ingress` is the reception half of the shared memory IPC framework. It polls a cross-process `slabflux::core::spsc_ring_conduit<EventType, Capacity>` mapped via `slabflux::bridge::shm_bridge<EventType, Capacity>` and dispatches ingested events directly to `PipelineLogic` without syscalls or intermediate buffer copies.
 - **Execution & Memory Model**: Functions as a zero-copy, zero-syscall drop-in ingress adapter. Caches the `spsc_ring_conduit` pointer (`wire_`) at construction time and processes bursts of up to 32 events per `poll()` call.

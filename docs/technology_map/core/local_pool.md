@@ -17,7 +17,6 @@ In `slabflux::core`, `local_pool<T, Capacity>` provides a zero-atomic LIFO objec
 - `get_by_index()`
 - `release_batch()`
 - `make_batch()`
-- `constexpr()`
 - `make_raw()`
 - `make()`
 - `get_raw_ptr_by_id()`

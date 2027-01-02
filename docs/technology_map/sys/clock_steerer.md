@@ -1,13 +1,11 @@
 # SlabFlux SYS: Clock Steerer ([`slabflux/sys/clock_steerer.hpp`](../../../include/slabflux/sys/clock_steerer.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Raw CPU Time Stamp Counter (TSC) frequencies drift relative to wall-clock references due to crystal tolerances and thermal variations, while compensating with `clock_gettime()` syscalls or floating-point `double` multipliers introduces kernel transitions or FPU/vector-unit state penalties on integer hot paths.
-- **What It Is For & Where It Fits:** `clock_steerer` maintains a Q32.32 fixed-point integer frequency multiplier adjusted via `steer(nanoseconds_error)` and applied via `apply(tsc_delta)` using 128-bit integer arithmetic (`__uint128_t`), eliminating FPU dependencies and 64-bit overflow. It sits in the time-synchronization layer to convert raw TSC cycle deltas into steered nanoseconds for deterministic timestamping and latency measurement. Use it wherever TSC deltas must be disciplined against clock drift without syscalls or floating-point math.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`clock_steerer` implements deterministic Time Stamp Counter (TSC) drift compensation without floating-point unit (FPU) dependency. It maintains a Q32.32 fixed-point frequency multiplier to scale raw TSC cycle deltas into synchronized nanoseconds and dynamically adjusts the multiplier in response to measured temporal error.
+Raw CPU Time Stamp Counter (TSC) frequencies drift relative to wall-clock references due to crystal tolerances and thermal variations, while compensating with `clock_gettime()` syscalls or floating-point `double` multipliers introduces kernel transitions or FPU/vector-unit state penalties on integer hot paths.
+
+`clock_steerer` maintains a Q32.32 fixed-point integer frequency multiplier adjusted via `steer(nanoseconds_error)` and applied via `apply(tsc_delta)` using 128-bit integer arithmetic (`__uint128_t`), eliminating FPU dependencies and 64-bit overflow. It sits in the time-synchronization layer to convert raw TSC cycle deltas into steered nanoseconds for deterministic timestamping and latency measurement. Use it wherever TSC deltas must be disciplined against clock drift without syscalls or floating-point math.
 
 ## 2. Dependencies
 - Standard library: `<cstdint>`

@@ -1,13 +1,11 @@
 # SlabFlux Storage: Durable Source ([`slabflux/storage/durable_source.hpp`](../../../include/slabflux/storage/durable_source.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Naive log replay readers allocate temporary event objects on the heap, deserialize byte streams into domain structs, and rely on shared file-descriptor cursors that can drift. Those allocations and copies slow down recovery and deterministic replay into lock-free conduits.
-- **What It Is For & Where It Fits:** `durable_source.hpp` (`slabflux::storage`) implements a blocking replay reader intended to run on a dedicated I/O thread (`run_replay()`). It allocates uninitialized `core::POD` `Event` slots from `DomainType` (`make_uninitialized<Event>()`), reads fixed 64-byte-strided records (`journal_source_synthesis<Event>::stride`) directly into those slots via `::pread` (or `_read` on Windows), and pushes them into a downstream `TargetConduit` with cooperative `std::this_thread::yield()` backpressure.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::storage`
 
-`durable_source.hpp` implements the Durable Message Broker Layer (Replay) for `slabflux::storage`: a blocking journal reader running on a dedicated I/O thread that reads persisted `core::POD` events from disk and pushes them into a downstream `TargetConduit` using pre-allocated memory from `DomainType`.
+Naive log replay readers allocate temporary event objects on the heap, deserialize byte streams into domain structs, and rely on shared file-descriptor cursors that can drift. Those allocations and copies slow down recovery and deterministic replay into lock-free conduits.
+
+`durable_source.hpp` (`slabflux::storage`) implements a blocking replay reader intended to run on a dedicated I/O thread (`run_replay()`). It allocates uninitialized `core::POD` `Event` slots from `DomainType` (`make_uninitialized<Event>()`), reads fixed 64-byte-strided records (`journal_source_synthesis<Event>::stride`) directly into those slots via `::pread` (or `_read` on Windows), and pushes them into a downstream `TargetConduit` with cooperative `std::this_thread::yield()` backpressure.
 
 - **Role in SlabFlux**: Replays persisted event logs back into the Core execution pipeline during recovery or deterministic replay.
 - **Execution & Memory Model**: Allocates uninitialized `Event` slots from `domain_.template make_uninitialized<Event>()` (zero-deserialization read directly into the target memory) and traverses the log file in 64-byte-aligned strides (`journal_source_synthesis<Event>::stride`).

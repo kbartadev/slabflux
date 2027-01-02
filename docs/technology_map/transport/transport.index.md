@@ -1,8 +1,9 @@
 # SLABFLUX Transport Technology Map: Index
 
-**Why it exists:** Standard network parsers and serializers rely on heap-allocated AST/DOM trees, `std::string` concatenation, and blocking socket I/O, which introduce unbounded latency spikes and allocation jitter. The `transport` subsystem provides zero-allocation, resumable Layer-4/5 stream reassembly and Layer-7 HTTP/1.1, HTTP/2, and JSON parsers and producers.
+## Overview
+Standard network parsers and serializers rely on heap-allocated AST/DOM trees, `std::string` concatenation, and blocking socket I/O, which introduce unbounded latency spikes and allocation jitter. The `transport` subsystem provides zero-allocation, resumable Layer-4/5 stream reassembly and Layer-7 HTTP/1.1, HTTP/2, and JSON parsers and producers.
 
-**How it fits into SlabFlux:** Stateless stream policies (`tcp_stream_session`, `egress_envelope`, `http_suite`) bridge inbound demuxer frames with per-session `session_context` arenas, drive resumable or SIMD-accelerated parsers (`baremetal_parser`, `http_avx_parser`, `http2_parser`, `baremetal_json_parser`), and serialize outbound responses directly into pre-allocated buffers (`http_producer`, `json_producer`) or MTU-sliced `tcp_stream_fragmenter` batches.
+Stateless stream policies (`tcp_stream_session`, `egress_envelope`, `http_suite`) bridge inbound demuxer frames with per-session `session_context` arenas, drive resumable or SIMD-accelerated parsers (`baremetal_parser`, `http_avx_parser`, `http2_parser`, `baremetal_json_parser`), and serialize outbound responses directly into pre-allocated buffers (`http_producer`, `json_producer`) or MTU-sliced `tcp_stream_fragmenter` batches.
 
 ## 1. HTTP & JSON Parsers
 - [Baremetal HTTP Parser](./baremetal_parser.md) — Stateful, resumable HTTP/1.1 DFA parser built to survive arbitrary TCP fragmentation and Slowloris-style partial reads.

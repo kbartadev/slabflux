@@ -1,13 +1,11 @@
 # SlabFlux SUPPLEMENTAL: Environment ([`slabflux/supplemental/environment.hpp`](../../../include/slabflux/supplemental/environment.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Manually spawning `std::thread` instances, writing per-platform (`pthread_setaffinity_np` vs. `SetThreadAffinityMask`) CPU pinning boilerplate, and coordinating start, stop, and join lifecycles across worker and I/O threads is error-prone and clutters application startup code. Unpinned worker threads also suffer OS scheduler migrations and cache thrashing.
-- **What It Is For & Where It Fits:** `environment.hpp` provides an initialization-time topology builder (`environment`) in `slabflux::supplemental` that spawns core-pinned worker loops (`spawn_worker` polling an `rx_conduit` and dispatching to `node.on(ev)`) and I/O node threads (`spawn_io_node` running `io_node.run()`), plus `start()`, `wait_for_shutdown()`, and `stop()`. Use it at process startup to wire and pin pipeline threads outside the `O(1)` hot path.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-`environment.hpp` provides a declarative initialization-time topology builder (`environment`) that manages worker and I/O threads, optional OS-level CPU core pinning, and coordinated shutdown. It operates strictly outside the hot-path `O(1)` core physics.
+Manually spawning `std::thread` instances, writing per-platform (`pthread_setaffinity_np` vs. `SetThreadAffinityMask`) CPU pinning boilerplate, and coordinating start, stop, and join lifecycles across worker and I/O threads is error-prone and clutters application startup code. Unpinned worker threads also suffer OS scheduler migrations and cache thrashing.
+
+`environment.hpp` provides an initialization-time topology builder (`environment`) in `slabflux::supplemental` that spawns core-pinned worker loops (`spawn_worker` polling an `rx_conduit` and dispatching to `node.on(ev)`) and I/O node threads (`spawn_io_node` running `io_node.run()`), plus `start()`, `wait_for_shutdown()`, and `stop()`. Use it at process startup to wire and pin pipeline threads outside the `O(1)` hot path.
 
 ## 2. Data Structures & Memory Layout
 `class environment`:

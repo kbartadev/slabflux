@@ -1,11 +1,9 @@
 # SlabFlux Core: Slab Allocator ([`slab_allocator.hpp`](../../../include/slabflux/core/slab_allocator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** General-purpose `malloc`/`free` allocators suffer from heap fragmentation, unpredictable latency from OS page faults or kernel locks, and ABA corruption or MESI cache-line thrashing when accessed concurrently across threads or shared-memory (SHM) processes.
-- **What It Is For & Where It Fits:** `slabflux::core::slab_allocator<T, Capacity>` is a fixed-capacity, wait-free, cache-line-aligned (`alignas(64)`) memory pool in `slabflux::core` designed for high-frequency homogeneous objects and SHM/IPC dataflows. It partitions metadata (`next_free_index`) from `T` storage inside 64-byte-aligned `cell` entries (`slab_chunk_layout`), uses a 64-bit tagged `free_head_` to prevent ABA issues, supports `mlock`/`MAP_LOCKED` residency, and integrates with `managed_data<T>` and `scoped_ptr`. Engineers use it whenever deterministic O(1) object recycling without OS heap overhead is required.
-
 ## 1. Architectural Overview
-While `pinned_allocator` focuses on NUMA-aware physical RAM pinning, the `slab_allocator` provides a traditional, highly predictable contiguous block manager. It is designed to service zero-allocation frameworks by recycling memory slots for homogeneous structures (like order objects or network frame wrappers) without ever yielding to the OS.
+General-purpose `malloc`/`free` allocators suffer from heap fragmentation, unpredictable latency from OS page faults or kernel locks, and ABA corruption or MESI cache-line thrashing when accessed concurrently across threads or shared-memory (SHM) processes.
+
+`slabflux::core::slab_allocator<T, Capacity>` is a fixed-capacity, wait-free, cache-line-aligned (`alignas(64)`) memory pool in `slabflux::core` designed for high-frequency homogeneous objects and SHM/IPC dataflows. It partitions metadata (`next_free_index`) from `T` storage inside 64-byte-aligned `cell` entries (`slab_chunk_layout`), uses a 64-bit tagged `free_head_` to prevent ABA issues, supports `mlock`/`MAP_LOCKED` residency, and integrates with `managed_data<T>` and `scoped_ptr`.
 
 ## 2. Deterministic Fragmentation Control
 Standard `malloc` implementations fragment memory when objects of various sizes are allocated and freed randomly. 

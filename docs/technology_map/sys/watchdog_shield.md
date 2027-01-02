@@ -1,10 +1,10 @@
 # SlabFlux Sys: Watchdog Shield ([`slabflux/sys/watchdog_shield.hpp`](../../../include/slabflux/sys/watchdog_shield.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Petting a Linux hardware watchdog (`/dev/watchdog`) directly from an execution thread requires a `WDIOC_KEEPALIVE` `ioctl()` system call, introducing kernel-transition latency, jitter, and potential blocking onto latency-critical hot paths; conversely, omitting a hardware watchdog leaves a stalled or deadlocked process undetected.
-- **What It Is For & Where It Fits:** `slabflux::sys::hardware_watchdog` decouples hot-path liveness signaling from kernel `ioctl()` calls by having hot-path threads perform a wait-free, cache-line-isolated `pet()` (`fetch_add`) while a background thread (`shield_thread_`) polls the counter every 500 ms and pets `/dev/watchdog` only when progress is observed. It sits in `slabflux::sys` to provide hardware deadlock recovery for hot-path execution loops.
-
 ## 1. Architectural Overview
+Petting a Linux hardware watchdog (`/dev/watchdog`) directly from an execution thread requires a `WDIOC_KEEPALIVE` `ioctl()` system call, introducing kernel-transition latency, jitter, and potential blocking onto latency-critical hot paths; conversely, omitting a hardware watchdog leaves a stalled or deadlocked process undetected.
+
+`slabflux::sys::hardware_watchdog` decouples hot-path liveness signaling from kernel `ioctl()` calls by having hot-path threads perform a wait-free, cache-line-isolated `pet()` (`fetch_add`) while a background thread (`shield_thread_`) polls the counter every 500 ms and pets `/dev/watchdog` only when progress is observed. It sits in `slabflux::sys` to provide hardware deadlock recovery for hot-path execution loops.
+
 - **Namespace**: `slabflux::sys`
 - **Role in SlabFlux**: Hardware deadlock protection via an asynchronous, wait-free hardware watchdog.
 - **Execution & Memory Model**: `hardware_watchdog` eliminates `ioctl()` system calls from the latency-critical hot path. Hot-path execution threads only increment an isolated cache-line-aligned atomic counter (`pet()`), while a dedicated background `std::thread` (`shield_thread_`) polls the counter every 500 ms and issues `WDIOC_KEEPALIVE` `ioctl()` calls to `/dev/watchdog` only when progress is observed.

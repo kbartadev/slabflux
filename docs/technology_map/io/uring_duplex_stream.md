@@ -1,11 +1,9 @@
 # SlabFlux I/O: uring_duplex_stream ([`slabflux/io/uring_duplex_stream.hpp`](../../../include/slabflux/io/uring_duplex_stream.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Routing traffic through intermediate SPSC/MPMC conduits adds queuing latency when an application pipeline can run synchronously on the I/O core, while conventional TCP stream loops incur per-read heap allocations, `recv`/`send` syscall overhead, and kernel buffer copies.
-- **What It Is For & Where It Fits:** `uring_duplex_stream` is SlabFlux's direct, synchronous-dispatch bidirectional `io_uring` engine for connection-oriented (TCP) stream workloads. It binds directly to a `PoolType` and `PipelineType`, replenishing its provided buffer ring from `pool.make_raw()` and invoking `pipe.dispatch(...)` inline on completed RX events while submitting outbound writes via `dispatch()` on the same ring. Use it when low-latency TCP stream processing executes directly on the I/O worker thread without intermediate conduits.
-
 ## 1. Architectural Overview
-`uring_duplex_stream` (in `namespace slabflux::io`) governs bidirectional, connection-oriented (TCP) stream workloads over a single Linux `io_uring` ring. Unlike `uring_duplex` (which bridges SPSC/MPMC conduits and `mmap`-allocated ingress buffers), `uring_duplex_stream` binds directly to a `PoolType` and a synchronous `PipelineType`, dynamically replenishing the provided buffer ring from `pool.make_raw()` and dispatching completed RX events inline to `pipe.dispatch(...)`.
+Routing traffic through intermediate SPSC/MPMC conduits adds queuing latency when an application pipeline can run synchronously on the I/O core, while conventional TCP stream loops incur per-read heap allocations, `recv`/`send` syscall overhead, and kernel buffer copies.
+
+`uring_duplex_stream` is SlabFlux's direct, synchronous-dispatch bidirectional `io_uring` engine for connection-oriented (TCP) stream workloads. It binds directly to a `PoolType` and `PipelineType`, replenishing its provided buffer ring from `pool.make_raw()` and invoking `pipe.dispatch(...)` inline on completed RX events while submitting outbound writes via `dispatch()` on the same ring.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **Template**: `template <typename PoolType, typename PipelineType, std::size_t MaxPayload = 2048> struct alignas(64) uring_duplex_stream`

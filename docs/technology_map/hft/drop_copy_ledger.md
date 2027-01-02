@@ -3,7 +3,12 @@
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-Regulatory audit logging (MiFID II / CAT) implemented with dynamic containers, file I/O on the critical path, or unaligned structs introduces heap allocation jitter, syscall stalls, and cache-line splits, while omitting an inline integrity check allows silent ring-buffer overwrites or memory corruption to go undetected during post-trade replay. `drop_copy_ledger` provides a zero-allocation, power-of-two circular audit ring for deterministic, tamper-evident order and risk recording on the HFT hot path. Each recorded event occupies a single 64-byte cache-line-aligned `audit_record` containing a monotonically increasing 1-based sequence number, caller-supplied nanosecond timestamp, order and symbol metadata, pre-trade `risk_reject_reason` decision code, and a 32-bit FNV-1a `integrity_hash`. Upstream order-entry and pre-trade risk paths (`pre_trade_risk.hpp`, `limit_order_book.hpp`) call `record()` to log events, while downstream replay or compliance readers use `get()` and `verify_record()` to inspect and validate retained records.
+Regulatory audit logging (MiFID II / CAT) implemented with dynamic containers, file I/O on the critical path, or unaligned structs introduces heap allocation jitter, syscall stalls, and cache-line splits, while omitting an inline integrity check allows silent ring-buffer overwrites or memory corruption to go undetected during post-trade replay.
+
+`drop_copy_ledger` provides a zero-allocation, power-of-two circular audit ring for deterministic, tamper-evident order and risk recording on the HFT hot path. Each recorded event occupies a single 64-byte cache-line-aligned `audit_record` containing a monotonically increasing 1-based sequence number, caller-supplied nanosecond timestamp, order and symbol metadata, pre-trade `risk_reject_reason` decision code, and a 32-bit FNV-1a `integrity_hash`. Upstream order-entry and pre-trade risk paths (`pre_trade_risk.hpp`, `limit_order_book.hpp`) call `record()` to log events, while downstream replay or compliance readers use `get()` and `verify_record()` to inspect and validate retained records.
+
+- **Execution & Memory Contract:** Strictly $O(1)$ per `record()` / `get()` / `verify_record()`, zero heap allocation, `noexcept`, `sizeof(audit_record) == 64` (`alignas(64)`).
+- **Concurrency & Durability Model:** Single-writer ring buffer; entries older than `Capacity` are overwritten silently on wrap-around. `integrity_hash` uses non-cryptographic 32-bit FNV-1a for accidental corruption / torn-overwrite detection, not cryptographic authentication.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

@@ -1,13 +1,11 @@
 # SlabFlux Security: SHA-256 Hardware ([`slabflux/security/sha256_hardware.hpp`](../../../include/slabflux/security/sha256_hardware.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** General-purpose cryptographic libraries such as OpenSSL incur function-call overhead, heap-allocated digest contexts, and generic software/table-driven compression paths that spill intermediate hash state between registers and memory. On low-latency TLS 1.3 and key-derivation paths, this introduces avoidable cache traffic and instruction overhead per 64-byte message block.
-- **What It Is For & Where It Fits:** `sha256_hardware.hpp` provides a zero-allocation, stack-local SHA-256 primitive built on Intel SHA Extensions (SHA-NI) intrinsics (`<immintrin.h>`), keeping the 256-bit hash state resident in 128-bit XMM registers across contiguous blocks. It serves as the core hash primitive for `hmac_sha256_hardware`, `hkdf_hardware`, and TLS 1.3 transcript hashing in `slabflux::security`.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`sha256_hardware.hpp` implements zero-allocation SHA-256 hashing using Intel SHA Extensions (SHA-NI) intrinsics (`<immintrin.h>`), bypassing OpenSSL overhead and operating directly on L1-resident state.
+General-purpose cryptographic libraries such as OpenSSL incur function-call overhead, heap-allocated digest contexts, and generic software/table-driven compression paths that spill intermediate hash state between registers and memory. On low-latency TLS 1.3 and key-derivation paths, this introduces avoidable cache traffic and instruction overhead per 64-byte message block.
+
+`sha256_hardware.hpp` provides a zero-allocation, stack-local SHA-256 primitive built on Intel SHA Extensions (SHA-NI) intrinsics (`<immintrin.h>`), keeping the 256-bit hash state resident in 128-bit XMM registers across contiguous blocks. It serves as the core hash primitive for `hmac_sha256_hardware`, `hkdf_hardware`, and TLS 1.3 transcript hashing in `slabflux::security`.
 
 - **Role in SlabFlux**: Core cryptographic hash primitive used by `hmac_sha256_hardware`, `hkdf_hardware`, and TLS 1.3 transcript hashing.
 - **Execution & Memory Model**: Uses 128-bit SSE/SHA-NI registers (`__m128i`) to keep the 256-bit hash state (`ABEF` / `CDGH`) resident in XMM registers across contiguous 64-byte message blocks, eliminating per-block pack/unpack and store/load overhead.

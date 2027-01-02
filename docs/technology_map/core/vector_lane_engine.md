@@ -26,7 +26,6 @@ The engine incorporates a High-Density Search Backend executing constant-time `_
 - `parameters()`
 - `set_expected_identity()`
 - `execute()`
-- `constexpr()`
 - `reset_state()`
 
 ## Internal Dependencies

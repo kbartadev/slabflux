@@ -1,13 +1,11 @@
 # SlabFlux Supplemental: Telemetry Gateway ([`slabflux/supplemental/telemetry_gateway.hpp`](../../../include/slabflux/supplemental/telemetry_gateway.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Exposing live runtime metrics (pool utilization, conduit queue depth, timing-wheel ticks, uptime) over HTTP directly from worker threads or under shared mutexes would introduce TCP socket syscalls, string formatting, and lock contention onto the deterministic hot path.
-- **What It Is For & Where It Fits:** `telemetry_gateway.hpp` provides a standalone HTTP/1.1 JSON metrics server (`telemetry_gateway`) in `slabflux::supplemental` that runs on a detached background thread and reads `const` references to a `SlabAllocator`, `Conduit`, and `TimingWheel` to serve `GET /metrics`. Use it to monitor SlabFlux pool, conduit, and timing-wheel health out-of-band via HTTP without disturbing core execution threads.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-`telemetry_gateway.hpp` implements a standalone HTTP/1.1 JSON metrics server (`telemetry_gateway`) that runs on a detached background thread. It samples read-only state from a `SlabAllocator`, `Conduit`, and `TimingWheel` via `const` references, isolating socket I/O and string formatting from the deterministic hot path.
+Exposing live runtime metrics (pool utilization, conduit queue depth, timing-wheel ticks, uptime) over HTTP directly from worker threads or under shared mutexes would introduce TCP socket syscalls, string formatting, and lock contention onto the deterministic hot path.
+
+`telemetry_gateway.hpp` provides a standalone HTTP/1.1 JSON metrics server (`telemetry_gateway`) in `slabflux::supplemental` that runs on a detached background thread and reads `const` references to a `SlabAllocator`, `Conduit`, and `TimingWheel` to serve `GET /metrics`.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`template <typename SlabAllocator, typename Conduit, typename TimingWheel> class telemetry_gateway`**:

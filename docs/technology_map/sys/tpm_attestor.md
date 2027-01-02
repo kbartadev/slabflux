@@ -1,10 +1,10 @@
 # SlabFlux Sys: TPM Attestor ([`tpm_attestor.hpp`](../../../include/slabflux/sys/tpm_attestor.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Institutional and regulated deployments often require cryptographic proof from hardware silicon that a specific host is running an unmodified binary, but standard C++ / OS TPM stacks (such as TSS2/ESYS libraries) introduce heavy third-party runtime dependencies, dynamic linking overhead, and allocator usage unsuitable for minimal deterministic binaries.
-- **What It Is For & Where It Fits:** `slabflux::sys::tpm_attestor` provides a stateless, zero-dependency POSIX file-descriptor interface directly to the Linux TPM 2.0 resource manager (`/dev/tpmrm0`) for device probing (`is_supported()`) and raw TPM 2.0 command execution (`get_identity_quote()`). It serves the `slabflux::sys` layer for measured-boot verification, cluster remote attestation, and `durable_journal` LSN anchoring.
-
 ## 1. Architectural Overview
+Institutional and regulated deployments often require cryptographic proof from hardware silicon that a specific host is running an unmodified binary, but standard C++ / OS TPM stacks (such as TSS2/ESYS libraries) introduce heavy third-party runtime dependencies, dynamic linking overhead, and allocator usage unsuitable for minimal deterministic binaries.
+
+`slabflux::sys::tpm_attestor` provides a stateless, zero-dependency POSIX file-descriptor interface directly to the Linux TPM 2.0 resource manager (`/dev/tpmrm0`) for device probing (`is_supported()`) and raw TPM 2.0 command execution (`get_identity_quote()`). It serves the `slabflux::sys` layer for measured-boot verification, cluster remote attestation, and `durable_journal` LSN anchoring.
+
 - **Namespace**: `slabflux::sys`
 - **Role in SlabFlux**: Hardware identity attestation and measured-environment verification for institutional deployments where regulatory compliance (e.g., SEC/FINRA) requires cryptographic proof that the exact, unmodified binary executed on trusted silicon.
 - **Execution & Memory Model**: `tpm_attestor` provides stateless, zero-dependency static methods that communicate directly with the Linux TPM 2.0 resource manager character device (`/dev/tpmrm0`) via POSIX file descriptors (`::access`, `::open`, `::write`, `::read`, `::close`). By writing raw TPM 2.0 binary command streams directly to the kernel device node, it bypasses external TSS2/ESYS libraries and eliminates third-party runtime dependencies. `is_supported()` is `noexcept` and performs no allocations; `get_identity_quote()` allocates a single `std::vector<uint8_t>` for the response buffer.

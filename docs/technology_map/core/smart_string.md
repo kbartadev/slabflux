@@ -1,13 +1,9 @@
 # SlabFlux Core: Smart String ([`smart_string.hpp`](../../../include/slabflux/core/smart_string.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard `std::string` triggers dynamic heap allocations whenever strings exceed its internal SSO threshold, causing allocator jitter, heap fragmentation, and unpredictable tail latency on hot paths. Writing directly against low-level chunked pool primitives (`fragmented_string` and `string_service<ChunkPool>`) is verbose and error-prone without RAII cleanup.
-- **What It Is For & Where It Fits:** `slabflux::core::basic_smart_string<ChunkPool>` is an RAII, value-semantic string wrapper in `slabflux::core` over `fragmented_string` and `string_service<ChunkPool>` (defaulting to `get_global_string_service()`). It provides a familiar `std::string`-like API (construction, copy/move, append, comparison, `to_string()`) while delegating SSO and chunked pool storage to `ChunkPool`. Engineers use it (via `smart_string<Cap>`, `mpmc_smart_string<Cap>`, or `basic_smart_string<Pool>`) when string-handling code needs pool-backed, deterministic memory behavior with standard value semantics.
-
 ## 1. Architectural Overview
-`slabflux::core::basic_smart_string<ChunkPool>` is a pool-backed string wrapper around `fragmented_string` and `string_service<ChunkPool>`. It provides a familiar `std::string`-like value interface (construction, copy/move, assignment, append, equality, and `std::string` conversion) while delegating all storage, Small String Optimization (SSO), and chunked pool allocation to an underlying `string_service<ChunkPool>`.
+Standard `std::string` triggers dynamic heap allocations whenever strings exceed its internal SSO threshold, causing allocator jitter, heap fragmentation, and unpredictable tail latency on hot paths. Writing directly against low-level chunked pool primitives (`fragmented_string` and `string_service<ChunkPool>`) is verbose and error-prone without RAII cleanup.
 
-By default, constructors that do not take an explicit `service_type&` bind to `get_global_string_service()`.
+`slabflux::core::basic_smart_string<ChunkPool>` is an RAII, value-semantic string wrapper in `slabflux::core` over `fragmented_string` and `string_service<ChunkPool>` (defaulting to `get_global_string_service()`). It provides a familiar `std::string`-like API (construction, copy/move, append, comparison, `to_string()`) while delegating SSO and chunked pool storage to `ChunkPool`. Engineers use it (via `smart_string<Cap>`, `mpmc_smart_string<Cap>`, or `basic_smart_string<Pool>`) when string-handling code needs pool-backed, deterministic memory behavior with standard value semantics.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ```cpp

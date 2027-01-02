@@ -1,9 +1,8 @@
 # SLABFLUX RTE Technology Map: Index
 
-## Why This Subsystem Exists
+## Overview
 Deterministic execution cannot tolerate OS scheduler preemption, heap allocations, dynamic priority queues, or unmonitored core jitter on the hot path. The Run-Time Environment (RTE) subsystem coordinates hardware pre-flight checks, cache/predictor warm-up, lock-free priority arbitration, backpressure control, fault recording, and async-signal-safe teardown.
 
-## How It Fits Into SlabFlux
 The RTE subsystem (`slabflux::rte`) orchestrates the active execution timeline of a SlabFlux node, binding `sys` hardware guards, `io` conduits, `compute` engines, and `security` shields into a single core-pinned, zero-syscall polling loop (`active_environment`).
 
 ## 1. Run-Time Environment

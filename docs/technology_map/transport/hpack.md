@@ -1,10 +1,10 @@
 # SlabFlux Transport: HPACK ([`slabflux/transport/hpack.hpp`](../../../include/slabflux/transport/hpack.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Naive HTTP/2 HPACK decoders allocate heap strings for every header and Huffman-decoded field, risk integer-overflow or infinite-loop vulnerabilities on malformed variable-length integers (CVE-2016-1581), and can suffer use-after-free bugs if a newly indexed header references a dynamic-table entry that is simultaneously evicted.
-- **What It Is For & Where It Fits:** `slabflux::transport::hpack_decoder` implements RFC 7541 header decompression for HTTP/2 `HEADERS` and `CONTINUATION` payloads using a `constexpr` 61-entry static table, a bounded `dynamic_table_`, an 8192-byte member `string_arena_` for Huffman strings, and zero-copy `std::string_view` slices for raw literals. It is owned per-connection by `http2_parser` in `slabflux::transport` / `slabflux::net`.
-
 ## 1. Architectural Overview
+Naive HTTP/2 HPACK decoders allocate heap strings for every header and Huffman-decoded field, risk integer-overflow or infinite-loop vulnerabilities on malformed variable-length integers (CVE-2016-1581), and can suffer use-after-free bugs if a newly indexed header references a dynamic-table entry that is simultaneously evicted.
+
+`slabflux::transport::hpack_decoder` implements RFC 7541 header decompression for HTTP/2 `HEADERS` and `CONTINUATION` payloads using a `constexpr` 61-entry static table, a bounded `dynamic_table_`, an 8192-byte member `string_arena_` for Huffman strings, and zero-copy `std::string_view` slices for raw literals. It is owned per-connection by `http2_parser` in `slabflux::transport` / `slabflux::net`.
+
 - **Namespace**: `slabflux::transport`
 - **Role in SlabFlux**: Stateful HPACK decoder (`hpack_decoder`) implementing RFC 7541 HTTP/2 header compression for `HEADERS` and `CONTINUATION` frame payloads.
 - **Execution & Memory Model**: Uses a `constexpr` 61-entry static table (plus index 0 sentinel), a `std::deque<dynamic_header>` dynamic table for session-specific headers, and a fixed 8192-byte stack/member `string_arena_` buffer for Huffman-decoded strings. Non-Huffman string literals are returned as zero-copy `std::string_view` slices directly into the input buffer.

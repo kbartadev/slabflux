@@ -1,9 +1,8 @@
 # SLABFLUX Pipeline Technology Map: Index
 
-## Why This Subsystem Exists
+## Overview
 Runtime polymorphism (virtual tables, RTTI, and dynamic handler registries) introduces indirect branch mispredictions, prevents cross-handler compiler inlining, and adds nondeterministic dispatch overhead on the hot path. The Pipeline subsystem eliminates runtime dispatch overhead by resolving event inheritance DAGs, handler execution priorities, phase filtering, and callback signatures entirely at compile time.
 
-## How It Fits Into SlabFlux
 The Pipeline subsystem sits between event ingestion/conduits and domain business logic. Using C++ template metaprogramming and `if constexpr` unrolling, `pipeline<Handlers...>` flattens event-to-handler routing into a linear sequence of `SLAB_FORCE_INLINE` direct calls, feeding typed events and `context_vault` dependencies into user handlers with zero heap allocations or virtual dispatch.
 
 ## 1. Compile-Time Topology

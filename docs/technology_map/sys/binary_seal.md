@@ -1,11 +1,11 @@
 # SlabFlux Sys: Binary Seal ([`binary_seal.hpp`](../../../include/slabflux/sys/binary_seal.hpp), [`symbol_guard.hpp`](../../../include/slabflux/core/symbol_guard.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Distributed execution nodes running mismatched or unverified builds can silently corrupt shared state or wire protocols. Standard ELF parsing libraries (`libelf`) or spawning external tools (`readelf`) at startup add heavy dependencies, heap allocations, and startup latency just to confirm binary identity.
-- **What It Is For & Where It Fits:** `binary_seal` embeds compile-time build identity (`SLAB_BUILD_ID` and build timestamp) and provides an AVX2-accelerated `mmap` scanner (`verify_signature`) to locate the ELF `"GNU\0"` build-ID footprint without full ELF section-table parsing. It is used during system initialization and distributed identity checks (and included by `slabflux::dist::discovery_beacon` alongside companion startup guards like `symbol_guard`). Use it when verifying executable build identity or reporting node build provenance.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
+
+Distributed execution nodes running mismatched or unverified builds can silently corrupt shared state or wire protocols. Standard ELF parsing libraries (`libelf`) or spawning external tools (`readelf`) at startup add heavy dependencies, heap allocations, and startup latency just to confirm binary identity.
+
+`binary_seal` embeds compile-time build identity (`SLAB_BUILD_ID` and build timestamp) and provides an AVX2-accelerated `mmap` scanner (`verify_signature`) to locate the ELF `"GNU\0"` build-ID footprint without full ELF section-table parsing. It is used during system initialization and distributed identity checks (and included by `slabflux::dist::discovery_beacon` alongside companion startup guards like `symbol_guard`).
 
 The deterministic integrity of the SlabFlux execution environment depends on verifiable binary identity. `binary_seal` embeds compile-time build metadata (`SLAB_BUILD_ID` and compilation timestamp) into the executable and provides an AVX2-accelerated signature scanner (`verify_signature`) to verify the presence of the ELF GNU Build ID footprint directly from the mapped binary image.
 

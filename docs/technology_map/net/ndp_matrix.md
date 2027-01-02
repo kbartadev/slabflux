@@ -1,13 +1,9 @@
 # SlabFlux Net: NDP Matrix ([`slabflux/net/ndp_matrix.hpp`](../../../include/slabflux/net/ndp_matrix.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Kernel neighbor-table lookups (`ndisc` / netlink) require syscall crossings or kernel-space locks, while naive user-space `std::unordered_map` caches protected by mutexes introduce heap allocations, lock contention, and cache-line bouncing across threads resolving destination MAC addresses on the egress path.
-- **What It Is For & Where It Fits:** Implements a fixed-capacity, lock-free IPv6 Neighbor Discovery Protocol (NDP) cache (`ndp_matrix`) where each 128-bit IPv6-to-MAC entry (`ndp_entry`) tiles to one 64-byte cache line and is guarded by an optimistic per-entry seqlock. Embedded in `public_tcp_gateway` (`ndp_cache_`) for `O(1)` IPv6-to-MAC resolution on the user-space network path. Use this component whenever concurrent hot-path threads must resolve IPv6 next-hop MAC addresses without locks or allocations.
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+Kernel neighbor-table lookups (`ndisc` / netlink) require syscall crossings or kernel-space locks, while naive user-space `std::unordered_map` caches protected by mutexes introduce heap allocations, lock contention, and cache-line bouncing across threads resolving destination MAC addresses on the egress path.
 
-`ndp_matrix` is a lock-free, zero-allocation IPv6 Neighbor Discovery Protocol (NDP) resolution table providing $O(1)$ IPv6-to-MAC address lookup. Each entry is sized and aligned to a single 64-byte L1 cache line and protected by an optimistic per-entry seqlock, allowing concurrent readers to resolve MAC addresses without blocking or allocating memory.
+`ndp_matrix.hpp` implements a fixed-capacity, lock-free IPv6 Neighbor Discovery Protocol (NDP) cache (`ndp_matrix`) where each 128-bit IPv6-to-MAC entry (`ndp_entry`) tiles to one 64-byte cache line and is guarded by an optimistic per-entry seqlock. Embedded in `public_tcp_gateway` (`ndp_cache_`) for `O(1)` IPv6-to-MAC resolution on the user-space network path. Use this component whenever concurrent hot-path threads must resolve IPv6 next-hop MAC addresses without locks or allocations.
 
 - **Execution Model:** Hot-path `noexcept` (`SLAB_HOT`). Designed for lock-free concurrent reads (`resolve`) alongside updates (`insert`).
 - **Memory Model:** Fixed-size open-addressed hash table (`ndp_entry table_[Capacity]`) embedded inline.

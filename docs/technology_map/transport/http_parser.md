@@ -1,10 +1,10 @@
 # SlabFlux Transport: Scalar HTTP Parser ([`http.hpp`](../../../include/slabflux/transport/http.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** General-purpose HTTP/1.1 parsers allocate per-header strings and dynamic containers, carry per-connection state overhead even when requests arrive contiguous in memory, or omit strict single-shot validation against HTTP request smuggling (e.g., malformed `Content-Length`, embedded CRLF, or unsupported `Transfer-Encoding: chunked`).
-- **What It Is For & Where It Fits:** `http_parser` is a stateless, single-shot HTTP/1.1 DFA parser in `slabflux::transport` that slices a contiguous raw network buffer directly into a zero-copy `http_request_event` POD (`std::string_view` fields and a fixed `std::array<http_header, 16>`). It sits at the L7 ingress boundary for contiguous buffers (such as `AF_XDP` rings, IPC shared memory, or internal microservices) and feeds `http_request_event` to downstream handlers. Use it when the entire HTTP/1.x request is contiguous in memory; for fragmented TCP streams, use `baremetal_parser` or `tcp_stream_defragmenter` instead.
-
 ## 1. Architectural Overview
+General-purpose HTTP/1.1 parsers allocate per-header strings and dynamic containers, carry per-connection state overhead even when requests arrive contiguous in memory, or omit strict single-shot validation against HTTP request smuggling (e.g., malformed `Content-Length`, embedded CRLF, or unsupported `Transfer-Encoding: chunked`).
+
+`http_parser` is a stateless, single-shot HTTP/1.1 DFA parser in `slabflux::transport` that slices a contiguous raw network buffer directly into a zero-copy `http_request_event` POD (`std::string_view` fields and a fixed `std::array<http_header, 16>`). It sits at the L7 ingress boundary for contiguous buffers (such as `AF_XDP` rings, IPC shared memory, or internal microservices) and feeds `http_request_event` to downstream handlers. Use it when the entire HTTP/1.x request is contiguous in memory; for fragmented TCP streams, use `baremetal_parser` or `tcp_stream_defragmenter` instead.
+
 - **Namespace**: `slabflux::transport`
 - **Role in SlabFlux**: Foundational, single-shot HTTP/1.1 Deterministic Finite Automaton (DFA) parser (`http_parser`) and zero-copy `http_request_event` POD structure. Designed for environments where the entire HTTP request is contiguous in memory (e.g., internal microservices, `AF_XDP` rings, or IPC shared memory).
 - **Execution & Memory Model**: Zero-copy, zero-allocation, stateless (amnesiac) single-shot execution. Processes the raw network buffer byte-by-byte, mapping `std::string_view` slices directly onto the underlying buffer. Headers are stored in a fixed-size `std::array<http_header, 16>`.

@@ -1,10 +1,10 @@
 # SlabFlux Net: RSS Orchestrator ([`slabflux/net/rss_orchestrator.hpp`](../../../include/slabflux/net/rss_orchestrator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Kernel-scheduled sockets or shared multi-threaded RX queues force cross-core synchronization, lock contention, and cache-line bouncing when packets from the same TCP flow are processed on different CPU cores. In addition, standard thread-join shutdowns cannot reliably reclaim a tight user-space polling loop if a worker core hangs.
-- **What It Is For & Where It Fits:** Configures DPDK NIC Receive Side Scaling (RSS) with TCP 4-Tuple hashing (`RTE_ETH_RSS_NONFRAG_IPV4_TCP | RTE_ETH_RSS_IPV4`) and pins each `matrix_nexus<Gateway, EgressConduit>` event loop to a dedicated DPDK worker lcore. Use it at startup (`configure_hardware_rss` and `ignite`) for lock-free, single-core-per-flow horizontal scaling, and at teardown (`halt`) for graceful shutdown with `SIGUSR1`/`siglongjmp` hung-core recovery.
-
 ## 1. Architectural Overview
+Kernel-scheduled sockets or shared multi-threaded RX queues force cross-core synchronization, lock contention, and cache-line bouncing when packets from the same TCP flow are processed on different CPU cores. In addition, standard thread-join shutdowns cannot reliably reclaim a tight user-space polling loop if a worker core hangs.
+
+Configures DPDK NIC Receive Side Scaling (RSS) with TCP 4-Tuple hashing (`RTE_ETH_RSS_NONFRAG_IPV4_TCP | RTE_ETH_RSS_IPV4`) and pins each `matrix_nexus<Gateway, EgressConduit>` event loop to a dedicated DPDK worker lcore. Use it at startup (`configure_hardware_rss` and `ignite`) for lock-free, single-core-per-flow horizontal scaling, and at teardown (`halt`) for graceful shutdown with `SIGUSR1`/`siglongjmp` hung-core recovery.
+
 - **Namespaces:** `slabflux::net` (primary orchestrator) and `slabflux::net::detail` (signal-based hung-core recovery helpers).
 - **Role in SlabFlux:** DPDK Receive Side Scaling (RSS) orchestrator for linear horizontal scaling. Configures the physical NIC with TCP 4-Tuple RSS (`RTE_ETH_RSS_NONFRAG_IPV4_TCP | RTE_ETH_RSS_IPV4`) and pins `matrix_nexus<Gateway, EgressConduit>` event loops to isolated DPDK worker lcores.
 - **Execution & Concurrency Model:** Enforces mathematical affinity so all packets for a single TCP connection hash to the same RX queue, guaranteeing lock-free, single-core isolation per flow. Each worker runs on a dedicated DPDK lcore launched via `rte_eal_remote_launch`.

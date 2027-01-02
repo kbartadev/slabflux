@@ -1,10 +1,10 @@
 # SlabFlux Transport: Stateful Baremetal JSON Parser ([`baremetal_json_parser.hpp`](../../../include/slabflux/transport/baremetal_json_parser.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard JSON parsers rely on recursive descent or allocate heap-backed AST/DOM nodes and string copies per token, causing allocator jitter, cache misses, stack-depth risks on deeply nested inputs, and inability to suspend and resume cleanly across fragmented TCP packets.
-- **What It Is For & Where It Fits:** `slabflux::transport::baremetal_json_parser` is a stateful, resumable DFA with computed-goto dispatch and AVX string scanning (`json_simd_utils`) that projects JSON structure onto a pre-allocated, contiguous `json_token` tape (`json_frame`) with zero heap allocations and zero byte copies. It sits in `slabflux::transport` for deterministic parsing of untrusted or TCP-fragmented JSON payloads off the wire.
-
 ## 1. Architectural Overview
+Standard JSON parsers rely on recursive descent or allocate heap-backed AST/DOM nodes and string copies per token, causing allocator jitter, cache misses, stack-depth risks on deeply nested inputs, and inability to suspend and resume cleanly across fragmented TCP packets.
+
+`slabflux::transport::baremetal_json_parser` is a stateful, resumable DFA with computed-goto dispatch and AVX string scanning (`json_simd_utils`) that projects JSON structure onto a pre-allocated, contiguous `json_token` tape (`json_frame`) with zero heap allocations and zero byte copies. It sits in `slabflux::transport` for deterministic parsing of untrusted or TCP-fragmented JSON payloads off the wire.
+
 Parsing unstructured JSON off the wire traditionally involves recursive descent algorithms or allocating massive AST (Abstract Syntax Tree) structures. Both approaches are fundamentally incompatible with deterministic, high-frequency execution limits.
 
 The `baremetal_json_parser` provides a 100% **Stateful, Resumable Deterministic Finite Automaton (DFA)**. It does not allocate strings or DOM nodes. Instead, it extracts the JSON topology into a contiguous, pre-allocated "Token Tape" (`json_frame`).

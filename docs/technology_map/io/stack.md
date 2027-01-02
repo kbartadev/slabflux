@@ -1,10 +1,10 @@
 # SlabFlux I/O: Network Stack ([`slabflux/io/stack.hpp`](../../../include/slabflux/io/stack.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Kernel-bypass data paths operate directly on raw Ethernet frames and bypass the OS network stack, so the host will not automatically answer L2/L3 control-plane probes such as ARP requests or ICMP Echo Requests unless user space handles them.
-- **What It Is For & Where It Fits:** `slabflux::io::stack` is a stateless user-space infrastructure network responder (`handle_infrastructure_traffic`) that inspects raw Ethernet frames and synthesizes wire-ready ARP replies and ICMPv4 Echo Replies (with RFC 1071 checksums) directly into `tx_buffer` without kernel involvement. Use it in kernel-bypass ingress loops to keep the node reachable for ARP resolution and ICMP ping health checks.
-
 ## 1. Architectural Overview
+Kernel-bypass data paths operate directly on raw Ethernet frames and bypass the OS network stack, so the host will not automatically answer L2/L3 control-plane probes such as ARP requests or ICMP Echo Requests unless user space handles them.
+
+`slabflux::io::stack` is a stateless user-space infrastructure network responder (`handle_infrastructure_traffic`) that inspects raw Ethernet frames and synthesizes wire-ready ARP replies and ICMPv4 Echo Replies (with RFC 1071 checksums) directly into `tx_buffer` without kernel involvement. Use it in kernel-bypass ingress loops to keep the node reachable for ARP resolution and ICMP ping health checks.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `stack` is a minimalist user-space infrastructure network responder designed to answer ARP requests and ICMPv4 Echo Requests directly from raw Ethernet frame buffers without OS kernel involvement.
 - **Execution & Memory Model**: Stateless utility class operating directly on caller-provided `const void* frame` (input) and `void* tx_buffer` (output) pointers using unaligned/register-width integer loads/stores and `std::memcpy`.

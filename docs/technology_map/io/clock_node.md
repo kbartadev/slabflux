@@ -1,11 +1,9 @@
 # SlabFlux I/O: Clock Node ([`clock_node.hpp`](../../../include/slabflux/sys/clock_node.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Querying `std::chrono::system_clock::now()` or `clock_gettime()` directly inside compute logic introduces OS syscall overhead, NTP clock slewing, and non-deterministic timestamps that break deterministic event replay.
-- **What It Is For & Where It Fits:** `clock_node` (`slabflux::io`) is a core-pinned producer that calibrates the hardware TSC (via CPUID Leaf `0x15` or a `CLOCK_MONOTONIC_RAW` fallback), converts `__rdtsc()` deltas to nanoseconds using FPU-free Q32.32 fixed-point arithmetic, and pushes `sys::tick_event` instances allocated from an SPSC pinned pool (`Allocator`) onto an SPSC `Bus` at a configured `resolution_ns`. Downstream compute nodes consume time as deterministic bus events alongside network traffic.
-
 ## 1. Architectural Overview
-In deterministic engines, querying `std::chrono::system_clock::now()` inside business logic destroys replayability because the OS clock is non-deterministic and subject to NTP slewing. `slabflux::io::clock_node` serves as the hardware-anchored temporal generator of the SlabFlux architecture.
+Querying `std::chrono::system_clock::now()` or `clock_gettime()` directly inside compute logic introduces OS syscall overhead, NTP clock slewing, and non-deterministic timestamps that break deterministic event replay.
+
+`clock_node` (`slabflux::io`) is a core-pinned producer that calibrates the hardware TSC (via CPUID Leaf `0x15` or a `CLOCK_MONOTONIC_RAW` fallback), converts `__rdtsc()` deltas to nanoseconds using FPU-free Q32.32 fixed-point arithmetic, and pushes `sys::tick_event` instances allocated from an SPSC pinned pool (`Allocator`) onto an SPSC `Bus` at a configured `resolution_ns`. Downstream compute nodes consume time as deterministic bus events alongside network traffic.
 
 - **Execution & Concurrency Model:** Runs `run()` on an isolated, core-pinned producer thread. It continuously polls `__rdtsc()` and pushes `sys::tick_event` instances into a single-producer single-consumer (SPSC) bus (`Bus`) allocated from an SPSC pinned memory pool (`Allocator`). A separate thread may signal shutdown via `stop()`.
 - **Replayable Temporality:** Because downstream compute nodes receive time exclusively as `sys::tick_event` messages on the bus—identically to network events—time becomes a deterministic, replayable sequence of state mutations.

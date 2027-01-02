@@ -1,10 +1,10 @@
 # SlabFlux Sys: PPS Latch ([`slabflux/sys/pps_latch.hpp`](../../../include/slabflux/sys/pps_latch.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Standard OS clocks (`CLOCK_REALTIME`, `CLOCK_MONOTONIC`) drift relative to external hardware time references and suffer variable syscall and scheduling latency when queried naively. Reading the system clock and a PTP Hardware Clock (PHC) in separate calls introduces asymmetric read jitter between the two timestamps.
-- **What It Is For & Where It Fits:** `pps_latch` samples paired system-and-PHC timestamps from `/dev/ptp0` via the `PTP_SYS_OFFSET_EXTENDED` `ioctl` (`[sys_pre, phc, sys_post]` triplets) and returns the middle sample's timestamps in nanoseconds (`pps_calibration`). In SlabFlux's time-synchronization pipeline, it acts as the upstream hardware sampling source that feeds calibration measurements into `slabflux::sys::clock_mapper` (`ptp_clock_mapper.hpp`). Use it on a single control or calibration thread whenever periodic hardware-to-host clock re-anchoring is required.
-
 ## 1. Architectural Overview
+Standard OS clocks (`CLOCK_REALTIME`, `CLOCK_MONOTONIC`) drift relative to external hardware time references and suffer variable syscall and scheduling latency when queried naively. Reading the system clock and a PTP Hardware Clock (PHC) in separate calls introduces asymmetric read jitter between the two timestamps.
+
+`pps_latch` samples paired system-and-PHC timestamps from `/dev/ptp0` via the `PTP_SYS_OFFSET_EXTENDED` `ioctl` (`[sys_pre, phc, sys_post]` triplets) and returns the middle sample's timestamps in nanoseconds (`pps_calibration`). In SlabFlux's time-synchronization pipeline, it acts as the upstream hardware sampling source that feeds calibration measurements into `slabflux::sys::clock_mapper` (`ptp_clock_mapper.hpp`).
+
 The `pps_latch` class in namespace `slabflux::sys` provides hardware Precision Time Protocol (PTP) clock latching and system-to-PHC (PTP Hardware Clock) offset sampling via the Linux `/dev/ptp0` character device and the `PTP_SYS_OFFSET_EXTENDED` `ioctl`.
 
 It correlates host system timestamps with PTP hardware clock timestamps so higher layers can calibrate local clocks against a hardware time reference.

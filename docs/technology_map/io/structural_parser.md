@@ -2,12 +2,11 @@
 
 > **Header status:** No `slabflux/io/structural_parser.hpp` header is currently present in `include/`; see [`slabflux/io/header_parser.hpp`](../../../include/slabflux/io/header_parser.hpp), [`slabflux/io/simd_parser.hpp`](../../../include/slabflux/io/simd_parser.hpp), and `slabflux/transport/` parsers.
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard C++ text and protocol parsers (such as `std::istringstream`, `std::string`-allocating tokenizers, or byte-by-byte scalar loops) allocate heap memory per header, copy payload bytes into owning containers, and suffer frequent branch mispredictions on delimiter scans. Conversely, naive AVX-512 implementations can trigger CPU frequency-scaling penalties on mixed workloads.
-- **What It Is For & Where It Fits:** `header_parser` and `parse_frame` provide SlabFlux's zero-allocation, non-destructive ingress parsing layer. Sitting directly downstream of packet or UMEM ingress buffers, `parse_frame` extracts L2/L3/L4 metadata in O(1) via fixed-offset reads, and `header_parser::parse_fast` scans `\n`-delimited `Name: Value` headers using 256-bit AVX2 instructions, emitting `std::string_view` slices directly into the caller's underlying buffer for downstream protocol handlers.
-
 ## 1. Architectural Overview
-[`slabflux/io/header_parser.hpp`](../../../include/slabflux/io/header_parser.hpp) (in `namespace slabflux::io`) provides zero-allocation, non-destructive protocol and header parsing for inbound network payloads:
+Standard C++ text and protocol parsers (such as `std::istringstream`, `std::string`-allocating tokenizers, or byte-by-byte scalar loops) allocate heap memory per header, copy payload bytes into owning containers, and suffer frequent branch mispredictions on delimiter scans. Conversely, naive AVX-512 implementations can trigger CPU frequency-scaling penalties on mixed workloads.
+
+`header_parser` and `parse_frame` provide SlabFlux's zero-allocation, non-destructive ingress parsing layer. Sitting directly downstream of packet or UMEM ingress buffers, `parse_frame` extracts L2/L3/L4 metadata in O(1) via fixed-offset reads, and `header_parser::parse_fast` scans `\n`-delimited `Name: Value` headers using 256-bit AVX2 instructions, emitting `std::string_view` slices directly into the caller's underlying buffer for downstream protocol handlers.
+
 - **HTTP/Text Header Scanning (`header_parser`)**: Uses 256-bit AVX2 SIMD instructions to scan `\n`-delimited `Name: Value` header lines and locate the header-body boundary without dynamic allocation or buffer mutation.
 - **L2/L3/L4 Frame Extraction (`parse_frame`)**: Performs O(1) fixed-offset register reads to extract Ethernet/IPv4/UDP metadata (`src_ip`, `src_port`, `payload_len`).
 

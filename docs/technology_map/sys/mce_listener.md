@@ -1,10 +1,10 @@
 # SlabFlux Sys: MCE Listener ([`mce_listener.hpp`](../../../include/slabflux/sys/mce_listener.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Issuing synchronous or non-blocking `read()` syscalls against `/dev/mcelog` inside a hot polling loop incurs kernel-user context switches and syscall jitter, while ignoring hardware faults risks continuing execution on corrupted memory or CPU state.
-- **What It Is For & Where It Fits:** Polls `/dev/mcelog` asynchronously via `io_uring` (`io_uring_peek_cqe` in user space) into a cache-aligned 40-byte frame buffer to detect uncorrected Machine Check Exceptions (`VAL` and `UC` status bits). It is instantiated by [`server_ingress.hpp`](../../../include/slabflux/net/server_ingress.hpp) (`hardware_monitor_`) for zero-syscall health checks on the ingress thread. Engineers should use it in deterministic polling loops that must abort on uncorrected hardware faults without syscall overhead.
-
 ## 1. Architectural Overview
+Issuing synchronous or non-blocking `read()` syscalls against `/dev/mcelog` inside a hot polling loop incurs kernel-user context switches and syscall jitter, while ignoring hardware faults risks continuing execution on corrupted memory or CPU state.
+
+`mce_listener.hpp` polls `/dev/mcelog` asynchronously via `io_uring` (`io_uring_peek_cqe` in user space) into a cache-aligned 40-byte frame buffer to detect uncorrected Machine Check Exceptions (`VAL` and `UC` status bits). It is instantiated by [`server_ingress.hpp`](../../../include/slabflux/net/server_ingress.hpp) (`hardware_monitor_`) for zero-syscall health checks on the ingress thread. Engineers should use it in deterministic polling loops that must abort on uncorrected hardware faults without syscall overhead.
+
 The `mce_listener` class in namespace `slabflux::sys` is a hardware exception monitor that interfaces with Linux `/dev/mcelog` to detect uncorrected Machine Check Exceptions (MCEs) without introducing blocking system calls on the hot path.
 
 Instead of issuing synchronous or non-blocking `read()` syscalls during polling, `mce_listener` uses an asynchronous `io_uring` ring buffer to submit reads in the background and inspect completion queue entries (CQEs) purely from user-space memory.

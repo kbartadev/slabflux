@@ -1,10 +1,10 @@
 # SlabFlux I/O: Buffer Flush (`slabflux/core/buffer_flush.hpp`)
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Non-temporal stores and writes to write-combining (WC) memory regions bypass normal cache coherency and can remain buffered in CPU Load/Store Fill Buffers (LFBs) or write-combining buffers even after a compiler barrier or store instruction. Ringing a NIC doorbell or advancing a shared-memory tail index before those buffers drain causes a peer core or device DMA engine to observe stale or partial data.
-- **What It Is For & Where It Fits:** `force_lfb_drain()` (`slabflux::core`) executes `_mm_sfence()` followed by a thread-local `lock; addq $0` on a stack-allocated `uint64_t` to drain LFBs and serialize memory visibility without cross-core cache-line contention. Call it at I/O and IPC publication boundaries—after non-temporal or WC writes and before signaling NIC doorbells, descriptor tails, or cross-core notifications.
-
 ## 1. Architectural Overview
+Non-temporal stores and writes to write-combining (WC) memory regions bypass normal cache coherency and can remain buffered in CPU Load/Store Fill Buffers (LFBs) or write-combining buffers even after a compiler barrier or store instruction. Ringing a NIC doorbell or advancing a shared-memory tail index before those buffers drain causes a peer core or device DMA engine to observe stale or partial data.
+
+`force_lfb_drain()` (`slabflux::core`) executes `_mm_sfence()` followed by a thread-local `lock; addq $0` on a stack-allocated `uint64_t` to drain LFBs and serialize memory visibility without cross-core cache-line contention. Call it at I/O and IPC publication boundaries—after non-temporal or WC writes and before signaling NIC doorbells, descriptor tails, or cross-core notifications.
+
 - **Namespace:** `slabflux::core`
 - **Role in I/O:** Provides a low-level x86-64 memory-ordering and serialization barrier (`force_lfb_drain()`) for I/O and IPC boundaries. When publishing data via write-combining (WC) memory, non-temporal stores, or shared-memory/NIC rings, draining Load/Store Fill Buffers (LFBs) ensures buffered writes reach global coherency visibility before subsequent doorbells, descriptors, or cross-core notifications are issued.
 - **Execution Model:** Header-only `static inline` function with zero heap allocations, no OS syscalls, and no shared state.

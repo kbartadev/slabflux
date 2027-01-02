@@ -1,13 +1,11 @@
 # SlabFlux Storage: Durable Storage ([`slabflux/storage/durable_storage.hpp`](../../../include/slabflux/storage/durable_storage.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** When replaying `O_DIRECT`-aligned log files, filesystem block-alignment requirements can leave zero-filled padding blocks interspersed with or trailing valid records. A naive sequential reader would either fail deserialization or forward spurious zeroed events into the execution pipeline.
-- **What It Is For & Where It Fits:** `durable_storage.hpp` (`slabflux::storage`) provides an alternative `durable_source` template for `O_DIRECT`-padded persistent logs (mutually exclusive with `durable_source.hpp` in the same translation unit). Running `run_replay()` on a dedicated I/O thread, it allocates event slots from `DomainType` (`domain_.make()`), reads fixed-size records sequentially via `OS_READ`, filters out all-zero padding blocks, and forwards valid events into `TargetConduit` via `try_push()`.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::storage`
 
-`durable_storage.hpp` provides an alternative `durable_source` template in `slabflux::storage` for the Durable Message Broker Layer (Replay). It reads fixed-size `Event` records sequentially from a persistent log file on a dedicated I/O thread, filters out zero-filled `O_DIRECT` filesystem padding blocks, and forwards valid events into a `TargetConduit` via `try_push`.
+When replaying `O_DIRECT`-aligned log files, filesystem block-alignment requirements can leave zero-filled padding blocks interspersed with or trailing valid records. A naive sequential reader would either fail deserialization or forward spurious zeroed events into the execution pipeline.
+
+`durable_storage.hpp` (`slabflux::storage`) provides an alternative `durable_source` template for `O_DIRECT`-padded persistent logs (mutually exclusive with `durable_source.hpp` in the same translation unit). Running `run_replay()` on a dedicated I/O thread, it allocates event slots from `DomainType` (`domain_.make()`), reads fixed-size records sequentially via `OS_READ`, filters out all-zero padding blocks, and forwards valid events into `TargetConduit` via `try_push()`.
 
 - **Role in SlabFlux**: Replays persisted event logs back into the Core execution pipeline, supporting `O_DIRECT`-padded files where trailing or alignment blocks may be all zeros.
 - **Execution & Memory Model**: Allocates `Event` storage via `domain_.make()`, performs blocking sequential `OS_READ` (`::read` on POSIX, `_read` on Windows) directly into `ev.get()` with zero deserialization, and transfers ownership via `ev.release()` upon successful `conduit_.try_push(ev.get())`.

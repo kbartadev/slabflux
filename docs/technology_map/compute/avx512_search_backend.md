@@ -2,12 +2,10 @@
 
 > **Header status:** No standalone `avx512_search_backend.hpp` file exists in `include/`. `avx512_search_backend` is defined in [`include/slabflux/compute/simd_engine.hpp`](../../../include/slabflux/compute/simd_engine.hpp) (and forward-declared in [`include/slabflux/compute/divergence_analyzer.hpp`](../../../include/slabflux/compute/divergence_analyzer.hpp)) under `namespace slabflux::compute`.
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard associative containers (`std::unordered_map`, `std::map`) and scalar linear scans suffer from heap allocations, pointer-chasing cache misses, and branch mispredictions during key lookup and bulk state clearing.
-- **What It Is For & Where It Fits:** `avx512_search_backend<T, Capacity>` provides a 4096-byte page-aligned, contiguous state array consumed by `branchless_engine` (`simd_engine.hpp`) and inspected by `divergence_analyzer`. Use it when you need 8-way AVX-512 64-bit key lookup (`find_index_avx512`), 64-byte SIMD segment zeroing (`clear_segment`), and `mesh::origin_reset_event` handling without heap allocation or scalar branching.
-
 ## 1. Architectural Overview
-`avx512_search_backend<T, Capacity>` is a page-aligned (`alignas(4096)`), contiguous state block designed for vectorized 8-way 64-bit key lookup and deterministic segment zeroing using AVX-512 intrinsics. It also implements the `on_event`, `on_tick`, and `generate_response` interface consumed by `branchless_engine`.
+Standard associative containers (`std::unordered_map`, `std::map`) and scalar linear scans suffer from heap allocations, pointer-chasing cache misses, and branch mispredictions during key lookup and bulk state clearing.
+
+`avx512_search_backend<T, Capacity>` provides a 4096-byte page-aligned, contiguous state array consumed by `branchless_engine` (`simd_engine.hpp`) and inspected by `divergence_analyzer`.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

@@ -1,10 +1,10 @@
 # SlabFlux I/O: SHM Egress ([`slabflux/io/shm_egress.hpp`](../../../include/slabflux/io/shm_egress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Pushing outbound events across process boundaries through kernel sockets or naive shared-memory writers introduces syscall latency, per-item atomic cursor updates, pointer-indirection overhead, and buffer-reclamation stalls.
-- **What It Is For & Where It Fits:** `slabflux::io::shm_egress` is the transmission half of SlabFlux's unidirectional shared-memory IPC framework. It drains bursts of up to 32 `EventType*` pointers from an intra-process `ConduitType`, writes their payloads into a shared `slabflux::core::spsc_ring_conduit<EventType, Capacity>` managed by `bridge::shm_bridge`, returns consumed buffers to `PoolType`, and publishes the entire burst with a single `commit_n` update. Use it on the producer side of a one-way cross-process shared-memory link.
-
 ## 1. Architectural Overview
+Pushing outbound events across process boundaries through kernel sockets or naive shared-memory writers introduces syscall latency, per-item atomic cursor updates, pointer-indirection overhead, and buffer-reclamation stalls.
+
+`slabflux::io::shm_egress` is the transmission half of SlabFlux's unidirectional shared-memory IPC framework. It drains bursts of up to 32 `EventType*` pointers from an intra-process `ConduitType`, writes their payloads into a shared `slabflux::core::spsc_ring_conduit<EventType, Capacity>` managed by `bridge::shm_bridge`, returns consumed buffers to `PoolType`, and publishes the entire burst with a single `commit_n` update.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `shm_egress` is the transmission half of the shared memory IPC framework. It drains outbound `EventType*` pointers from an intra-process `ConduitType`, writes their contents into a shared memory `spsc_ring_conduit<EventType, Capacity>`, and returns the source buffers to `PoolType`.
 - **Execution & Memory Model**: Uses `bridge::shm_bridge<EventType, Capacity>` to map the shared memory conduit and caches `&bridge_.wire()` in `wire_` to avoid indirection in `poll()`. Supports both AVX-512 vectorized payload copies (`__AVX512F__`) and `std::memcpy` fallback.

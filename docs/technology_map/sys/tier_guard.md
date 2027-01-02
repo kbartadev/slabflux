@@ -1,13 +1,11 @@
 # SlabFlux Sys: Tier Guard ([`slabflux/sys/tier_guard.hpp`](../../../include/slabflux/sys/tier_guard.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** On servers with CXL memory expansion or persistent memory (PMEM), the OS kernel exposes CPU-less NUMA nodes as valid allocation targets. If a latency-critical slab or ring buffer silently spills or migrates onto a Far-Memory NUMA node, every cache miss incurs dramatically higher memory-access latency, ruining tail-latency SLAs without raising a standard allocation error.
-- **What It Is For & Where It Fits:** `tier_guard` verifies at allocation time that virtual memory backs onto a local DRAM NUMA node with attached CPUs (`enforce_dram_locality(ptr, size)`), querying `get_mempolicy` and `libnuma` (`numa_node_to_cpus`) directly rather than parsing `sysfs`. It is called by `hugepage_allocator` (`slabflux/sys/hugepage_allocator.hpp`) immediately after mapping memory so any accidental placement on a CPU-less CXL/PMEM node fails fast with `std::runtime_error`.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`tier_guard` enforces memory-tiering locality for Slab allocations, ensuring that memory resides on Near-Memory (local DRAM) NUMA nodes and never spills into Far-Memory (CXL or PMEM expansion) nodes. It queries Linux NUMA page policy and `libnuma` CPU bitmasks directly, avoiding slow `sysfs` text parsing.
+On servers with CXL memory expansion or persistent memory (PMEM), the OS kernel exposes CPU-less NUMA nodes as valid allocation targets. If a latency-critical slab or ring buffer silently spills or migrates onto a Far-Memory NUMA node, every cache miss incurs dramatically higher memory-access latency, ruining tail-latency SLAs without raising a standard allocation error.
+
+`tier_guard` verifies at allocation time that virtual memory backs onto a local DRAM NUMA node with attached CPUs (`enforce_dram_locality(ptr, size)`), querying `get_mempolicy` and `libnuma` (`numa_node_to_cpus`) directly rather than parsing `sysfs`. It is called by `hugepage_allocator` (`slabflux/sys/hugepage_allocator.hpp`) immediately after mapping memory so any accidental placement on a CPU-less CXL/PMEM node fails fast with `std::runtime_error`.
 
 ## 2. Data Structures, Memory Layout & Alignment
 `tier_guard` is a stateless utility class containing only static methods (`enforce_dram_locality` and private `is_cxl_node`). It holds no instance fields and defines no alignment attributes.

@@ -22,7 +22,6 @@ When scaling past 16+ logical cores, single-ring MPMC conduits inevitably bottle
 - `try_push()`
 - `push()`
 - `try_pop()`
-- `constexpr()`
 - `pop()`
 - `occupancy()`
 - `approx_size()`

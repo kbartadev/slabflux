@@ -1,11 +1,9 @@
 # SlabFlux Sys: Liveness Watchdog ([`liveness_watchdog.hpp`](../../../include/slabflux/sys/liveness_watchdog.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** In conventional services, deadlocks, infinite loops, or cache-thrashing stalls hang worker threads silently until coarse external health checks time out, accumulating tail latency and cluster-wide backpressure.
-- **What It Is For & Where It Fits:** Enforces a cycle-exact execution budget using an out-of-band Supervisor thread (`liveness_watchdog`) reading a lock-free `__rdtsc()` marker alongside the in-band `temporal_guard` (`compute/temporal_guard.hpp`, used in `compute/simd_engine.hpp`). On budget overrun, it records `0xDE` into the LBR via `semiotic_tapestry` ([`kinetic_inscription.hpp`](../../../include/slabflux/security/kinetic_inscription.hpp)) and retires the thread so cluster failover routes traffic to a healthy node. Use it to bound critical compute and routing handlers with deterministic fail-fast semantics.
-
 ## 1. Architectural Overview
-In non-deterministic architectures, deadlocks or infinite loops lock up the process until an external ping fails. The `liveness_watchdog` and `temporal_guard` enforce a rigid, cycle-exact budget on every executing handler to prevent latency accumulation.
+In conventional services, deadlocks, infinite loops, or cache-thrashing stalls hang worker threads silently until coarse external health checks time out, accumulating tail latency and cluster-wide backpressure.
+
+`liveness_watchdog.hpp` enforces a cycle-exact execution budget using an out-of-band Supervisor thread (`liveness_watchdog`) reading a lock-free `__rdtsc()` marker alongside the in-band `temporal_guard` (`compute/temporal_guard.hpp`, used in `compute/simd_engine.hpp`). On budget overrun, it records `0xDE` into the LBR via `semiotic_tapestry` ([`kinetic_inscription.hpp`](../../../include/slabflux/security/kinetic_inscription.hpp)) and retires the thread so cluster failover routes traffic to a healthy node.
 
 ## 2. Supervisor Thread Observation
 The watchdog executes entirely out-of-band on an isolated "Supervisor" core.

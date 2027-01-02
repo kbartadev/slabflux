@@ -1,14 +1,11 @@
 # SlabFlux HFT: Stall-Free Nexus ([`slabflux/hft/stall_free_nexus.hpp`](../../../include/slabflux/hft/stall_free_nexus.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard POSIX socket loops (`epoll_wait` + `recv`) incur syscall transitions, kernel-to-user buffer copies, and scheduler wakeups on every receive batch. Naive `io_uring` wrappers that allocate buffers per CQE, process one completion at a time, or parse headers byte-by-byte with scalar branches still stall the pipeline and pollute L1 cache.
-- **What It Is For & Where It Fits:** Serves as SlabFlux's zero-copy `io_uring` network ingestion loop for HFT hot paths. It pairs a kernel-polled `io_uring` instance (`SQPOLL`) and registered `io_uring_buf_ring` backed by an external `core::pool<char, PoolCapacity>` with AVX2 verb/payload framing (`slabflux::hw::tzcnt_32` / `tzcnt_64`), dispatching batches of up to 8 completions directly to a caller-supplied `BusinessLogic::on_fast_path(method, payload)`. Use it when building a single-issuer, core-pinned network ingress loop that requires bounded-latency multishot socket reads without heap allocation.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft` (with `using namespace core;`)
 
-`stall_free_nexus` is a zero-copy `io_uring` network ingestion engine designed for HFT hot paths. It configures an `IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF | IORING_SETUP_SINGLE_ISSUER` ring pinned to a caller-specified CPU core, registers a `io_uring_buf_ring` backed by a `core::pool<char, PoolCapacity>`, arms multishot receives (`io_uring_prep_recv_multishot` with `IOSQE_BUFFER_SELECT`), and dispatches batches of up to 8 CQEs per poll cycle using AVX2 (`_mm256_*`) framing to `BusinessLogic::on_fast_path(method, payload)`.
+Standard POSIX socket loops (`epoll_wait` + `recv`) incur syscall transitions, kernel-to-user buffer copies, and scheduler wakeups on every receive batch. Naive `io_uring` wrappers that allocate buffers per CQE, process one completion at a time, or parse headers byte-by-byte with scalar branches still stall the pipeline and pollute L1 cache.
+
+`stall_free_nexus.hpp` serves as SlabFlux's zero-copy `io_uring` network ingestion loop for HFT hot paths. It pairs a kernel-polled `io_uring` instance (`SQPOLL`) and registered `io_uring_buf_ring` backed by an external `core::pool<char, PoolCapacity>` with AVX2 verb/payload framing (`slabflux::hw::tzcnt_32` / `tzcnt_64`), dispatching batches of up to 8 completions directly to a caller-supplied `BusinessLogic::on_fast_path(method, payload)`.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

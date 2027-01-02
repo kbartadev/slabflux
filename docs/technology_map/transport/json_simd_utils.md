@@ -1,13 +1,9 @@
 # SlabFlux Transport: JSON SIMD Utilities ([`json_simd_utils.hpp`](../../../include/slabflux/transport/json_simd_utils.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** RFC 8259 JSON parsing and serialization must scan strings for quotes (`"`), backslashes (`\`), and control characters (`< 32`). Scalar byte-by-byte loops and scalar tail fallbacks cause branch mispredictions and stall CPU pipelines on long or frequent string fields.
-- **What It Is For & Where It Fits:** `json_simd_utils.hpp` provides a stateless, AVX2/AVX-512-accelerated string scanning core (`find_string_delimiter()`) in `slabflux::transport` using `vptest` (`_mm256_testz_si256`), arithmetic control-character clamping (`_mm256_max_epu8`), and overlapping/masked tail loads to scan up to 64 bytes per cycle. It is shared by both `json_producer` (for egress string escaping) and `baremetal_json_parser` (for ingress string scanning). Use it whenever high-throughput RFC 8259 delimiter detection is needed.
-
 ## 1. Architectural Overview
-Parsing and serializing JSON safely requires scanning for structural delimiters (`"`, `\`) and control characters (`< 32`) as mandated by RFC 8259. Doing this character-by-character introduces severe scalar loop bottlenecks.
+RFC 8259 JSON parsing and serialization must scan strings for quotes (`"`), backslashes (`\`), and control characters (`< 32`). Scalar byte-by-byte loops and scalar tail fallbacks cause branch mispredictions and stall CPU pipelines on long or frequent string fields.
 
-The `json_simd_utils` module provides a purely stateless, hardware-accelerated scanning core utilized by both the `json_producer` and `baremetal_json_parser` to evaluate up to 64 bytes of JSON data per CPU cycle.
+`json_simd_utils.hpp` provides a stateless, AVX2/AVX-512-accelerated string scanning core (`find_string_delimiter()`) in `slabflux::transport` using `vptest` (`_mm256_testz_si256`), arithmetic control-character clamping (`_mm256_max_epu8`), and overlapping/masked tail loads to scan up to 64 bytes per cycle. It is shared by both `json_producer` (for egress string escaping) and `baremetal_json_parser` (for ingress string scanning).
 
 ## 2. Overlapping Mask Vectors
 Standard SIMD string scanning falls back to a scalar `while` loop when the remaining string is shorter than the vector width. 

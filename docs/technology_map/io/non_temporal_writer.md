@@ -1,10 +1,10 @@
 # SlabFlux I/O: Non-Temporal Writer ([`slabflux/core/non_temporal_writer.hpp`](../../../include/slabflux/core/non_temporal_writer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard `memcpy` and normal cached stores allocate cache lines into L1/L2/L3 (Read-For-Ownership) before writing. When streaming high-volume sequential data such as journals or packet captures, these stores evict hot lookup tables, active state, and working sets from the CPU caches, degrading downstream compute latency.
-- **What It Is For & Where It Fits:** `non_temporal_writer` (`slabflux::core`) is a stateless SIMD streaming utility used by SlabFlux journaling and capture paths to write 32-byte (AVX2) or 64-byte (AVX-512F) aligned blocks directly to memory via CPU Write-Combining buffers (`_mm256_stream_si256` / `_mm512_stream_si512`) and `_mm_sfence()`. Use it whenever a hot-path producer writes large sequential buffers that will not be immediately re-read by the same core, preserving L1/L2/L3 cache residency for active execution state.
-
 ## 1. Architectural Overview
+Standard `memcpy` and normal cached stores allocate cache lines into L1/L2/L3 (Read-For-Ownership) before writing. When streaming high-volume sequential data such as journals or packet captures, these stores evict hot lookup tables, active state, and working sets from the CPU caches, degrading downstream compute latency.
+
+`non_temporal_writer` (`slabflux::core`) is a stateless SIMD streaming utility used by SlabFlux journaling and capture paths to write 32-byte (AVX2) or 64-byte (AVX-512F) aligned blocks directly to memory via CPU Write-Combining buffers (`_mm256_stream_si256` / `_mm512_stream_si512`) and `_mm_sfence()`.
+
 - **Namespace**: `slabflux::core`
 - **Role in SlabFlux**: Implements concept-verified, non-temporal SIMD streaming stores that bypass the L1/L2/L3 CPU cache hierarchy. Used when writing large sequential streams (such as journals or captures) so high-volume writes do not evict hot algorithmic state from the core's caches.
 - **Execution & Memory Model**: Stateless utility class (`SLAB_FORCE_INLINE` static methods). Routes writes through CPU Write-Combining (WC) buffers using `_mm512_stream_si512` (AVX-512F) or `_mm256_stream_si256` (AVX2), followed by `_mm_sfence()` to flush WC buffers to memory.

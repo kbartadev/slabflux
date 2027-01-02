@@ -1,11 +1,9 @@
 # SlabFlux I/O: io_uring Duplex ([`slabflux/io/uring_duplex.hpp`](../../../include/slabflux/io/uring_duplex.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Splitting RX and TX across separate `io_uring` instances or relying on POSIX `recv()`/`send()` syscalls doubles kernel-transition overhead, fragments CPU cache locality, and incurs per-packet syscall latency and kernel-to-user buffer copies.
-- **What It Is For & Where It Fits:** `uring_duplex` is SlabFlux's unified bidirectional `io_uring` I/O engine for conduit-decoupled pipelines. It shares a single Submission/Completion Queue pair, optional `SQPOLL` thread, and `mmap`-backed provided buffer ring across multishot `recv` and outbound `send` bursts, bridging `InboundConduit` (downstream consumer) and `OutboundConduit` (upstream producer) with `PoolType` buffer reclamation on a single pinned worker core. Use it when bidirectional socket traffic is decoupled from application threads via lock-free conduits.
-
 ## 1. Architectural Overview
-`uring_duplex` (in `namespace slabflux::io`) unifies ingress and egress networking paths into a single multiplexed Linux `io_uring` instance. By sharing one Submission Queue (SQ) and Completion Queue (CQ) across both multishot receives and outbound sends, a single pinned worker thread (and optional kernel `SQPOLL` thread) drives bidirectional traffic with zero hot-path syscalls and zero-copy buffer management.
+Splitting RX and TX across separate `io_uring` instances or relying on POSIX `recv()`/`send()` syscalls doubles kernel-transition overhead, fragments CPU cache locality, and incurs per-packet syscall latency and kernel-to-user buffer copies.
+
+`uring_duplex` is SlabFlux's unified bidirectional `io_uring` I/O engine for conduit-decoupled pipelines. It shares a single Submission/Completion Queue pair, optional `SQPOLL` thread, and `mmap`-backed provided buffer ring across multishot `recv` and outbound `send` bursts, bridging `InboundConduit` (downstream consumer) and `OutboundConduit` (upstream producer) with `PoolType` buffer reclamation on a single pinned worker core.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **Template**: `template <typename InboundConduit, typename OutboundConduit, typename PoolType, std::size_t RingEntries = 256> class alignas(64) uring_duplex`

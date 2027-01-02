@@ -1,11 +1,10 @@
 # SlabFlux Sys: FPU Shield ([`fpu_shield.hpp`](../../../include/slabflux/sys/fpu_shield.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard floating-point execution under Linux suffers from two hidden latency cliffs: lazy FPU/vector context allocation (where the first vector instruction triggers a kernel trap to allocate `xsave` state) and IEEE-754 subnormal (denormal) arithmetic, which falls back to hardware microcode assists and stalls the CPU pipeline for over 100 cycles per operation. In addition, unmitigated AVX-512 thermal throttling can cause mid-flight core frequency drops.
-- **What It Is For & Where It Fits:** `fpu_shield` enforces hardware-level FPU/MXCSR configuration (`MXCSR_FTZ_DAZ_ON = 0x9FC0`, enabling Flush-to-Zero and Denormals-Are-Zero) either via RAII (`fpu_shield` constructor/destructor) or explicit static calls (`engage()` / `disengage()`). It is engaged by `slabflux::core`, `sovereign_core`, and `sovereign_thread` during thread initialization so that downstream numeric and vector workloads execute without subnormal microcode stalls. Engineers should instantiate `fpu_shield` or call `fpu_shield::engage()` on every compute or hot-path thread before executing floating-point arithmetic.
-
 ## 1. Architectural Overview
+Standard floating-point execution under Linux suffers from two hidden latency cliffs: lazy FPU/vector context allocation (where the first vector instruction triggers a kernel trap to allocate `xsave` state) and IEEE-754 subnormal (denormal) arithmetic, which falls back to hardware microcode assists and stalls the CPU pipeline for over 100 cycles per operation. In addition, unmitigated AVX-512 thermal throttling can cause mid-flight core frequency drops.
+
+`fpu_shield` enforces hardware-level FPU/MXCSR configuration (`MXCSR_FTZ_DAZ_ON = 0x9FC0`, enabling Flush-to-Zero and Denormals-Are-Zero) either via RAII (`fpu_shield` constructor/destructor) or explicit static calls (`engage()` / `disengage()`). It is engaged by `slabflux::core`, `sovereign_core`, and `sovereign_thread` during thread initialization so that downstream numeric and vector workloads execute without subnormal microcode stalls. Engineers should instantiate `fpu_shield` or call `fpu_shield::engage()` on every compute or hot-path thread before executing floating-point arithmetic.
+
 In ultra-low-latency deterministic execution, unexpected OS context switches are fatal. One of the most insidious sources of hidden latency is **Lazy FPU Context Switching** employed by modern Linux kernels.
 
 When a thread executes its first floating-point or AVX-512 instruction, the kernel intercepts a hardware trap, halts the thread, and allocates/initializes the massive 2KB+ ZMM register state. The `fpu_shield` mathematically eliminates this penalty.

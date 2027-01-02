@@ -25,7 +25,6 @@ Concept enforcement to match the MC/SC standards. Physical Allocation. C Pool.
 - `unpack_epoch()`
 - `mpsc_hybrid_pool()`
 - `make_raw()`
-- `constexpr()`
 - `make_batch()`
 - `get_index()`
 - `get_by_index()`

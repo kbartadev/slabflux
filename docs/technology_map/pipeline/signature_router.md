@@ -27,7 +27,5 @@ Sits between the `dispatch_unroller` and the user's business logic. It securely 
 - `using Base`
 - `using Ctx`
 - `signature_invoke()`
-- `constexpr()`
-
 ## Internal Dependencies
 - [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)

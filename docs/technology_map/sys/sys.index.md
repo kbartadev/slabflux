@@ -1,8 +1,9 @@
 # SLABFLUX System ABI Technology Map: Index
 
-**Why it exists:** Deterministic, nanosecond-scale execution cannot tolerate OS scheduling jitter, lazy FPU context switches, page faults, thermal throttling, silent hardware errors (ECC/MCE/PCIe AER), or cache-line false sharing. The `sys` subsystem exposes direct hardware, kernel-ABI, and compile-time layout primitives to lock down the silicon environment and monitor hardware health without hot-path syscalls.
+## Overview
+Deterministic, nanosecond-scale execution cannot tolerate OS scheduling jitter, lazy FPU context switches, page faults, thermal throttling, silent hardware errors (ECC/MCE/PCIe AER), or cache-line false sharing. The `sys` subsystem exposes direct hardware, kernel-ABI, and compile-time layout primitives to lock down the silicon environment and monitor hardware health without hot-path syscalls.
 
-**How it fits into SlabFlux:** At thread ignition, `sovereign_thread` composes `signal_shield`, `stack_guard`, `fpu_shield`, `topology_enforcer`, and `isa_guard` to isolate execution cores, while `hugepage_allocator`, `tier_guard`, `cache_partitioner`, and `mesh_map` pin memory and L3 cache ways to local NUMA nodes. During runtime, `admin_interface` and `config_bridge` bridge control-plane directives, `audit_ledger`, `blackbox_recorder`, and `spacetime_envelope` record faults and integrity seals, and hardware monitors (`thermal_guard`, `ecc_monitor`, `mce_listener`, `smi_monitor`, `pcie_aer_guard`, `watchdog_shield`) guard physical reliability.
+At thread ignition, `sovereign_thread` composes `signal_shield`, `stack_guard`, `fpu_shield`, `topology_enforcer`, and `isa_guard` to isolate execution cores, while `hugepage_allocator`, `tier_guard`, `cache_partitioner`, and `mesh_map` pin memory and L3 cache ways to local NUMA nodes. During runtime, `admin_interface` and `config_bridge` bridge control-plane directives, `audit_ledger`, `blackbox_recorder`, and `spacetime_envelope` record faults and integrity seals, and hardware monitors (`thermal_guard`, `ecc_monitor`, `mce_listener`, `smi_monitor`, `pcie_aer_guard`, `watchdog_shield`) guard physical reliability.
 
 ## 1. Baremetal Wrappers
 - [Blueprint: System ABI](./blueprint_sys.md) — Architectural role and API quick-reference for `admin_interface`, `alignment_checks`, `audit_ledger`, and `binary_seal`.

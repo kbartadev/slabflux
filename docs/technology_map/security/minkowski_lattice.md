@@ -1,13 +1,11 @@
 # SlabFlux SECURITY: Minkowski Data Lattice ([`slabflux/security/minkowski_lattice.hpp`](../../../include/slabflux/security/minkowski_lattice.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Data held at rest in RAM (such as state matrices and order books) is exposed to Rowhammer attacks and soft-error bit-flips, while conventional software memory scrubbing or scalar parity checks add branch mispredictions and cache-polluting verification loops to the compute path.
-- **What It Is For & Where It Fits:** Implements Pillar III (Minkowski Data Lattice) of the Quintipartite Memory Defense via `mdl_state_array<T, Capacity>` (providing a complete AVX2/FMA `float` specialization and a `uint32_t` skeleton). It binds stored 256-bit vectors to a temporal `spatial_tensor_` epoch anchor on `write_vector` and performs branchless FMA verification and zero-masking ("Lorentz Subsumption") on `read_vector`, allowing downstream compute stages to absorb corrupted lanes algebraically as zero without branching or stalling.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`minkowski_lattice.hpp` implements **Pillar III: Minkowski Data Lattice (MDL)**, a zero-branching at-rest memory defense matrix designed to detect cosmic-ray bit-flips and Rowhammer corruption. Each 256-bit data vector is paired with a parity vector satisfying the Light-Cone invariant $s^2 = (\text{Data} \cdot \text{Tensor}) + \text{Parity} = 0$, with corrupted lanes zero-masked in hardware on read ("Lorentz Subsumption").
+Data held at rest in RAM (such as state matrices and order books) is exposed to Rowhammer attacks and soft-error bit-flips, while conventional software memory scrubbing or scalar parity checks add branch mispredictions and cache-polluting verification loops to the compute path.
+
+`minkowski_lattice.hpp` implements Pillar III (Minkowski Data Lattice) of the Quintipartite Memory Defense via `mdl_state_array<T, Capacity>` (providing a complete AVX2/FMA `float` specialization and a `uint32_t` skeleton). It binds stored 256-bit vectors to a temporal `spatial_tensor_` epoch anchor on `write_vector` and performs branchless FMA verification and zero-masking ("Lorentz Subsumption") on `read_vector`, allowing downstream compute stages to absorb corrupted lanes algebraically as zero without branching or stalling.
 
 ## 2. Data Structures & Memory Layout
 

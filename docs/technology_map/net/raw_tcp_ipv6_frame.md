@@ -1,13 +1,9 @@
 # SlabFlux Net: Raw TCP IPv6 Frame ([`slabflux/net/raw_tcp_ipv6_frame.hpp`](../../../include/slabflux/net/raw_tcp_ipv6_frame.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard OS TCP/IP stacks parse Ethernet, IPv6, and TCP headers inside the kernel (`sk_buff`) and copy payloads across the user-kernel boundary. In a kernel-bypass stack, re-implementing header parsing with incremental byte-stream deserializers or unpacked C++ structs adds branching overhead, risks unaligned-offset bugs, and can split header metadata across L1 cache lines.
-- **What It Is For & Where It Fits:** `raw_tcp_ipv6_frame` defines a stateless, packed 128-byte (two L1 cache lines) wire overlay for Ethernet II + IPv6 + TCP + options. Core user-space transport components—including `virtual_tcp_socket`, `tcp_gateway`, `tcp_flow_engine`, and `ip_spatial_defragmenter_ipv6`—reinterpret raw NIC DMA / `rte_pktmbuf` buffers directly as `raw_tcp_ipv6_frame` to read and construct IPv6/TCP headers in place, including stateless SYN-ACK and RST-ACK generation. Use it for zero-copy IPv6/TCP header inspection and emission on the kernel-bypass path.
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+Standard OS TCP/IP stacks parse Ethernet, IPv6, and TCP headers inside the kernel (`sk_buff`) and copy payloads across the user-kernel boundary. In a kernel-bypass stack, re-implementing header parsing with incremental byte-stream deserializers or unpacked C++ structs adds branching overhead, risks unaligned-offset bugs, and can split header metadata across L1 cache lines.
 
-`raw_tcp_ipv6_frame` defines a stateless, packed physical memory map for an Ethernet II + IPv6 + TCP segment, padded to 128 bytes (two 64-byte L1 cache lines) for direct NIC DMA / DPDK mbuf overlay and cache-line-isolated header processing.
+`raw_tcp_ipv6_frame` defines a stateless, packed 128-byte (two L1 cache lines) wire overlay for Ethernet II + IPv6 + TCP + options. Core user-space transport components—including `virtual_tcp_socket`, `tcp_gateway`, `tcp_flow_engine`, and `ip_spatial_defragmenter_ipv6`—reinterpret raw NIC DMA / `rte_pktmbuf` buffers directly as `raw_tcp_ipv6_frame` to read and construct IPv6/TCP headers in place, including stateless SYN-ACK and RST-ACK generation.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

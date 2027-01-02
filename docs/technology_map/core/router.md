@@ -1,11 +1,9 @@
 # SlabFlux CORE: Router ([`slabflux/core/router.hpp`](../../../include/slabflux/core/router.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Higher-level components and compile-time dispatch code often reference cluster routing primitives (`cluster`, `router`, `bind_route`) even in builds or single-node configurations where full network routing is stubbed or compiled out. Without a zero-overhead placeholder header, callers would require `#ifdef` guards or incur unnecessary runtime state and call overhead.
-- **What It Is For & Where It Fits:** `slabflux/core/router.hpp` provides the minimal, stateless compile-time placeholder types (`cluster`, `router`) and `bind_route` factory in `slabflux::core`. All `cluster::send` and `bind_route` calls are side-effect-free no-ops that optimize away completely. Engineers rely on it as the lightweight interface boundary when routing is disabled or stubbed.
-
 ## 1. Architectural Overview
-`slabflux::core` provides a minimal, compile-time placeholder routing interface in `router.hpp`, defining the `cluster` handle, `router` tag type, and `bind_route` factory function. It allows higher-level components to reference routing primitives with zero runtime overhead when routing is stubbed or compiled out.
+Higher-level components and compile-time dispatch code often reference cluster routing primitives (`cluster`, `router`, `bind_route`) even in builds or single-node configurations where full network routing is stubbed or compiled out. Without a zero-overhead placeholder header, callers would require `#ifdef` guards or incur unnecessary runtime state and call overhead.
+
+`slabflux/core/router.hpp` provides the minimal, stateless compile-time placeholder types (`cluster`, `router`) and `bind_route` factory in `slabflux::core`. All `cluster::send` and `bind_route` calls are side-effect-free no-ops that optimize away completely. Engineers rely on it as the lightweight interface boundary when routing is disabled or stubbed.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - `struct cluster`: Empty struct (`sizeof(cluster) == 1`) exposing a templated no-op `send` method.

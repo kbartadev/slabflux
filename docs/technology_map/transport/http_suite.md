@@ -1,10 +1,10 @@
 # SlabFlux Transport: HTTP Suite ([`slabflux/transport/http_suite.hpp`](../../../include/slabflux/transport/http_suite.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Routing every incoming L4 TCP segment back through a general-purpose demuxer or allocating dynamic per-connection reassembly buffers introduces heap jitter, cache misses, and unnecessary dispatch overhead on linear L7 HTTP streams.
-- **What It Is For & Where It Fits:** `tcp_stream_session` (in `http_suite.hpp`) is a linear L7 stream processor in `slabflux::transport` that subscribes to `raw_tcp_frame` within `core::demuxer`, reassembles incoming bursts into a cache-line-aligned (`alignas(64)`) fixed-capacity `session_buffer_` (default 512 KiB), detects `"\r\n\r\n"` header termination, and dispatches `http_request_event` inline to a downstream `HttpBusinessHandler::on_request()` without re-entering the demuxer. Use it when wiring L4 `raw_tcp_frame` streams directly to a single-threaded L7 HTTP business handler.
-
 ## 1. Architectural Overview
+Routing every incoming L4 TCP segment back through a general-purpose demuxer or allocating dynamic per-connection reassembly buffers introduces heap jitter, cache misses, and unnecessary dispatch overhead on linear L7 HTTP streams.
+
+`tcp_stream_session` (in `http_suite.hpp`) is a linear L7 stream processor in `slabflux::transport` that subscribes to `raw_tcp_frame` within `core::demuxer`, reassembles incoming bursts into a cache-line-aligned (`alignas(64)`) fixed-capacity `session_buffer_` (default 512 KiB), detects `"\r\n\r\n"` header termination, and dispatches `http_request_event` inline to a downstream `HttpBusinessHandler::on_request()` without re-entering the demuxer.
+
 - **Namespace**: `slabflux::transport`
 - **Role in SlabFlux**: Linear L7 stream processor (`tcp_stream_session`) acting as a regular handler within the `core::demuxer` pipeline matrix. Reassembles incoming `raw_tcp_frame` bursts into a per-session buffer and dispatches parsed `http_request_event` objects directly to a downstream `HttpBusinessHandler` via an inline call, bypassing the core demuxer for linear application routing.
 - **Execution & Memory Model**: Uses a fixed-capacity, cache-line-aligned (`alignas(64)`) stack/member buffer (`session_buffer_[BufferCapacity]`, default 512 KiB) with zero dynamic heap allocation.

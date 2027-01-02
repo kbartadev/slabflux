@@ -1,10 +1,10 @@
 # SlabFlux Net: IP Spatial Defragmenter IPv6 ([`slabflux/net/ip_spatial_defragmenter_ipv6.hpp`](../../../include/slabflux/net/ip_spatial_defragmenter_ipv6.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Unlike IPv4, IPv6 moves fragmentation into variable-length extension header chains (Next Header `44`). Standard OS network stacks allocate dynamic reassembly queues, incur lock contention, and risk unbounded extension-header traversal or signed-offset wraparound DoS bugs when parsing malformed packets.
-- **What It Is For & Where It Fits:** Provides a zero-allocation IPv6 spatial reassembly matrix (`ip_spatial_defragmenter_ipv6`) with a bounded 8-hop extension-header walk, two-pass check-then-set `presence_mask` overlap detection, and `thread_local` frame reconstruction. Instantiated alongside its IPv4 counterpart inside `public_tcp_gateway` to reassemble fragmented IPv6 datagrams before L4 protocol dispatch. Use this component on kernel-bypass IPv6 ingress paths that require deterministic, bounded-memory fragment reassembly.
-
 ## 1. Architectural Overview
+Unlike IPv4, IPv6 moves fragmentation into variable-length extension header chains (Next Header `44`). Standard OS network stacks allocate dynamic reassembly queues, incur lock contention, and risk unbounded extension-header traversal or signed-offset wraparound DoS bugs when parsing malformed packets.
+
+`ip_spatial_defragmenter_ipv6.hpp` provides a zero-allocation IPv6 spatial reassembly matrix (`ip_spatial_defragmenter_ipv6`) with a bounded 8-hop extension-header walk, two-pass check-then-set `presence_mask` overlap detection, and `thread_local` frame reconstruction. Instantiated alongside its IPv4 counterpart inside `public_tcp_gateway` to reassemble fragmented IPv6 datagrams before L4 protocol dispatch. Use this component on kernel-bypass IPv6 ingress paths that require deterministic, bounded-memory fragment reassembly.
+
 **Namespace:** `slabflux::net`
 
 `ip_spatial_defragmenter_ipv6` is a zero-allocation IPv6 datagram defragmenter that reassembles fragmented IPv6 packets using an in-place spatial matrix (`frag_entry` slots). It walks IPv6 extension headers to locate the Fragment Header (Next Header `44`), validates fragment boundaries, checks for byte-level overlaps via a 64 KB bitmask, and emits a reconstructed contiguous frame in a `thread_local` buffer.

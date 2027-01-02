@@ -1,10 +1,10 @@
 # SlabFlux I/O: Mirrored Journal ([`slabflux/io/mirrored_journal.hpp`](../../../include/slabflux/io/mirrored_journal.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Writing to a single NVMe or block device leaves the event journal vulnerable to single-drive hardware failure, while software RAID or synchronous dual-write loops either add kernel block-layer overhead or stall the producer thread on the slower drive's syscall latency.
-- **What It Is For & Where It Fits:** `mirrored_journal` provides physical RAID-1 style redundancy at the application I/O boundary by dispatching identical `O_DIRECT | O_DSYNC` writes in parallel to two independent `io_uring` instances (`ring_primary_` and `ring_secondary_`), each backed by its own pinned `IORING_SETUP_SQPOLL` thread. Upstream single-producer pipelines call `persist_event()` to mirror outbound events across two separate devices without blocking on syscalls or double-kicking active rings. Use this component when durable event persistence must survive a single-device failure with minimal hot-path latency.
-
 ## 1. Architectural Overview
+Writing to a single NVMe or block device leaves the event journal vulnerable to single-drive hardware failure, while software RAID or synchronous dual-write loops either add kernel block-layer overhead or stall the producer thread on the slower drive's syscall latency.
+
+`mirrored_journal` provides physical RAID-1 style redundancy at the application I/O boundary by dispatching identical `O_DIRECT | O_DSYNC` writes in parallel to two independent `io_uring` instances (`ring_primary_` and `ring_secondary_`), each backed by its own pinned `IORING_SETUP_SQPOLL` thread. Upstream single-producer pipelines call `persist_event()` to mirror outbound events across two separate devices without blocking on syscalls or double-kicking active rings. Use this component when durable event persistence must survive a single-device failure with minimal hot-path latency.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: Provides physical RAID-1 style redundancy by writing outbound journal events simultaneously to two independent NVMe/block devices using separate `io_uring` instances, ensuring survival against single-drive failure.
 - **Execution & Concurrency Model**: Single-producer user-space submission paired with two independent kernel-side `IORING_SETUP_SQPOLL` + `IORING_SETUP_SQ_AFF` threads pinned to `primary_cpu` and `secondary_cpu`. A stall on one drive does not force a synchronous syscall on the other.

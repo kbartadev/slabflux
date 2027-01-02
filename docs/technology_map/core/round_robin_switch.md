@@ -1,13 +1,9 @@
 # SlabFlux Core: Round-Robin Switch ([`round_robin_switch.hpp`](../../../include/slabflux/bridge/round_robin_switch.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Distributing work across multiple downstream worker queues with mutexes or shared atomic indices introduces lock contention and cache-line bouncing, while naive modulo-based round-robin dispatch incurs integer division latency and stalls the pipeline if the next target queue is temporarily full.
-- **What It Is For & Where It Fits:** `slabflux::bridge::round_robin_switch<T, NumOutputs>` is a deterministic, zero-copy fan-out load balancer in `slabflux::bridge`. It type-erases up to `NumOutputs` downstream conduits (typically `slabflux::core::spsc_conduit` instances exposing `try_push(T*)`) into function-pointer slots and routes `T*` pointers using conditional index wrapping, automatically skipping full or unbound outputs in a single `route()` call. Engineers use it on single-producer dispatch paths to balance pointer traffic across worker conduits without blocking.
-
 ## 1. Architectural Overview
-`slabflux::bridge::round_robin_switch<T, NumOutputs>` is a deterministic Fan-Out load balancer in `slabflux::bridge`. It distributes raw `T*` payload pointers across up to `NumOutputs` downstream conduits in O(1) amortized time without dereferencing the payload.
+Distributing work across multiple downstream worker queues with mutexes or shared atomic indices introduces lock contention and cache-line bouncing, while naive modulo-based round-robin dispatch incurs integer division latency and stalls the pipeline if the next target queue is temporarily full.
 
-By type-erasing heterogeneous output conduits into function-pointer slots and rotating a local cursor, the switch avoids atomic contention and naturally routes around saturated downstream queues.
+`slabflux::bridge::round_robin_switch<T, NumOutputs>` is a deterministic, zero-copy fan-out load balancer in `slabflux::bridge`. It type-erases up to `NumOutputs` downstream conduits (typically `slabflux::core::spsc_conduit` instances exposing `try_push(T*)`) into function-pointer slots and routes `T*` pointers using conditional index wrapping, automatically skipping full or unbound outputs in a single `route()` call. Engineers use it on single-producer dispatch paths to balance pointer traffic across worker conduits without blocking.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ```cpp

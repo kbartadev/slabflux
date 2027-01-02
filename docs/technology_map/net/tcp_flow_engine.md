@@ -53,7 +53,6 @@ Instead of scalar loops, it utilizes auto-vectorizable 32-bit/64-bit block addit
 - `trigger_challenge_ack()`
 - `process_inbound()`
 - `prepare_outbound_header()`
-- `constexpr()`
 - `prepare_outbound()`
 - `dispatch_control_frames()`
 

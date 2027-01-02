@@ -1,13 +1,9 @@
 # SlabFlux Net: NACK Handler ([`slabflux/net/nack_handler.hpp`](../../../include/slabflux/net/nack_handler.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** In UDP multicast distribution, micro-bursts or switch congestion can drop packets. Naive retransmission responders that allocate recovery buffers, copy payloads through synchronous sockets, or honor unrestricted peer requests suffer from L1 cache pollution, hot-path stalls, and NACK-storm amplification when multiple peers request the same missing sequence number simultaneously.
-- **What It Is For & Where It Fits:** Fulfills `nack_request` retransmission requests by reading historical frames from `retransmission_buffer` and submitting zero-copy `io_uring_prep_send_zc` operations, guarded by an `sf_node_ctx::horizon()` overrun check, an adaptive TSC-cycle squelch window, and `_mm_cldemote` cache demotion. Wired into the runtime environment (`rte/environment.hpp` as `nack_responder_`) alongside `retransmission_buffer` and `sf_node_ctx`. Use this component to serve peer gap-fill requests on UDP multicast topologies without degrading primary hot-path latency.
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+In UDP multicast distribution, micro-bursts or switch congestion can drop packets. Naive retransmission responders that allocate recovery buffers, copy payloads through synchronous sockets, or honor unrestricted peer requests suffer from L1 cache pollution, hot-path stalls, and NACK-storm amplification when multiple peers request the same missing sequence number simultaneously.
 
-In UDP-based deterministic environments (e.g., multicast market data), packet loss can occur due to switch congestion or micro-bursts. `nack_handler` fulfills Negative Acknowledgement (`nack_request`) retransmission requests from peers by reading historical frames from a `retransmission_buffer` and dispatching them asynchronously via `io_uring` zero-copy send (`io_uring_prep_send_zc`), without blocking the primary execution manifold.
+Fulfills `nack_request` retransmission requests by reading historical frames from `retransmission_buffer` and submitting zero-copy `io_uring_prep_send_zc` operations, guarded by an `sf_node_ctx::horizon()` overrun check, an adaptive TSC-cycle squelch window, and `_mm_cldemote` cache demotion. Wired into the runtime environment (`rte/environment.hpp` as `nack_responder_`) alongside `retransmission_buffer` and `sf_node_ctx`. Use this component to serve peer gap-fill requests on UDP multicast topologies without degrading primary hot-path latency.
 
 - **Hardware Cache Demotion:** Uses `_mm_cldemote` (when `__CLDEMOTE__` is defined, falling back to `_mm_prefetch(..., _MM_HINT_T1)`) on both `last_sent` timestamps and retransmitted `frame` pointers so retransmission traffic does not pollute the L1 cache of the real-time hot path.
 - **Adaptive Squelching:** Incorporates a dynamic TSC-cycle squelch horizon (`dynamic_squelch_cycles_`) scaled by bounded LSN distance to prevent NACK storms.

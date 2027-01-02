@@ -1,13 +1,11 @@
 # SlabFlux Sys: Config Bridge ([`slabflux/sys/config_bridge.hpp`](../../../include/slabflux/sys/config_bridge.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Guarding live configuration reads on a hot compute thread with `std::mutex` or `std::shared_mutex` introduces lock contention and unpredictable blocking when a control-plane thread reloads parameters, whereas `std::shared_ptr` swaps add atomic reference-count overhead and heap-allocation risk.
-- **What It Is For & Where It Fits:** `config_bridge<ConfigT>` implements a double-buffered, single-writer / wait-free-reader handoff using `acquire`/`release` atomic index flips (`active_index_`) between an active slot and a staging slot. It bridges the non-deterministic control plane (`update()`) and the deterministic compute thread (`get()`) for zero-lock, zero-allocation live parameter updates. Use it when a single control thread must publish updated configuration structs to a latency-critical reader without blocking.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`config_bridge<ConfigT>` provides zero-latency, lock-free live reconfiguration between a control-plane writer (the PLATFORM thread) and a hot-path reader (the COMPUTE thread). By maintaining two alternating configuration buffers and publishing updates via an atomic index flip, the compute thread reads the active configuration without locks, allocations, or syscalls.
+Guarding live configuration reads on a hot compute thread with `std::mutex` or `std::shared_mutex` introduces lock contention and unpredictable blocking when a control-plane thread reloads parameters, whereas `std::shared_ptr` swaps add atomic reference-count overhead and heap-allocation risk.
+
+`config_bridge<ConfigT>` implements a double-buffered, single-writer / wait-free-reader handoff using `acquire`/`release` atomic index flips (`active_index_`) between an active slot and a staging slot. It bridges the non-deterministic control plane (`update()`) and the deterministic compute thread (`get()`) for zero-lock, zero-allocation live parameter updates.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ### `template<typename ConfigT> class config_bridge`

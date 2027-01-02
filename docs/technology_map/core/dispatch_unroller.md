@@ -25,7 +25,6 @@ It is the execution heart of the `pipeline::dispatch()` method. It iterates over
 - `using E_DAG`
 - `using AllContexts`
 - `unroll_event_dag()`
-- `constexpr()`
 - `try_invoke_exact()`
 - `unroll_pipeline_handlers()`
 - `unroll_pipeline()`

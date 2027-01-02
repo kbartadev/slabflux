@@ -1,10 +1,10 @@
 # SlabFlux Transport: Zero-Allocation JSON Producer ([`json_producer.hpp`](../../../include/slabflux/transport/json_producer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard JSON libraries (such as RapidJSON or `nlohmann::json`) construct heap-allocated DOM trees or intermediate `std::string` objects before serialization, causing allocator jitter, cache thrashing, and scalar character-escaping bottlenecks on hot paths.
-- **What It Is For & Where It Fits:** `json_producer` is a zero-allocation, in-place RFC 8259 JSON serializer in `slabflux::transport` that writes directly into caller-owned cache-aligned buffers (such as `AF_XDP` slots or `io_uring` submission buffers), using `json_simd_utils.hpp` for SIMD string escaping and a flat `comma_mask_` bitmask for branch-minimal nesting state. It sits on the outbound application-to-transport serialization path. Use it when emitting structured JSON payloads directly into pre-allocated egress buffers without heap allocation.
-
 ## 1. Architectural Overview
+Standard JSON libraries (such as RapidJSON or `nlohmann::json`) construct heap-allocated DOM trees or intermediate `std::string` objects before serialization, causing allocator jitter, cache thrashing, and scalar character-escaping bottlenecks on hot paths.
+
+`json_producer` is a zero-allocation, in-place RFC 8259 JSON serializer in `slabflux::transport` that writes directly into caller-owned cache-aligned buffers (such as `AF_XDP` slots or `io_uring` submission buffers), using `json_simd_utils.hpp` for SIMD string escaping and a flat `comma_mask_` bitmask for branch-minimal nesting state. It sits on the outbound application-to-transport serialization path.
+
 Standard JSON libraries (e.g., RapidJSON, nlohmann::json) frequently rely on constructing intermediary DOM (Document Object Model) trees on the heap before serializing them into strings. In ultra-low-latency execution environments, this non-deterministic memory allocation destroys hardware caches and stalls pipelines.
 
 The `json_producer` bypasses intermediate representations entirely. It is a strictly **Zero-Allocation, In-Place Serializer** designed to build RFC 8259 compliant JSON payloads directly onto cache-aligned hardware boundaries (such as AF_XDP slots or `io_uring` buffers).
@@ -59,7 +59,6 @@ Every append operation is guarded by a branch-predicted `ensure_capacity` check 
 - `push_comma_state()`
 - `pop_comma_state()`
 - `reset()`
-- `constexpr()`
 - `add_null()`
 
 ## Internal Dependencies

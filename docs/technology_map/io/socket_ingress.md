@@ -1,10 +1,10 @@
 # SlabFlux I/O: socket_ingress ([`slabflux/io/socket_ingress.hpp`](../../../include/slabflux/io/socket_ingress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Reading packets individually via `recv()` or allocating per-packet heap buffers on ingress introduces syscall overhead and allocator jitter.
-- **What It Is For & Where It Fits:** `slabflux::io::socket_ingress` is the legacy POSIX syscall-based ingress adapter for non-critical management traffic or legacy socket bridging. In each `poll()`, it acquires up to 32 `EventType*` buffers from `pool_`, receives packets via a single non-blocking `::recvmmsg`, dispatches each frame synchronously to `logic_.on_raw_frame(...)` (tracking rejections in `drop_count_`), and immediately returns all buffers to `pool_`. Use it when ingesting standard OS socket traffic into a `PipelineLogic` handler.
-
 ## 1. Architectural Overview
+Reading packets individually via `recv()` or allocating per-packet heap buffers on ingress introduces syscall overhead and allocator jitter.
+
+`slabflux::io::socket_ingress` is the legacy POSIX syscall-based ingress adapter for non-critical management traffic or legacy socket bridging. In each `poll()`, it acquires up to 32 `EventType*` buffers from `pool_`, receives packets via a single non-blocking `::recvmmsg`, dispatches each frame synchronously to `logic_.on_raw_frame(...)` (tracking rejections in `drop_count_`), and immediately returns all buffers to `pool_`.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `socket_ingress` is the legacy POSIX syscall-based ingress adapter for non-critical management traffic or legacy socket bridging. It harvests packets from a socket file descriptor `fd_` using `::recvmmsg` into pre-allocated `EventType` buffers from `pool_` and dispatches them to `logic_`.
 - **Execution & Memory Model**: Uses pre-allocated member `mmsghdr msgs_[32]` and `iovec iovs_[32]` arrays to execute non-blocking batched receives (`MSG_DONTWAIT`), incurring the standard kernel-to-user copy into `pool_`-allocated buffers.

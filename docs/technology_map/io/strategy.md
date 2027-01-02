@@ -1,11 +1,9 @@
 # SlabFlux Core: Strategy Primitive ([`slabflux/io/strategy.hpp`](../../../include/slabflux/io/strategy.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Using untyped booleans or raw integer flags to select between kernel-assisted and kernel-bypass I/O transports is error-prone and obscures compile-time or initialization-time configuration.
-- **What It Is For & Where It Fits:** `slabflux::io::strategy.hpp` defines `enum class io_backend` (`io_uring_kernel` and `af_xdp_bypass`), the strongly typed backend-selection primitive used to configure whether a SlabFlux Nexus instance binds to Linux `io_uring` (`SQPOLL` + `DEFER_TASKRUN`) or `AF_XDP` Zero-Copy (`UMEM`). Use it when parameterizing or initializing SlabFlux I/O components by transport backend.
-
 ## 1. Architectural Overview
-`slabflux/io/strategy.hpp` defines the I/O backend selection primitive in `namespace slabflux::io`. It provides the strongly typed `io_backend` enumeration used to configure which kernel/hardware interface layer a SlabFlux Nexus instance binds to at initialization or compile time: either Linux `io_uring` kernel-assisted polling or `AF_XDP` zero-copy kernel bypass.
+Using untyped booleans or raw integer flags to select between kernel-assisted and kernel-bypass I/O transports is error-prone and obscures compile-time or initialization-time configuration.
+
+`slabflux::io::strategy.hpp` defines `enum class io_backend` (`io_uring_kernel` and `af_xdp_bypass`), the strongly typed backend-selection primitive used to configure whether a SlabFlux Nexus instance binds to Linux `io_uring` (`SQPOLL` + `DEFER_TASKRUN`) or `AF_XDP` Zero-Copy (`UMEM`).
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`enum class io_backend`** (in `namespace slabflux::io`):

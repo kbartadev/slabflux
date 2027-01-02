@@ -1,15 +1,11 @@
 # SlabFlux Storage: Journal Tail Validator ([`slabflux/storage/journal_tail_validator.hpp`](../../../include/slabflux/storage/journal_tail_validator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** After an unclean shutdown or process crash, a sequential Write-Ahead Log (WAL) file can end with a torn or partially written trailing record. Naive replay readers either fail on incomplete trailing bytes, misinterpret uninitialized data as valid frames, or incur unaligned-load undefined behavior and strict-aliasing violations when casting raw byte offsets directly to struct pointers.
-- **What It Is For & Where It Fits:** `journal_tail_validator.hpp` provides `noexcept`, allocation-free prefix scanning (`valid_journal_prefix_bytes` and `valid_journal_strided_prefix_bytes`) and POSIX file truncation (`truncate_journal_tail`) in `slabflux::storage`. It runs during single-threaded startup recovery—before `durable_source` replay or concurrent WAL writers attach—to locate the exact byte boundary of the last valid `k_journal_magic_sf` (`'SF'`) frame and discard any incomplete tail.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::storage`
 
-`journal_tail_validator.hpp` provides crash-recovery prefix validation and tail truncation for sequential Write-Ahead Log (WAL) files. During replay after an unclean shutdown, a WAL file may contain a torn or partially written trailing record. The validator scans contiguous frames from the start of a memory buffer or file, identifies the exact byte boundary of the last valid frame via a 16-bit magic header, and optionally truncates the underlying file on POSIX systems (`!defined(_WIN32)`) so only complete, valid records are replayed.
+After an unclean shutdown or process crash, a sequential Write-Ahead Log (WAL) file can end with a torn or partially written trailing record. Naive replay readers either fail on incomplete trailing bytes, misinterpret uninitialized data as valid frames, or incur unaligned-load undefined behavior and strict-aliasing violations when casting raw byte offsets directly to struct pointers.
 
-All validation functions are `noexcept` and operate on raw byte buffers without dynamic allocation during scanning; `truncate_journal_tail` allocates a temporary `std::vector<uint8_t>` to read the file contents on POSIX platforms.
+`journal_tail_validator.hpp` provides `noexcept`, allocation-free prefix scanning (`valid_journal_prefix_bytes` and `valid_journal_strided_prefix_bytes`) and POSIX file truncation (`truncate_journal_tail`) in `slabflux::storage`. It runs during single-threaded startup recovery—before `durable_source` replay or concurrent WAL writers attach—to locate the exact byte boundary of the last valid `k_journal_magic_sf` (`'SF'`) frame and discard any incomplete tail.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **Constants**:

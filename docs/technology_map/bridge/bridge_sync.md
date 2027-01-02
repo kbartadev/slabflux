@@ -31,7 +31,6 @@ To maximize bandwidth across NUMA nodes, `bridge_sync` perfectly aligns its inte
 - `class mpmc_event_bridge`
 - `bridge_base()`
 - `try_read_wide()`
-- `constexpr()`
 - `send()`
 - `try_send()`
 - `consume_one()`

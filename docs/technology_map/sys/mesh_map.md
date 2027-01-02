@@ -1,13 +1,9 @@
 # SlabFlux Sys: Mesh Map ([`slabflux/sys/mesh_map.hpp`](../../../include/slabflux/sys/mesh_map.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Calling `libnuma` (`numa_distance()`) at runtime or branching over non-contiguous topology structures on the hot path introduces library call overhead, cache misses, and branch misprediction penalties when selecting nearby NUMA nodes.
-- **What It Is For & Where It Fits:** Queries the System Locality Information Table (SLIT) once at construction and flattens pairwise NUMA distances into a contiguous $N \times N$ matrix for thread-safe, branchless $O(1)$ nearest-neighbor lookup (`get_nearest_neighbor()`). Engineers should use it during NUMA-aware thread/memory placement or failover routing when selecting the closest distinct NUMA node without pipeline stalls.
-
 ## 1. Architectural Overview
-The `mesh_map` class (declared in namespace `slabflux::core` inside `slabflux/sys/mesh_map.hpp`) performs NUMA topology calibration using Linux `libnuma`. At construction time, it queries the System Locality Information Table (SLIT) via `numa_distance()` and stores all pairwise node distances in a flattened array for $O(1)$ cache-friendly lookups.
+Calling `libnuma` (`numa_distance()`) at runtime or branching over non-contiguous topology structures on the hot path introduces library call overhead, cache misses, and branch misprediction penalties when selecting nearby NUMA nodes.
 
-During runtime, `get_nearest_neighbor()` identifies the closest distinct NUMA node to a given node using a branchless minimum reduction, avoiding pipeline stalls from branch mispredictions.
+Queries the System Locality Information Table (SLIT) once at construction and flattens pairwise NUMA distances into a contiguous $N \times N$ matrix for thread-safe, branchless $O(1)$ nearest-neighbor lookup (`get_nearest_neighbor()`). Engineers should use it during NUMA-aware thread/memory placement or failover routing when selecting the closest distinct NUMA node without pipeline stalls.
 
 ## 2. Data Structures, Memory Layout & Alignment
 `mesh_map` maintains two private fields:

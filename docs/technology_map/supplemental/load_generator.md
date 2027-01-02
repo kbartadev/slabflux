@@ -1,13 +1,11 @@
 # SlabFlux Supplemental: Load Generator ([`slabflux/supplemental/load_generator.hpp`](../../../include/slabflux/supplemental/load_generator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** When measuring peak conduit throughput, performing pool allocation (`make_raw()`) inside the timed push loop couples allocator latency to conduit push latency, preventing an isolated measurement of raw conduit saturation and backpressure behavior.
-- **What It Is For & Where It Fits:** `load_generator.hpp` implements a two-phase synthetic stress driver (`load_generator`) in `slabflux::supplemental` that pre-allocates all `EventType*` instances into an in-memory `std::vector` (`arm_weapon()`) before executing a tight, unthrottled O(1) push loop (`fire()`) against `target_conduit_`. Engineers use it for physical stress testing and isolating raw conduit push throughput from pool allocation overhead.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-`load_generator.hpp` implements a two-phase synthetic load generator (`load_generator`) for physical stress testing and maximum conduit saturation. By pre-allocating all event objects into an in-memory array ("magazine") prior to measurement, the firing loop executes purely as an O(1) push loop with zero pool allocation overhead during the timed window.
+When measuring peak conduit throughput, performing pool allocation (`make_raw()`) inside the timed push loop couples allocator latency to conduit push latency, preventing an isolated measurement of raw conduit saturation and backpressure behavior.
+
+`load_generator.hpp` implements a two-phase synthetic stress driver (`load_generator`) in `slabflux::supplemental` that pre-allocates all `EventType*` instances into an in-memory `std::vector` (`arm_weapon()`) before executing a tight, unthrottled O(1) push loop (`fire()`) against `target_conduit_`. Engineers use it for physical stress testing and isolating raw conduit push throughput from pool allocation overhead.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`template <typename ConduitType, typename AllocatorType, typename EventType> class load_generator`**:

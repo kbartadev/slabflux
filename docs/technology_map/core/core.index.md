@@ -1,8 +1,9 @@
 # SLABFLUX Core Technology Map: Index
 
 ## Overview
-- **Why it exists:** Standard C++ runtime abstractions—`malloc`/`new`, `std::mutex`, `std::string`, virtual dispatch, and OS-scheduled threads—introduce unbounded tail-latency spikes, cache-line bouncing, TLB misses, and memory fragmentation. The `core` subsystem replaces all of them with deterministic, zero-allocation, cache-line-aligned primitives.
-- **How it fits in SlabFlux:** Positioned as the **foundational substrate** (`slabflux::core`), it supplies the NUMA-pinned memory pools, wait-free/lock-free SPSC and MPMC conduits, compile-time typelist pipelines, tagged pointers, LSN sequencing, and snapshot/replay engines upon which `io`, `net`, `bridge`, `compute`, `hft`, and `cluster` are built.
+Standard C++ runtime abstractions—`malloc`/`new`, `std::mutex`, `std::string`, virtual dispatch, and OS-scheduled threads—introduce unbounded tail-latency spikes, cache-line bouncing, TLB misses, and memory fragmentation. The `core` subsystem replaces all of them with deterministic, zero-allocation, cache-line-aligned primitives.
+
+Positioned as the **foundational substrate** (`slabflux::core`), it supplies the NUMA-pinned memory pools, wait-free/lock-free SPSC and MPMC conduits, compile-time typelist pipelines, tagged pointers, LSN sequencing, and snapshot/replay engines upon which `io`, `net`, `bridge`, `compute`, `hft`, and `cluster` are built.
 
 ## 1. Hardware Topology & System Shielding
 - [Topology Docs](./topology.md) | [Topology Blueprint](./blueprint_topology.md) | [Topology Foundation](./foundation_topology.md) — Aligns software data structures, thread scheduling, and NUMA allocation to physical CPU cache and socket boundaries.

@@ -1,10 +1,10 @@
 # SlabFlux Transport: HTTP/2 Frame Parser ([`slabflux/transport/http2_frame_parser.hpp`](../../../include/slabflux/transport/http2_frame_parser.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** HTTP/2 multiplexes streams over a 9-octet big-endian binary frame header; generic framing libraries often allocate intermediate frame objects, copy header bytes, or perform unannotated error checks that degrade instruction-cache locality on the transport hot path.
-- **What It Is For & Where It Fits:** `slabflux::transport::http2_frame_parser` provides a stateless, `noexcept`, zero-allocation `parse_header()` routine (annotated with `SLAB_HOT` and `SL_UNLIKELY`) along with RFC 7540 `http2_frame_type` and `http2_flags` definitions to decode 9-byte frame headers directly from a `std::string_view` into `http2_frame_header`. It sits at the base of SlabFlux's HTTP/2 transport layer ahead of payload and HPACK decoding.
-
 ## 1. Architectural Overview
+HTTP/2 multiplexes streams over a 9-octet big-endian binary frame header; generic framing libraries often allocate intermediate frame objects, copy header bytes, or perform unannotated error checks that degrade instruction-cache locality on the transport hot path.
+
+`slabflux::transport::http2_frame_parser` provides a stateless, `noexcept`, zero-allocation `parse_header()` routine (annotated with `SLAB_HOT` and `SL_UNLIKELY`) along with RFC 7540 `http2_frame_type` and `http2_flags` definitions to decode 9-byte frame headers directly from a `std::string_view` into `http2_frame_header`. It sits at the base of SlabFlux's HTTP/2 transport layer ahead of payload and HPACK decoding.
+
 - **Namespace**: `slabflux::transport`
 - **Role in SlabFlux**: High-performance, zero-allocation HTTP/2.0 binary 9-octet frame header parser (`http2_frame_parser`) and RFC 7540 frame type/flag definitions.
 - **Execution & Memory Model**: Purely stateless, zero-allocation header decoding directly from a `std::string_view` network buffer into a caller-provided `http2_frame_header` struct. Annotated with `SLAB_HOT` and `SL_UNLIKELY` branch hints for hot-path instruction layout.

@@ -1,10 +1,10 @@
 # SlabFlux IO: RIO Ingress ([`slabflux/io/rio_ingress.hpp`](../../../include/slabflux/io/rio_ingress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard Windows socket receive paths allocate or re-pin buffers per packet and wake kernel threads on every completion, causing high jitter and memory-copy overhead when ingesting high-rate TCP streams.
-- **What It Is For & Where It Fits:** `rio_ingress` is SlabFlux's dedicated Windows Registered I/O (RIO) inbound network harvesting boundary. It allocates a contiguous, cache-aligned array of `ingress_slot` descriptors via `VirtualAlloc`, registers them once with `RIORegisterBuffer`, and runs a dedicated `poll_ingress()` spin loop that frames received payloads into `transport::raw_tcp_frame` in-place, coordinates ownership via per-slot `leased` atomics, and pushes vectorized batches of `core::tagged_pointer` (or security-wrapped) tokens into `TargetConduit`. Use it on Windows when inbound socket harvesting is pinned to a dedicated ingress core feeding a downstream lock-free conduit.
-
 ## 1. Architectural Overview
+Standard Windows socket receive paths allocate or re-pin buffers per packet and wake kernel threads on every completion, causing high jitter and memory-copy overhead when ingesting high-rate TCP streams.
+
+`rio_ingress` is SlabFlux's dedicated Windows Registered I/O (RIO) inbound network harvesting boundary. It allocates a contiguous, cache-aligned array of `ingress_slot` descriptors via `VirtualAlloc`, registers them once with `RIORegisterBuffer`, and runs a dedicated `poll_ingress()` spin loop that frames received payloads into `transport::raw_tcp_frame` in-place, coordinates ownership via per-slot `leased` atomics, and pushes vectorized batches of `core::tagged_pointer` (or security-wrapped) tokens into `TargetConduit`.
+
 - **Namespace**: `slabflux::io`
 - **Platform Guard**: Compiled only on Windows (`#if defined(_WIN32) || defined(_WIN64)`).
 - **Role in SlabFlux**: Zero-copy Windows Registered I/O (RIO) inbound network harvesting boundary. Allocates a contiguous array of cache-aligned `ingress_slot` descriptors via `VirtualAlloc`, registers the matrix with the Windows network stack, and pushes `core::tagged_pointer` (or security-wrapped) tokens into `TargetConduit` in vectorized batches.

@@ -1,13 +1,9 @@
 # SlabFlux Sys: MSR Silencer ([`msr_silencer.hpp`](../../../include/slabflux/sys/msr_silencer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** CPU hardware prefetchers speculatively pull adjacent cache lines into L1 and L2 caches; in deterministic ring-buffer and lock-free workloads, speculative prefetching can fetch contended neighboring lines, inducing false-sharing stalls and cache pollution.
-- **What It Is For & Where It Fits:** Provides `is_supported()` and `silence_prefetchers(int cpu_id)` to disable L2 and DCU hardware/IP prefetchers (bits 0–3 of Intel `MSR_PREFETCH_CONTROL` `0x1A4`) on specific cores via `/dev/cpu/<id>/msr`. Engineers should use it during isolated core provisioning on dedicated low-latency hosts where predictable cache residency outweighs sequential prefetching.
-
 ## 1. Architectural Overview
-Modern processors attempt to optimize general-purpose workloads via hardware prefetchers that speculatively pull memory lines into L1 and L2 caches. In deterministic, low-latency ring-buffer architectures, speculative prefetching can pull adjacent contended cache lines and induce false-sharing penalties or cache pollution.
+CPU hardware prefetchers speculatively pull adjacent cache lines into L1 and L2 caches; in deterministic ring-buffer and lock-free workloads, speculative prefetching can fetch contended neighboring lines, inducing false-sharing stalls and cache pollution.
 
-The `msr_silencer` utility class in namespace `slabflux::sys` disables these hardware prefetchers on specific CPU cores by performing read-modify-write operations directly on Intel Model-Specific Register (MSR) `0x1A4` via the Linux `/dev/cpu/<id>/msr` interface.
+`msr_silencer.hpp` provides `is_supported()` and `silence_prefetchers(int cpu_id)` to disable L2 and DCU hardware/IP prefetchers (bits 0–3 of Intel `MSR_PREFETCH_CONTROL` `0x1A4`) on specific cores via `/dev/cpu/<id>/msr`. Engineers should use it during isolated core provisioning on dedicated low-latency hosts where predictable cache residency outweighs sequential prefetching.
 
 ## 2. Data Structures, Memory Layout & Alignment
 `msr_silencer` is a stateless utility class with private compile-time constants:

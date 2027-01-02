@@ -1,13 +1,11 @@
 # SlabFlux Supplemental: Session Matrix ([`slabflux/supplemental/session_matrix.hpp`](../../../include/slabflux/supplemental/session_matrix.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Managing per-session state in multi-session pipelines (such as concurrent UDP streams) with `std::unordered_map` or dynamically allocated session objects introduces heap allocation jitter, hash-bucket pointer chasing, and lock contention on the hot path—while sharing a single global context risks cross-session state interleaving.
-- **What It Is For & Where It Fits:** `session_matrix.hpp` provides a cache-line-aligned (`alignas(64)`), compile-time allocated array of `core::context_vault` instances (`session_matrix`) indexed in O(1) via a power-of-two bitmask (`ev.session_id & (Capacity - 1)`), with automatic compile-time fallback to `sessions_[0]` for global events without `session_id`. It integrates with the Cartesian Pipeline to isolate per-session state without heap allocations or branching overhead.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-`session_matrix.hpp` provides an O(1), compile-time allocated session context store (`session_matrix`) for isolating concurrent sessions without dynamic heap allocation. By pre-allocating a fixed-size `std::array` of `core::context_vault` instances and indexing via a power-of-two bitmask (`session_id & (Capacity - 1)`), it prevents cross-session state interleaving (such as UDP packet interleaving) and integrates directly with the Cartesian Pipeline via C++20 `requires`-expression duck-typing.
+Managing per-session state in multi-session pipelines (such as concurrent UDP streams) with `std::unordered_map` or dynamically allocated session objects introduces heap allocation jitter, hash-bucket pointer chasing, and lock contention on the hot path—while sharing a single global context risks cross-session state interleaving.
+
+`session_matrix.hpp` provides a cache-line-aligned (`alignas(64)`), compile-time allocated array of `core::context_vault` instances (`session_matrix`) indexed in O(1) via a power-of-two bitmask (`ev.session_id & (Capacity - 1)`), with automatic compile-time fallback to `sessions_[0]` for global events without `session_id`. It integrates with the Cartesian Pipeline to isolate per-session state without heap allocations or branching overhead.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **Type Trait Helper (`vault_from_list`)**:

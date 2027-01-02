@@ -1,11 +1,10 @@
 # SlabFlux HW: Buffer Flush (`slabflux/core/buffer_flush.hpp`)
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Non-temporal and write-combining (WC) stores bypass normal cache-coherent store paths and sit in CPU Write-Combining buffers or Load/Store Fill Buffers (LFBs). A standalone `_mm_sfence()` orders stores relative to each other, but does not always guarantee full microarchitectural drain of fill buffers before subsequent device-visible or cross-domain reads/writes execute. Using a global atomic variable for serialization would also introduce cross-core cache-line bouncing.
-- **What It Is For & Where It Fits:** Provides `force_lfb_drain()`, a thread-local x86-64 hardware serialization barrier that combines `_mm_sfence()` with a `lock`-prefixed read-modify-write on a stack-local `uint64_t`. Downstream streaming and non-temporal writers (see [Non-Temporal Writer](./non_temporal_writer.md) and [I/O Buffer Flush](../io/buffer_flush.md)) call it after issuing streaming stores when writes must be completely drained from CPU buffers before proceeding.
-
 ## 1. Architectural Overview
+Non-temporal and write-combining (WC) stores bypass normal cache-coherent store paths and sit in CPU Write-Combining buffers or Load/Store Fill Buffers (LFBs). A standalone `_mm_sfence()` orders stores relative to each other, but does not always guarantee full microarchitectural drain of fill buffers before subsequent device-visible or cross-domain reads/writes execute. Using a global atomic variable for serialization would also introduce cross-core cache-line bouncing.
+
+This module provides `force_lfb_drain()`, a thread-local x86-64 hardware serialization barrier that combines `_mm_sfence()` with a `lock`-prefixed read-modify-write on a stack-local `uint64_t`. Downstream streaming and non-temporal writers (see [Non-Temporal Writer](./non_temporal_writer.md) and [I/O Buffer Flush](../io/buffer_flush.md)) call it after issuing streaming stores when writes must be completely drained from CPU buffers before proceeding.
+
 - **Namespace:** `slabflux::core`
 - **Role:** Provides a hardware memory-subsystem serialization barrier for draining Write-Combining (WC) buffers and Load/Store Fill Buffers (LFBs) on x86-64 processors.
 - **Justification:** A standalone `_mm_sfence()` orders prior stores and flushes store-buffer entries, but does not always guarantee full serialization across all microarchitectural fill buffers before subsequent memory or device-visible operations proceed. `force_lfb_drain()` pairs `_mm_sfence()` with a `lock`-prefixed read-modify-write instruction to establish a total hardware serialization point.

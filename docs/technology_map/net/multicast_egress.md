@@ -1,13 +1,9 @@
 # SlabFlux Net: Multicast Egress ([`slabflux/net/multicast_egress.hpp`](../../../include/slabflux/net/multicast_egress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard synchronous `sendto()` syscalls block the calling thread during kernel socket buffer copies and incur per-packet routing-table lookups and syscall transition overhead, injecting tail-latency jitter into deterministic sequencer broadcast loops.
-- **What It Is For & Where It Fits:** Provides zero-copy asynchronous UDP multicast transmission (`multicast_egress`) over `io_uring` (`io_uring_prep_sendto`), supporting both IPv4 and IPv6 multicast groups with `SO_DONTROUTE` enabled to bypass kernel routing lookups. Used by the Master Sequencer to broadcast `wire_frame_lsn<Payload>` frames directly from Slab memory to subscriber nodes. Use this component when a single producer must broadcast LSN-sequenced frames over UDP multicast without blocking or copying payload buffers.
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+Standard synchronous `sendto()` syscalls block the calling thread during kernel socket buffer copies and incur per-packet routing-table lookups and syscall transition overhead, injecting tail-latency jitter into deterministic sequencer broadcast loops.
 
-`multicast_egress` provides zero-copy UDP multicast egress for the Master Sequencer, broadcasting `wire_frame_lsn<Payload>` frames to the Board via `io_uring`. It supports both IPv4 and IPv6 multicast group addresses and bypasses synchronous kernel `sendto()` calls and kernel routing table lookups on the hot path.
+`multicast_egress.hpp` provides zero-copy asynchronous UDP multicast transmission (`multicast_egress`) over `io_uring` (`io_uring_prep_sendto`), supporting both IPv4 and IPv6 multicast groups with `SO_DONTROUTE` enabled to bypass kernel routing lookups. Used by the Master Sequencer to broadcast `wire_frame_lsn<Payload>` frames directly from Slab memory to subscriber nodes. Use this component when a single producer must broadcast LSN-sequenced frames over UDP multicast without blocking or copying payload buffers.
 
 - **Execution Model:** Non-blocking, asynchronous submission through a caller-owned `struct io_uring&`.
 - **Memory Model:** Zero-copy on transmission; `io_uring_prep_sendto` points directly to the caller-supplied `const wire_frame_lsn<Payload>*` in Slab memory, which must remain valid until the kernel completes the SQE.

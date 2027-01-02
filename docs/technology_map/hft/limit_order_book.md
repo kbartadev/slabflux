@@ -1,13 +1,15 @@
 # SlabFlux HFT: Limit Order Book ([`slabflux/hft/limit_order_book.hpp`](../../../include/slabflux/hft/limit_order_book.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Naive limit order books built on `std::map`, `std::unordered_map`, or pointer-linked node pools suffer from per-order heap allocations, tree rotations, and scattered memory accesses that cause L1/L2 cache misses and unpredictable latency spikes during market bursts.
-- **What It Is For & Where It Fits:** `limit_order_book` is a fixed-capacity, zero-allocation L2/L3 order book in `slabflux::hft` backed by a power-of-two open-addressing `order_entry` hash table, flat `bids_`/`asks_` `price_level` arrays, and cached `best_bid_idx_`/`best_ask_idx_` indices. Upstream market-data decoders (such as `itch_ouch_codec.hpp`) drive `add_order`, `execute_order`, `cancel_order`, and `delete_order`, while downstream pricing, risk, and strategy logic query `bbo()` and `is_crossed()` in $O(1)$. Use it whenever deterministic, cache-friendly L2/L3 book maintenance and $O(1)$ top-of-book access are required within compile-time `MaxOrders` and `MaxLevels` bounds.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-`limit_order_book` is a fixed-capacity, zero-heap-allocation L2/L3 Limit Order Book. It combines a preallocated open-addressing order-ID hash table with flat per-side price-level arrays and cached best-bid/best-ask indices to deliver $O(1)$ top-of-book (`bbo()`) access and deterministic order lifecycle operations (`add_order`, `execute_order`, `cancel_order`, `delete_order`).
+Naive limit order books built on `std::map`, `std::unordered_map`, or pointer-linked node pools suffer from per-order heap allocations, tree rotations, and scattered memory accesses that cause L1/L2 cache misses and unpredictable latency spikes during market bursts.
+
+`limit_order_book` is a fixed-capacity, zero-allocation L2/L3 order book in `slabflux::hft` backed by a power-of-two open-addressing `order_entry` hash table, flat `bids_`/`asks_` `price_level` arrays, and cached `best_bid_idx_`/`best_ask_idx_` indices. Upstream market-data decoders (such as `itch_ouch_codec.hpp`) drive `add_order`, `execute_order`, `cancel_order`, and `delete_order`, while downstream pricing, risk, and strategy logic query `bbo()` and `is_crossed()` in $O(1)$.
+
+- **Execution & Memory Contract:** Zero heap allocation, `noexcept` on all operations, compile-time bounded storage (`MaxOrders`, `MaxLevels`), `alignas(64)`.
+- **Concurrency Model:** Single-writer / single-threaded ownership (no internal locks or atomics); serialize access to a single strategy or market-data core.
+- **Worst-Case Complexity:** `bbo()`, `order_count()`, and `is_crossed()` are $O(1)$. `add_order()`, `execute_order()`, `cancel_order()`, and `delete_order()` perform linear-probe hash lookup ($O(1)$ expected, bounded by `MaxOrders`) and linear price-level scan ($O(\text{MaxLevels})$) when creating a new level or recomputing the BBO after the best level empties. Repeated insert/delete cycles accumulate tombstones in `orders_` until `clear()` is called.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

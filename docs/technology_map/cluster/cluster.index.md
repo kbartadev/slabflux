@@ -1,8 +1,9 @@
 # SLABFLUX Cluster Technology Map: Index
 
 ## Overview
-- **Why it exists:** Multi-node deployments require deterministic causal event replication and rapid, lock-free failover coordination across nodes without introducing serialization overhead or consensus stalls on the execution path.
-- **How it fits in SlabFlux:** Positioned in the **Cluster, HFT, AI & Security** layer (`slabflux::cluster`), it pairs Hybrid Logical Clock (HLC) causal routing with a fixed 32-node membership and failover orchestrator backed by `core` conduits and `io` duplex transports.
+Multi-node deployments require deterministic causal event replication and rapid, lock-free failover coordination across nodes without introducing serialization overhead or consensus stalls on the execution path.
+
+Positioned in the **Cluster, HFT, AI & Security** layer (`slabflux::cluster`), it pairs Hybrid Logical Clock (HLC) causal routing with a fixed 32-node membership and failover orchestrator backed by `core` conduits and `io` duplex transports.
 
 ## 1. Node Topology & Coordination
 - Multi-node environment configuration, causal replication, and quorum/failover coordination.

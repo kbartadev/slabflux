@@ -1,7 +1,9 @@
 # SLABFLUX Math Technology Map: Index
 
-**Why it exists:** The `math` subsystem guarantees bit-reproducible, constant-time arithmetic across heterogeneous x86-64 CPUs by replacing runtime floating-point drift and variable-latency hardware division (`IDIV`) with fixed-point scaling, compile-time reciprocal division, and SIMD FMA policies.
-**How it fits into SlabFlux:** It underpins quantitative pricing, risk calculations, and vectorized compute lanes (`slabflux::math` and `slabflux::compute::policies`), while its transport reference links to wire framing and SIMD stream parsing primitives.
+## Overview
+The `math` subsystem guarantees bit-reproducible, constant-time arithmetic across heterogeneous x86-64 CPUs by replacing runtime floating-point drift and variable-latency hardware division (`IDIV`) with fixed-point scaling, compile-time reciprocal division, and SIMD FMA policies.
+
+It underpins quantitative pricing, risk calculations, and vectorized compute lanes (`slabflux::math` and `slabflux::compute::policies`), while its transport reference links to wire framing and SIMD stream parsing primitives.
 
 ## 1. Vectorized Calculus
 - Dedicated folder for AVX/SIMD quantitative pricing models.

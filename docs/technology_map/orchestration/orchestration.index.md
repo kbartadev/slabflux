@@ -1,7 +1,9 @@
 # SLABFLUX Orchestration Technology Map: Index
 
-**Why it exists:** The `orchestration` subsystem coordinates multi-lane state propagation and `O(1)` network link failover without locks or dynamic memory allocation on the hot path.
-**How it fits into SlabFlux:** `slabflux::orchestration` pairs a cache-aligned state space and atomic-bitmask propagation matrix (`state_manifold`, `distributed_state_matrix`) with an event-driven `failover_orchestrator` that unbinds dead routes and rebinds recovered conduits on the mesh router.
+## Overview
+The `orchestration` subsystem coordinates multi-lane state propagation and `O(1)` network link failover without locks or dynamic memory allocation on the hot path.
+
+`slabflux::orchestration` pairs a cache-aligned state space and atomic-bitmask propagation matrix (`state_manifold`, `distributed_state_matrix`) with an event-driven `failover_orchestrator` that unbinds dead routes and rebinds recovered conduits on the mesh router.
 
 ## 1. Topological Wiring
 - [Blueprint: DAG Orchestration](./blueprint_orchestration.md) — API quick-reference, alignment invariants, and stub status for `state_manifold`, `distributed_state_matrix`, and `failover_orchestrator`.

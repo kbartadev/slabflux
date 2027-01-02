@@ -2,14 +2,12 @@
 
 **Header:** [`include/slabflux/supplemental/chaos_engine.hpp`](../../../include/slabflux/supplemental/chaos_engine.hpp)
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Distributed replication and ingress pipelines rarely encounter packet drops or payload bit-flips in clean local unit tests, leaving NACK/snapshot recovery paths and checksum/ingress validation untested until production failures occur.
-- **What It Is For & Where It Fits:** `chaos_engine.hpp` is a lightweight fault-injection utility (`chaos_engine`) in `slabflux::supplemental` that intercepts outgoing `core::wire_frame_lsn<T>` frames and probabilistically drops them or flips a random payload byte (`^= 0xFF`). Engineers insert it on outbound test paths to verify downstream NACK/snapshot recovery and frame integrity checks under controlled fault rates.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-`chaos_engine` is a lightweight fault-injection utility for hardening distributed SlabFlux pipelines. It injects non-deterministic packet drops and payload bit-flips into outgoing `core::wire_frame_lsn<T>` frames to exercise NACK/snapshot recovery paths and secure ingress/checksum validation under controlled fault conditions.
+Distributed replication and ingress pipelines rarely encounter packet drops or payload bit-flips in clean local unit tests, leaving NACK/snapshot recovery paths and checksum/ingress validation untested until production failures occur.
+
+`chaos_engine.hpp` is a lightweight fault-injection utility (`chaos_engine`) in `slabflux::supplemental` that intercepts outgoing `core::wire_frame_lsn<T>` frames and probabilistically drops them or flips a random payload byte (`^= 0xFF`). Engineers insert it on outbound test paths to verify downstream NACK/snapshot recovery and frame integrity checks under controlled fault rates.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`class chaos_engine`**:

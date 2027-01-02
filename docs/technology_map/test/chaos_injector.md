@@ -1,10 +1,10 @@
 # SlabFlux Test: Chaos Injector ([`slabflux/test/chaos_injector.hpp`](../../../include/slabflux/test/chaos_injector.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Timing-dependent or random fault injection makes recovery and integrity failures non-reproducible, while naive instrumentation in hot paths introduces branch mispredictions and instruction-cache pollution that alter timing behavior during normal execution.
-- **What It Is For & Where It Fits:** `slabflux::test::chaos_injector` provides deterministic, LSN-targeted fault injection (`evaluate(uint64_t current_lsn)`) guarded by an `[[unlikely]]` branch so nominal execution incurs only a single 64-bit comparison. It lives in `slabflux::test` to trigger reproducible failures at exact Logical Sequence Numbers when verifying recovery and integrity validation paths such as `integrity_validator`.
-
 ## 1. Architectural Overview
+Timing-dependent or random fault injection makes recovery and integrity failures non-reproducible, while naive instrumentation in hot paths introduces branch mispredictions and instruction-cache pollution that alter timing behavior during normal execution.
+
+`slabflux::test::chaos_injector` provides deterministic, LSN-targeted fault injection (`evaluate(uint64_t current_lsn)`) guarded by an `[[unlikely]]` branch so nominal execution incurs only a single 64-bit comparison. It lives in `slabflux::test` to trigger reproducible failures at exact Logical Sequence Numbers when verifying recovery and integrity validation paths such as `integrity_validator`.
+
 - **Namespace**: `slabflux::test`
 - **Role in SlabFlux**: Deterministic failure testing utility for fault injection at exact Logical Sequence Numbers (LSNs), enabling reproducible verification of recovery and integrity validation paths (such as `integrity_validator`).
 - **Execution & Memory Model**: Lightweight value-type class with inline hot-path evaluation. In the nominal (non-triggered) path, `evaluate()` performs a single 64-bit integer comparison marked `[[unlikely]]` so branch prediction and instruction cache locality are minimally impacted.

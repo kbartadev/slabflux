@@ -1,13 +1,9 @@
 # SlabFlux Core: Round-Robin Poller ([`round_robin_poller.hpp`](../../../include/slabflux/bridge/round_robin_poller.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Polling multiple upstream queues using blocking OS demultiplexers (`epoll`, `select`) introduces syscall and kernel-scheduling overhead, while naive priority-ordered polling starves lower-indexed sources when an earlier source stays saturated. Using virtual-dispatch interfaces for heterogeneous conduits adds indirect-call overhead, and sharing a mutable poll cursor on the same cache line as the input table causes Read-For-Ownership (RFO) false-sharing stalls.
-- **What It Is For & Where It Fits:** `slabflux::bridge::round_robin_poller<T, NumInputs>` is a non-blocking, fair-share fan-in multiplexer in `slabflux::bridge`. It type-erases heterogeneous upstream conduits (exposing `try_pop(T*&)`) into fixed function-pointer slots and rotates a cache-line-isolated cursor (`next_`) across `NumInputs` without division or copying `T`. Engineers use it on single-consumer hot paths that must drain multiple upstream conduits fairly without starvation.
-
 ## 1. Architectural Overview
-`slabflux::bridge::round_robin_poller<T, NumInputs>` is a fair-share Fan-In multiplexer in `slabflux::bridge`. It aggregates up to `NumInputs` upstream conduits into a single consumer stream while preventing source starvation.
+Polling multiple upstream queues using blocking OS demultiplexers (`epoll`, `select`) introduces syscall and kernel-scheduling overhead, while naive priority-ordered polling starves lower-indexed sources when an earlier source stays saturated. Using virtual-dispatch interfaces for heterogeneous conduits adds indirect-call overhead, and sharing a mutable poll cursor on the same cache line as the input table causes Read-For-Ownership (RFO) false-sharing stalls.
 
-Rather than using blocking OS demultiplexers (`epoll`, `select`), the poller type-erases heterogeneous conduit types into lightweight function-pointer slots and polls them in a rotating round-robin order, transferring raw `T*` payload pointers without copying.
+`slabflux::bridge::round_robin_poller<T, NumInputs>` is a non-blocking, fair-share fan-in multiplexer in `slabflux::bridge`. It type-erases heterogeneous upstream conduits (exposing `try_pop(T*&)`) into fixed function-pointer slots and rotates a cache-line-isolated cursor (`next_`) across `NumInputs` without division or copying `T`. Engineers use it on single-consumer hot paths that must drain multiple upstream conduits fairly without starvation.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ```cpp

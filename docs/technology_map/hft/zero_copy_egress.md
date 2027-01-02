@@ -1,18 +1,11 @@
 # SlabFlux HFT: Zero Copy Egress ([`slabflux/hft/zero_copy_egress.hpp`](../../../include/slabflux/hft/zero_copy_egress.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard outbound network paths format messages with `snprintf` or `std::format`, allocate temporary buffers, and invoke blocking or copying `send()` syscalls—introducing division-heavy integer formatting, heap jitter, and kernel socket-buffer copies. Furthermore, mutating a response buffer in L1 cache without explicit cache-line write-back can force the NIC to stall on PCIe cache-snoop cycles during DMA.
-- **What It Is For & Where It Fits:** Provides SlabFlux's low-latency TCP/network egress path for inline CQE-loop dispatch and replication (used by components such as [`network_replicator.hpp`](../../../include/slabflux/net/network_replicator.hpp), [`networked_replicator.hpp`](../../../include/slabflux/net/networked_replicator.hpp), and [`cognitive_synapse.hpp`](../../../include/slabflux/hft/cognitive_synapse.hpp)). Upstream handlers pass a 64-byte-aligned `prebaked_response` template and a 4-digit dynamic integer into `egress_engine::fire_response()`, which patches the ASCII digits in-place via reciprocal multiplication, issues `_mm_clwb` for DMA coherency, and queues an `io_uring_prep_send_zc` SQE. Use this component on single-threaded `io_uring` egress loops where fixed-layout responses must be sent without allocation or kernel copies.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-`zero_copy_egress.hpp` provides the low-latency TCP egress path for SlabFlux's `matrix_nexus` pipeline (specifically embedded in Phase 3, Bulk Inline, inside the CQE reader loop). It eliminates dynamic heap allocations, `snprintf`-style formatting overhead, and kernel `send()` copies by combining:
-- A 64-byte cache-line-aligned, fixed-size template buffer (`prebaked_response`).
-- A branchless, register-packed 4-digit ASCII patcher (`fast_patcher`) that mutates only the dynamic field in L1 cache.
-- Cache-line write-back (`_mm_clwb`) to ensure PCIe DMA visibility for the NIC without invalidating the line.
-- `io_uring` zero-copy submission queue preparation (`io_uring_prep_send_zc`) in fire-and-forget mode.
+Standard outbound network paths format messages with `snprintf` or `std::format`, allocate temporary buffers, and invoke blocking or copying `send()` syscalls—introducing division-heavy integer formatting, heap jitter, and kernel socket-buffer copies. Furthermore, mutating a response buffer in L1 cache without explicit cache-line write-back can force the NIC to stall on PCIe cache-snoop cycles during DMA.
+
+`zero_copy_egress.hpp` provides SlabFlux's low-latency TCP/network egress path for inline CQE-loop dispatch and replication (used by components such as [`network_replicator.hpp`](../../../include/slabflux/net/network_replicator.hpp), [`networked_replicator.hpp`](../../../include/slabflux/net/networked_replicator.hpp), and [`cognitive_synapse.hpp`](../../../include/slabflux/hft/cognitive_synapse.hpp)). Upstream handlers pass a 64-byte-aligned `prebaked_response` template and a 4-digit dynamic integer into `egress_engine::fire_response()`, which patches the ASCII digits in-place via reciprocal multiplication, issues `_mm_clwb` for DMA coherency, and queues an `io_uring_prep_send_zc` SQE. Use this component on single-threaded `io_uring` egress loops where fixed-layout responses must be sent without allocation or kernel copies.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

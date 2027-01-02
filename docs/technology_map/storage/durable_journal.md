@@ -1,13 +1,11 @@
 # Foundation: Durable Journal ([`slabflux/io/durable_journal.hpp`](../../../include/slabflux/io/durable_journal.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Traditional Write-Ahead Logs that issue per-event `write()` syscalls, serialize variable-length records into intermediate buffers, or dynamically extend files incur syscall overhead, kernel-stack copies, and filesystem block-allocation jitter on the hot path. Sharing a single cache line across reservation and publication cursors also causes false sharing.
-- **What It Is For & Where It Fits:** `durable_journal.hpp` (`slabflux::io`) provides a zero-copy, append-only WAL backed by a pre-truncated, `MAP_SHARED | MAP_POPULATE` memory-mapped file where `core::POD` events are written directly into 512-byte sector-aligned slots (`journal_stream_layout<EventType>::stride`). It exposes `reserve_slot()` and `commit_slot()`/`commit()` using cache-line-isolated `write_cursor_` and `persistent_horizon_` atomics, serving as the underlying persistence engine for `durable_sink_base` and `durable_sink`.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::io`
 
-`durable_journal` provides an ultra-low-latency, zero-copy, append-only Write-Ahead Log (WAL) backed by a pre-allocated, memory-mapped file (`mmap` with `MAP_SHARED | MAP_POPULATE`). It serves as the persistence anchor that records POD events directly into mapped memory without per-event serialization loops or `write()` system calls on the reservation/commit path.
+Traditional Write-Ahead Logs that issue per-event `write()` syscalls, serialize variable-length records into intermediate buffers, or dynamically extend files incur syscall overhead, kernel-stack copies, and filesystem block-allocation jitter on the hot path. Sharing a single cache line across reservation and publication cursors also causes false sharing.
+
+`durable_journal.hpp` (`slabflux::io`) provides a zero-copy, append-only WAL backed by a pre-truncated, `MAP_SHARED | MAP_POPULATE` memory-mapped file where `core::POD` events are written directly into 512-byte sector-aligned slots (`journal_stream_layout<EventType>::stride`). It exposes `reserve_slot()` and `commit_slot()`/`commit()` using cache-line-isolated `write_cursor_` and `persistent_horizon_` atomics, serving as the underlying persistence engine for `durable_sink_base` and `durable_sink`.
 
 - **Role in SlabFlux**: Persists fixed-stride `core::POD` events sequentially into a pre-sized journal file (`JournalSizeBytes`, default 1 GiB) with sector-aligned physical strides.
 - **Execution & Memory Model**: Pre-truncates the backing file to `JournalSizeBytes` and maps it with `MAP_SHARED | MAP_POPULATE` at construction time to eliminate hot-path page faults. Each event slot is aligned to a 512-byte sector boundary (`journal_stream_layout<EventType>::stride`).

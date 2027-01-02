@@ -1,13 +1,11 @@
 # SlabFlux Security: Secure Ingress ([`slabflux/security/secure_ingress.hpp`](../../../include/slabflux/security/secure_ingress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Authenticating incoming wire frames through virtual-dispatched cryptographic wrappers, unaligned header structs, or naive `memcmp` calls introduces false sharing, cache-line splits, and timing side-channel vulnerabilities on high-frequency ingress paths.
-- **What It Is For & Where It Fits:** Provides cache-line-padded authentication envelopes (`secure_frame<AlgorithmTraits>`), compile-time algorithm traits (`ed25519_traits`), and the stateless `secure_ingress_validator<Payload, Traits>` wrapping libsodium's detached Ed25519 verification (`crypto_sign_verify_detached`) and constant-time comparison (`sodium_memcmp`). Used at network ingress to authenticate `core::wire_frame_lsn<Payload>` payloads without heap allocation or virtual dispatch.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`secure_ingress.hpp` provides compile-time cryptographic trait generation, cache-line-aligned authentication frames, and constant-time ingress verification backed by libsodium (`<sodium.h>`).
+Authenticating incoming wire frames through virtual-dispatched cryptographic wrappers, unaligned header structs, or naive `memcmp` calls introduces false sharing, cache-line splits, and timing side-channel vulnerabilities on high-frequency ingress paths.
+
+`secure_ingress.hpp` provides cache-line-padded authentication envelopes (`secure_frame<AlgorithmTraits>`), compile-time algorithm traits (`ed25519_traits`), and the stateless `secure_ingress_validator<Payload, Traits>` wrapping libsodium's detached Ed25519 verification (`crypto_sign_verify_detached`) and constant-time comparison (`sodium_memcmp`). Used at network ingress to authenticate `core::wire_frame_lsn<Payload>` payloads without heap allocation or virtual dispatch.
 
 - **Role in SlabFlux**: Authenticates `core::wire_frame_lsn<Payload>` ingress frames against detached cryptographic signatures (defaulting to Ed25519) and provides constant-time token comparison.
 - **Execution & Memory Model**: Zero-allocation, header-only, force-inlined (`SLAB_FORCE_INLINE`) primitives. `secure_frame<AlgorithmTraits>` pads its layout to an exact multiple of 64 bytes (`alignas(64)`) to prevent false sharing and TLB/cache-line splits during high-frequency verification.

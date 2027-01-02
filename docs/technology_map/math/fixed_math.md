@@ -25,8 +25,6 @@ Because `fixed_math` relies purely on `int32_t` and `int64_t`, it can be mapped 
 - `from_double()`
 - `to_double()`
 - `fast_div()`
-- `constexpr()`
-
 ## Internal Dependencies
 - [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)
 - [`slabflux/hw/intrinsics.hpp`](../../../include/slabflux/hw/intrinsics.hpp)

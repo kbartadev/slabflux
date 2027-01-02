@@ -1,8 +1,9 @@
 # SLABFLUX Compute Technology Map: Index
 
 ## Overview
-- **Why it exists:** General-purpose scalar loops, branching control flow, C++ exceptions, and non-deterministic math libraries destroy instruction-cache locality and introduce unbounded latency variance. The `compute` subsystem enforces branchless, SIMD-vectorized, bounded-stack, and cycle-budgeted execution with bit-exact replay parity.
-- **How it fits in SlabFlux:** Positioned in the **Core Primitives & Memory** and **Domain Compute & State** layers (`slabflux::compute`), it executes business logic and numerical kernels over pre-allocated `core` slabs, feeds `storage`/`io` snapshots, and validates execution parity for `cluster` failover and `debug` replay.
+General-purpose scalar loops, branching control flow, C++ exceptions, and non-deterministic math libraries destroy instruction-cache locality and introduce unbounded latency variance. The `compute` subsystem enforces branchless, SIMD-vectorized, bounded-stack, and cycle-budgeted execution with bit-exact replay parity.
+
+Positioned in the **Core Primitives & Memory** and **Domain Compute & State** layers (`slabflux::compute`), it executes business logic and numerical kernels over pre-allocated `core` slabs, feeds `storage`/`io` snapshots, and validates execution parity for `cluster` failover and `debug` replay.
 
 ## 1. Computation Models
 - [AVX-512 Search Backend Docs](./avx512_search_backend.md) | [Foundation](./avx512_search_backend_foundation.md) — AVX-512 data-parallel search backend (`simd_engine.hpp`) performing vectorized lookups without branching.

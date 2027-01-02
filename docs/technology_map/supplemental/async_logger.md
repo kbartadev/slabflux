@@ -1,13 +1,11 @@
 # SlabFlux Supplemental: Async Logger ([`async_logger.hpp`](../../../include/slabflux/supplemental/async_logger.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Synchronous logging (`std::cout`, `printf`, or mutex-guarded loggers) forces latency-critical execution threads to perform string formatting, dynamic heap allocations, and blocking I/O syscalls under locks, causing severe tail-latency jitter and thread contention on the hot path.
-- **What It Is For & Where It Fits:** `async_logger.hpp` decouples log emission from formatting and output by splitting logging into a `noexcept`, force-inlined hot-path producer (`logger_client`) that stamps and pushes fixed-size `log_event` records from a slab `Domain` into a lock-free `TargetConduit`, and a dedicated background consumer (`async_logger_node`) that resolves registered `message_id` templates and writes to `std::cout`. Use it whenever hot-path nodes need diagnostic logging without blocking or allocating.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-Standard synchronous logging (`std::cout`, `printf`, or mutex-guarded loggers) introduces blocking I/O syscalls and lock contention on latency-critical execution threads. `async_logger.hpp` decouples log emission from formatting and output by splitting logging into a hot-path producer (`logger_client`) and a background consumer (`async_logger_node`) connected via a lock-free conduit.
+Synchronous logging (`std::cout`, `printf`, or mutex-guarded loggers) forces latency-critical execution threads to perform string formatting, dynamic heap allocations, and blocking I/O syscalls under locks, causing severe tail-latency jitter and thread contention on the hot path.
+
+`async_logger.hpp` decouples log emission from formatting and output by splitting logging into a `noexcept`, force-inlined hot-path producer (`logger_client`) that stamps and pushes fixed-size `log_event` records from a slab `Domain` into a lock-free `TargetConduit`, and a dedicated background consumer (`async_logger_node`) that resolves registered `message_id` templates and writes to `std::cout`.
 
 - **Producer (`logger_client`)**: Allocates a fixed-size `log_event` from a slab `Domain`, populates a high-resolution timestamp, `message_id`, and up to two `uint64_t` arguments, and pushes the event into `TargetConduit` with `SLAB_FORCE_INLINE` and `noexcept`.
 - **Consumer (`async_logger_node`)**: Runs on a dedicated background thread, pops events from `TargetConduit`, resolves the registered format string by `message_id`, substitutes `{}` placeholders with `arg1` and `arg2`, and writes the formatted line to `std::cout`.

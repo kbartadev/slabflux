@@ -16,7 +16,6 @@ The Multi-Producer Single-Consumer (`mpsc_pool`, aliased as `asymmetric_pool`) i
 - `using ValueType`
 - `using asymmetric_pool`
 - `make_raw()`
-- `constexpr()`
 - `make_batch()`
 - `make()`
 - `get_raw_ptr_by_id()`

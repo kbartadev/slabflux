@@ -1,10 +1,10 @@
 # SlabFlux I/O: SHM Bridge ([`slabflux/bridge/shm_bridge.hpp`](../../../include/slabflux/bridge/shm_bridge.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Naive shared-memory IPC implementations often rely on heap-allocated metadata, unpinned pages that trigger minor page faults during hot-path access, or kernel `futex`/semaphore synchronization that reintroduces context switches on every message.
-- **What It Is For & Where It Fits:** `shm_bridge` (`slabflux::bridge`) is the cross-process memory-mapping and lifecycle substrate underlying `shm_ingress` and SlabFlux's other `shm_*` transports. It creates or joins a page-aligned OS shared memory segment (`shm_open`/`mmap` with `MAP_POPULATE | MAP_LOCKED` on POSIX; `CreateFileMappingA`/`MapViewOfFile` on Windows), placement-constructs a `slabflux::core::spsc_ring_conduit` in-place for the `creator`, and exposes direct zero-indirection access via `wire()`. Use it as the foundational IPC transport primitive whenever two co-located processes need a pre-faulted, lock-free SPSC ring in shared physical RAM.
-
 ## 1. Architectural Overview
+Naive shared-memory IPC implementations often rely on heap-allocated metadata, unpinned pages that trigger minor page faults during hot-path access, or kernel `futex`/semaphore synchronization that reintroduces context switches on every message.
+
+`shm_bridge` (`slabflux::bridge`) is the cross-process memory-mapping and lifecycle substrate underlying `shm_ingress` and SlabFlux's other `shm_*` transports. It creates or joins a page-aligned OS shared memory segment (`shm_open`/`mmap` with `MAP_POPULATE | MAP_LOCKED` on POSIX; `CreateFileMappingA`/`MapViewOfFile` on Windows), placement-constructs a `slabflux::core::spsc_ring_conduit` in-place for the `creator`, and exposes direct zero-indirection access via `wire()`. Use it as the foundational IPC transport primitive whenever two co-located processes need a pre-faulted, lock-free SPSC ring in shared physical RAM.
+
 - **Namespaces**: `slabflux::io` (`ipc_role`) and `slabflux::bridge` (`shm_bridge`).
 - **Role in SlabFlux**: `shm_bridge` is the zero-allocation cross-process shared memory interconnect that maps a `slabflux::core::spsc_ring_conduit<EventType, Capacity>` into identical physical RAM across two co-located processes on the same host.
 - **Execution & Memory Model**: On POSIX (`#ifndef _WIN32`), uses `shm_open`, `ftruncate`, and `mmap` with `MAP_SHARED | MAP_POPULATE | MAP_LOCKED` (with a fallback to `MAP_SHARED | MAP_POPULATE` if `mlock` privileges are restricted) to fault and pin pages into physical RAM. On Windows, uses `CreateFileMappingA` / `OpenFileMappingA` and `MapViewOfFile`. The `creator` constructs the `spsc_ring_conduit` in-place via placement `new`.

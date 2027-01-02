@@ -1,14 +1,11 @@
 # SlabFlux WORKFLOW: Saga ([`slabflux/workflow/saga.hpp`](../../../include/slabflux/workflow/saga.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Multi-step operations that can fail mid-flight require compensating rollbacks for previously completed steps. Standard C++ or enterprise saga implementations typically rely on heap-allocated command objects, `std::function` type erasure, virtual dispatch, or dynamic rollback stacks/registries. On a low-latency hot path, those patterns introduce heap-allocation jitter, vtable indirection, instruction-cache misses, and non-deterministic rollback latency.
-- **What It Is For & Where It Fits:** `saga_orchestrator` (and `make_saga`) provides a compile-time, concept-verified (`ReversibleTransition<T, Context>`) reversible transition chain in `slabflux::workflow`. It stores transition steps by value in `std::tuple<Transitions...>` and recursively unrolls forward execution (`apply_step<I>`) and reverse compensation (`revert(ctx)`) at compile time against a caller-supplied `Context`. Upstream callers construct a saga inline with `make_saga(ts...)` and invoke `execute(ctx)` whenever a statically known sequence of state mutations requires all-or-nothing semantics with deterministic `O(1)` rollback and zero virtual calls or heap allocations.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::workflow`
 
-`saga.hpp` implements a compile-time, concept-verified reversible state machine (`saga_orchestrator`). Instead of heap-allocated command objects, virtual dispatch, or dynamic rollback registries, it stores a `std::tuple` of `ReversibleTransition` steps and unrolls forward execution and reverse compensation recursively at compile time.
+Multi-step operations that can fail mid-flight require compensating rollbacks for previously completed steps. Standard C++ or enterprise saga implementations typically rely on heap-allocated command objects, `std::function` type erasure, virtual dispatch, or dynamic rollback stacks/registries. On a low-latency hot path, those patterns introduce heap-allocation jitter, vtable indirection, instruction-cache misses, and non-deterministic rollback latency.
+
+`saga_orchestrator` (and `make_saga`) provides a compile-time, concept-verified (`ReversibleTransition<T, Context>`) reversible transition chain in `slabflux::workflow`. It stores transition steps by value in `std::tuple<Transitions...>` and recursively unrolls forward execution (`apply_step<I>`) and reverse compensation (`revert(ctx)`) at compile time against a caller-supplied `Context`. Upstream callers construct a saga inline with `make_saga(ts...)` and invoke `execute(ctx)` whenever a statically known sequence of state mutations requires all-or-nothing semantics with deterministic `O(1)` rollback and zero virtual calls or heap allocations.
 
 ## 2. Concepts, Data Structures & Memory Layout
 

@@ -1,13 +1,11 @@
 # SlabFlux SYS: PTP Clock Mapper ([`slabflux/sys/ptp_clock_mapper.hpp`](../../../include/slabflux/sys/ptp_clock_mapper.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Querying `/dev/ptp0` or `clock_gettime()` on every hot-path event incurs kernel-transition overhead, while guarding shared calibration parameters with a `std::mutex` introduces lock contention and priority-inversion jitter. Using floating-point arithmetic (`double`) to scale TSC cycles to nanoseconds also adds FPU register pressure on hot paths.
-- **What It Is For & Where It Fits:** `clock_mapper` translates CPU Time Stamp Counter (TSC) cycles into absolute PTP nanoseconds using a wait-free, single-writer/multi-reader seqlock (`seq_`) and Q32.32 fixed-point 128-bit integer arithmetic (`__uint128_t`). Downstream hot-path readers call `to_absolute_ns()` without locks or syscalls, while a single upstream calibration writer (typically driven by `slabflux::sys::pps_latch`) periodically publishes updated `mapping_state` parameters via `update()`. Use it whenever hot-path code needs low-overhead, synchronized wall-clock timestamps from raw TSC reads.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`ptp_clock_mapper.hpp` provides high-frequency translation from CPU Time Stamp Counter (TSC) cycles to absolute Precision Time Protocol (PTP) nanoseconds. It implements a single-writer, multi-reader **Sequence Lock (seqlock)** over a 3-word calibration state block, enabling wait-free, FPU-free, and mutex-free timestamp translation on hot paths.
+Querying `/dev/ptp0` or `clock_gettime()` on every hot-path event incurs kernel-transition overhead, while guarding shared calibration parameters with a `std::mutex` introduces lock contention and priority-inversion jitter. Using floating-point arithmetic (`double`) to scale TSC cycles to nanoseconds also adds FPU register pressure on hot paths.
+
+`clock_mapper` translates CPU Time Stamp Counter (TSC) cycles into absolute PTP nanoseconds using a wait-free, single-writer/multi-reader seqlock (`seq_`) and Q32.32 fixed-point 128-bit integer arithmetic (`__uint128_t`). Downstream hot-path readers call `to_absolute_ns()` without locks or syscalls, while a single upstream calibration writer (typically driven by `slabflux::sys::pps_latch`) periodically publishes updated `mapping_state` parameters via `update()`.
 
 ## 2. Data Structures & Memory Layout
 

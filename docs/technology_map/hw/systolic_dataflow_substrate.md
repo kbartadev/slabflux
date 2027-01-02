@@ -1,14 +1,9 @@
 # Systolic Spatial Dataflow Substrate ([`evaluating_cell.hpp`](../../../include/slabflux/hw/evaluating_cell.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Classical SIMT GPU execution relies on CPU-initiated kernel launches (2–10 µs dispatch latency), global command queues, `memcpy` transfers, warp-level barriers (`__syncthreads()`), and shared program counters that serialize execution when threads diverge.
-- **What It Is For & Where It Fits:** `evaluating_cell` and `spatial_register` (`slabflux::hw`) implement a persistent, data-driven GPU evaluation graph in VRAM. Each 128-byte `spatial_register` aligns to a GPU L2 cache sector to prevent false sharing, while each `evaluating_cell` runs `continuous_evaluation_loop()` as an independent state machine triggered by monotonic 8-bit `phase_tag` updates. It serves as the device-side counterpart to host-side offloading bridges such as `isomorphic_matrix_bridge`.
+## Overview
+Classical SIMT GPU execution relies on CPU-initiated kernel launches (2–10 µs dispatch latency), global command queues, `memcpy` transfers, warp-level barriers (`__syncthreads()`), and shared program counters that serialize execution when threads diverge.
 
-The autonomous GPU-side execution model of the **SlabFlux** architecture completely breaks with the Von Neumann principle and the classical SIMT (Single Instruction, Multiple Threads) paradigm. The system discards kernel launches, the grid/block/warp hierarchy, command queues, and `memcpy`-based data movement.
-
-Instead, the GPU operates as a **Data-Driven physical graph**, where computation is a series of unidirectional state transitions.
-
----
+`evaluating_cell` and `spatial_register` (`slabflux::hw`) implement a persistent, data-driven GPU evaluation graph in VRAM. Each 128-byte `spatial_register` aligns to a GPU L2 cache sector to prevent false sharing, while each `evaluating_cell` runs `continuous_evaluation_loop()` as an independent state machine triggered by monotonic 8-bit `phase_tag` updates. It serves as the device-side counterpart to host-side offloading bridges such as `isomorphic_matrix_bridge`.
 
 ## 1. Architectural Concept: Evaluating Cell
 

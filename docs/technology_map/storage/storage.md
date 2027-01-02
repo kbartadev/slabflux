@@ -1,11 +1,9 @@
 # Foundation: Storage & Durable Journaling
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard buffered file I/O (`std::ofstream`, `write()`, or unaligned `fwrite()`) incurs per-event kernel syscalls, page-cache copies, heap allocations, and lock contention that break deterministic hot-path latency. Furthermore, sharing cache lines between write and persistence cursors causes false sharing across threads, while unclean shutdowns leave torn trailing records in WAL files.
-- **What It Is For & Where It Fits:** This document is the architectural overview of SlabFlux's `slabflux::storage` and `slabflux::io` persistence layer (`durable_journal`, `durable_sink`, `durable_source`, `durable_storage`, and `journal_tail_validator`). It connects hot-path event producers to pre-allocated, sector-aligned, memory-mapped or `io_uring`-backed WAL arenas, drives startup replay into core conduits, and validates or truncates torn journal tails during crash recovery.
-
 ## 1. Architectural Overview
-The `slabflux::storage` and `slabflux::io` layers provide zero-copy persistent write-ahead logging (WAL), sequential/strided replay into core conduits, and crash-recovery tail validation. Hot-path writes reserve pre-allocated slots directly from a memory-mapped journal file without heap allocation or per-event system calls, while replay and tail-truncation utilities run on dedicated I/O threads or during startup recovery.
+Standard buffered file I/O (`std::ofstream`, `write()`, or unaligned `fwrite()`) incurs per-event kernel syscalls, page-cache copies, heap allocations, and lock contention that break deterministic hot-path latency. Furthermore, sharing cache lines between write and persistence cursors causes false sharing across threads, while unclean shutdowns leave torn trailing records in WAL files.
+
+This document is the architectural overview of SlabFlux's `slabflux::storage` and `slabflux::io` persistence layer (`durable_journal`, `durable_sink`, `durable_source`, `durable_storage`, and `journal_tail_validator`). It connects hot-path event producers to pre-allocated, sector-aligned, memory-mapped or `io_uring`-backed WAL arenas, drives startup replay into core conduits, and validates or truncates torn journal tails during crash recovery.
 
 ## 2. Data Structures & Memory Layout
 - **Journal Stream Layout (`slabflux/io/durable_journal.hpp`)**:

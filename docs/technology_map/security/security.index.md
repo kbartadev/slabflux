@@ -1,9 +1,8 @@
 # SLABFLUX Security Technology Map: Index
 
-## Why This Subsystem Exists
+## Overview
 General-purpose TLS libraries, software lookup tables, RTTI, and OS-level exception logging introduce heap allocations, branch mispredictions, cache thrashing, and kernel traps that violate sub-microsecond latency budgets. The Security subsystem replaces these with hardware-accelerated SIMD cryptography (AES-NI, SHA-NI, VAES, AVX-512), zero-allocation TLS 1.3 and mTLS primitives, and asymmetric hardware-backed memory defense.
 
-## How It Fits Into SlabFlux
 The Security subsystem (`slabflux::security`) operates across two complementary planes: the **Cryptographic Transport Plane** (terminating TLS 1.3 handshakes, record framing, in-place AES-128-GCM, and X.509/SPKI/mTLS authorization between `net::tcp_gateway` and Layer 7 parsers) and the **Quintipartite Memory Defense Plane** (enforcing boundary integrity across ingress, in-transit conduits, at-rest storage, compute loops, egress, and out-of-band LBR/MSR telemetry).
 
 ## 1. Hardware Cryptography

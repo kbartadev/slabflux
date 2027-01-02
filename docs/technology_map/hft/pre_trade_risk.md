@@ -1,14 +1,14 @@
 # SlabFlux HFT: Pre-Trade Risk Engine ([`slabflux/hft/pre_trade_risk.hpp`](../../../include/slabflux/hft/pre_trade_risk.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard risk-check layers often rely on virtual dispatch, heap-allocated rule chains, mutex-protected limits, or 64-bit integer multiplication for notional checks (`price * qty`) that can silently overflow before comparison. Additionally, placing an atomic kill switch on the same cache line as mutable position or limit fields causes false sharing and cache-line invalidation stalls on every order check.
-- **What It Is For & Where It Fits:** Acts as SlabFlux's deterministic, zero-allocation pre-trade risk gate prior to order submission. It sits between strategy/order-entry logic and downstream execution/ledger components (such as [`drop_copy_ledger.hpp`](../../../include/slabflux/hft/drop_copy_ledger.hpp)), consuming `side_t` from [`limit_order_book.hpp`](../../../include/slabflux/hft/limit_order_book.hpp) and updating net position via `on_fill()`. Use `pre_trade_risk` on the order-submission hot path to enforce kill-switch state, price/quantity sanity, fat-finger collars, overflow-safe 128-bit notional caps, and symmetric position limits.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-`pre_trade_risk` is a zero-allocation, deterministic pre-trade risk gate. It enforces an atomic kill switch, price and quantity sanity checks, fat-finger price collars, overflow-safe 128-bit maximum notional checks, and signed net position limits prior to order submission.
+Standard risk-check layers often rely on virtual dispatch, heap-allocated rule chains, mutex-protected limits, or 64-bit integer multiplication for notional checks (`price * qty`) that can silently overflow before comparison. Additionally, placing an atomic kill switch on the same cache line as mutable position or limit fields causes false sharing and cache-line invalidation stalls on every order check.
+
+`pre_trade_risk.hpp` acts as SlabFlux's deterministic, zero-allocation pre-trade risk gate prior to order submission. It sits between strategy/order-entry logic and downstream execution/ledger components (such as [`drop_copy_ledger.hpp`](../../../include/slabflux/hft/drop_copy_ledger.hpp)), consuming `side_t` from [`limit_order_book.hpp`](../../../include/slabflux/hft/limit_order_book.hpp) and updating net position via `on_fill()`.
+
+- **Execution & Memory Contract:** Strictly $O(1)$, zero heap allocation, `noexcept` on all paths; `alignas(64)` class and separate `alignas(64)` cache line for `kill_switch_`.
+- **Concurrency Model:** `check_order()` and `on_fill()` assume single-writer ownership on the order-entry thread (`net_position_` is non-atomic); `trigger_kill_switch()` / `reset_kill_switch()` are lock-free and safe to invoke from an out-of-band control or watchdog thread (`release`/`acquire`).
 
 ## 2. Data Structures, Memory Layout & Alignment
 

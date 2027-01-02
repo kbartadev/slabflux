@@ -1,10 +1,10 @@
 # SlabFlux Net: Retransmission Buffer ([`slabflux/net/retransmission_buffer.hpp`](../../../include/slabflux/net/retransmission_buffer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Unreliable multicast and custom UDP transports drop packets, requiring the sender to retain recent frames for NACK-driven recovery. Storing history in standard containers (`std::deque`, `std::map`, or mutex-protected ring buffers) introduces heap allocation jitter, pointer-chasing cache misses, and writer/reader lock contention during NACK storms, while naive lock-free arrays without per-slot sequence validation risk torn reads when a writer overwrites an evicted slot.
-- **What It Is For & Where It Fits:** `retransmission_buffer` is a fixed-size, power-of-two circular sliding-window cache with per-slot seqlock validation (`published_lsn`), monotonic overwrite protection, and software-prefetched burst extraction (`extract_burst`). It is instantiated in `rte::environment` (alongside `state_streamer`) to archive outbound `WireFrame` records for $O(1)$ lock-free NACK lookup and recovery. Use it whenever a low-latency publisher needs zero-allocation, seqlock-safe frame retention for UDP/multicast retransmission.
-
 ## 1. Architectural Overview
+Unreliable multicast and custom UDP transports drop packets, requiring the sender to retain recent frames for NACK-driven recovery. Storing history in standard containers (`std::deque`, `std::map`, or mutex-protected ring buffers) introduces heap allocation jitter, pointer-chasing cache misses, and writer/reader lock contention during NACK storms, while naive lock-free arrays without per-slot sequence validation risk torn reads when a writer overwrites an evicted slot.
+
+`retransmission_buffer` is a fixed-size, power-of-two circular sliding-window cache with per-slot seqlock validation (`published_lsn`), monotonic overwrite protection, and software-prefetched burst extraction (`extract_burst`). It is instantiated in `rte::environment` (alongside `state_streamer`) to archive outbound `WireFrame` records for $O(1)$ lock-free NACK lookup and recovery.
+
 - **Namespace:** `slabflux::net`
 - **Role in SlabFlux:** In unreliable multicast or custom UDP deployments, packet drops are inevitable. `retransmission_buffer` serves as an $O(1)$ sliding-window LSN frame cache designed to archive recent outbound frames dynamically and fulfill NACK (Negative Acknowledgment) recovery requests without dynamic memory allocation or garbage collection.
 - **Execution & Concurrency Model:** Fixed-size circular ring (`slots_[WindowSize]`) supporting lock-free single-writer `insert()` and concurrent NACK readers via a per-slot seqlock protocol (`published_lsn`). Zero heap allocations after construction.

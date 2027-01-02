@@ -1,13 +1,11 @@
 # SlabFlux Sys: Admin Interface ([`admin_interface.hpp`](../../../include/slabflux/sys/admin_interface.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Passing administrative commands between a non-deterministic control plane and a deterministic compute loop using `std::string` messages, JSON/protobuf parsing, or heap-allocated polymorphic command objects introduces dynamic allocation jitter, deserialization overhead, and pointer-chasing stalls on the hot path.
-- **What It Is For & Where It Fits:** `admin_interface.hpp` defines the fixed-width, trivially copyable command vocabulary (`admin_cmd_type` and `admin_command`) used by the control plane to issue runtime directives (snapshotting, config reloads, failover, drift-policy updates, health checks). In the SlabFlux runtime (`rte::environment`), `event_arbiter_->poll_next` delivers `sys::admin_command*` events directly to `process_management_plane` for zero-allocation, deterministic dispatch. Use this header when adding or handling control-plane commands that cross into the core compute loop.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`admin_interface.hpp` defines the deterministic command vocabulary and wire payload used by the non-deterministic control plane to issue administrative directives to the SlabFlux Core (such as snapshotting, configuration reloads, failover transitions, drift-policy updates, and health checks).
+Passing administrative commands between a non-deterministic control plane and a deterministic compute loop using `std::string` messages, JSON/protobuf parsing, or heap-allocated polymorphic command objects introduces dynamic allocation jitter, deserialization overhead, and pointer-chasing stalls on the hot path.
+
+`admin_interface.hpp` defines the fixed-width, trivially copyable command vocabulary (`admin_cmd_type` and `admin_command`) used by the control plane to issue runtime directives (snapshotting, config reloads, failover, drift-policy updates, health checks). In the SlabFlux runtime (`rte::environment`), `event_arbiter_->poll_next` delivers `sys::admin_command*` events directly to `process_management_plane` for zero-allocation, deterministic dispatch.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`enum class admin_cmd_type : uint32_t`**:

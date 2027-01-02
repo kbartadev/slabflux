@@ -1,13 +1,11 @@
 # SlabFlux Supplemental: Blaster Node ([`slabflux/supplemental/blaster_node.hpp`](../../../include/slabflux/supplemental/blaster_node.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Benchmarking lock-free conduits and wait-free object pools with naive test loops that allocate events on the heap or invoke syscalls inside the timed loop distorts throughput measurements with allocator contention and kernel overhead, masking true conduit backpressure and ring saturation behavior.
-- **What It Is For & Where It Fits:** `blaster_node.hpp` provides a zero-allocation benchmark driver (`blaster_node`) in `slabflux::supplemental` that continuously pulls `EventType` instances from a wait-free `PoolType` and pushes them into a `ConduitType` until `target_events_` are submitted. Engineers use it in throughput benchmarks and stress harnesses to saturate a conduit, count `backpressure_hits`, and measure sustained operations per second.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::supplemental`
 
-`blaster_node.hpp` implements a zero-allocation, hot-path benchmark driver (`blaster_node`) designed to saturate a `ConduitType` from a wait-free `PoolType`. It measures sustained event injection throughput and conduit/pool backpressure without syscalls or dynamic heap allocations inside the hot loop.
+Benchmarking lock-free conduits and wait-free object pools with naive test loops that allocate events on the heap or invoke syscalls inside the timed loop distorts throughput measurements with allocator contention and kernel overhead, masking true conduit backpressure and ring saturation behavior.
+
+`blaster_node.hpp` provides a zero-allocation benchmark driver (`blaster_node`) in `slabflux::supplemental` that continuously pulls `EventType` instances from a wait-free `PoolType` and pushes them into a `ConduitType` until `target_events_` are submitted. Engineers use it in throughput benchmarks and stress harnesses to saturate a conduit, count `backpressure_hits`, and measure sustained operations per second.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`template <typename PoolType, typename ConduitType, typename EventType> class blaster_node`**:

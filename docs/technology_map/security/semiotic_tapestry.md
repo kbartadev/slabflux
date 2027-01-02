@@ -2,11 +2,11 @@
 
 > **Header status:** No `slabflux/security/semiotic_tapestry.hpp` header exists in `include/`. Both `semiotic_tapestry` and `panoptic_reticle` are implemented in [`include/slabflux/security/kinetic_inscription.hpp`](../../../include/slabflux/security/kinetic_inscription.hpp).
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Recording anomalies from the hot path into ring buffers, log files, or kernel syscalls dirties L1/L2 cache lines, triggers cross-core MESI invalidations, and introduces non-deterministic tail-latency spikes.
-- **What It Is For & Where It Fits:** Documents the concrete `semiotic_tapestry` and `panoptic_reticle` classes implemented in `kinetic_inscription.hpp`. `semiotic_tapestry` maps a W^X-sealed `RET` (`0xC3`) sled so hot-path callers (`rte::environment`, `server_ingress`, `egress_shield_wiring`, `simd_engine`, `workflow::state_machine`, `liveness_watchdog`, etc.) can `engrave_anomaly(error_code, lsn)` into the CPU's Last Branch Record (LBR) via a single indirect `CALL` with zero RAM writes, while `panoptic_reticle` harvests those LBR entries and verifies `mincore` / `.text` CRC32-C integrity out-of-band.
-
 ## 1. Architectural Overview
+Recording anomalies from the hot path into ring buffers, log files, or kernel syscalls dirties L1/L2 cache lines, triggers cross-core MESI invalidations, and introduces non-deterministic tail-latency spikes.
+
+Documents the concrete `semiotic_tapestry` and `panoptic_reticle` classes implemented in `kinetic_inscription.hpp`. `semiotic_tapestry` maps a W^X-sealed `RET` (`0xC3`) sled so hot-path callers (`rte::environment`, `server_ingress`, `egress_shield_wiring`, `simd_engine`, `workflow::state_machine`, `liveness_watchdog`, etc.) can `engrave_anomaly(error_code, lsn)` into the CPU's Last Branch Record (LBR) via a single indirect `CALL` with zero RAM writes, while `panoptic_reticle` harvests those LBR entries and verifies `mincore` / `.text` CRC32-C integrity out-of-band.
+
 `semiotic_tapestry` and `panoptic_reticle` implement out-of-band, zero-memory-write anomaly telemetry ("Kinetic Inscription"). Instead of writing fault records to RAM or shared ring buffers—which would pollute CPU data caches and induce cross-core MESI invalidations—the hot-path thread encodes an 8-bit error code and a 24-bit Log Sequence Number (LSN) into an instruction pointer offset inside a dedicated virtual address range filled with x86-64 `RET` (`0xC3`) instructions. An indirect `CALL` into that range records the target RIP in the CPU's Last Branch Record (LBR) hardware registers and immediately returns. An isolated observer (`panoptic_reticle`) reads those LBR MSRs out-of-band from `/dev/cpu/<core>/msr`.
 
 ## 2. Data Structures & Memory Layout

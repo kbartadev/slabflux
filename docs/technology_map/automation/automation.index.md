@@ -1,8 +1,9 @@
 # SLABFLUX Automation Technology Map: Index
 
 ## Overview
-- **Why it exists:** Connecting kernel-bypass network I/O and lock-free conduits to fixed-size SIMD tensor workloads without runtime polymorphism, `std::type_info` overhead, or heap allocation requires compile-time binding contracts and zero-overhead adapters.
-- **How it fits in SlabFlux:** Positioned in the **Pipeline, Routing & Execution** layer (`slabflux::automation`), it bridges `io_uring` network pipelines and sharded lock-free conduits (`mpmc_sharded_conduit`) into concept-constrained `tensor_node` execution units.
+Connecting kernel-bypass network I/O and lock-free conduits to fixed-size SIMD tensor workloads without runtime polymorphism, `std::type_info` overhead, or heap allocation requires compile-time binding contracts and zero-overhead adapters.
+
+Positioned in the **Pipeline, Routing & Execution** layer (`slabflux::automation`), it bridges `io_uring` network pipelines and sharded lock-free conduits (`mpmc_sharded_conduit`) into concept-constrained `tensor_node` execution units.
 
 ## 1. Network Pipelines & Proxies
 - [Fused Network Pipeline Docs](./fused_network_pipeline.md) — Two-stage, hardware-pinned network processing grid over a POSIX socket descriptor decoupling L4/L5 ingress and transport.

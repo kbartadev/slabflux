@@ -1,10 +1,10 @@
 # SlabFlux I/O: Windows RIO Duplex ([`slabflux/io/rio_duplex.hpp`](../../../include/slabflux/io/rio_duplex.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard Windows Winsock (`WSARecv`/`WSASend` or `select`/IOCP) incurs per-packet kernel transitions, buffer locking/unlocking on every I/O operation, and NDIS buffer copies, creating high tail latency and CPU overhead under bursty full-duplex TCP traffic.
-- **What It Is For & Where It Fits:** `rio_duplex` is SlabFlux's full-duplex Windows Registered I/O (RIO) transport adapter for a single `SOCKET`. It pre-allocates and kernel-registers a contiguous RX/TX buffer pool (`VirtualAlloc` + `RIORegisterBuffer`), bridging inbound `RIOReceive` completions to `InboundConduit` (`transport::raw_tcp_frame` via `core::tagged_pointer`) and draining `OutboundConduit` into batched `RIOSend` descriptors with deferred NIC doorbell notifications (`RIO_MSG_DEFER`). Use this component on Windows when a single bidirectional socket needs low-overhead, zero-copy RX and doorbell-batched TX over separate ingress and egress polling loops.
-
 ## 1. Architectural Overview
+Standard Windows Winsock (`WSARecv`/`WSASend` or `select`/IOCP) incurs per-packet kernel transitions, buffer locking/unlocking on every I/O operation, and NDIS buffer copies, creating high tail latency and CPU overhead under bursty full-duplex TCP traffic.
+
+`rio_duplex` is SlabFlux's full-duplex Windows Registered I/O (RIO) transport adapter for a single `SOCKET`. It pre-allocates and kernel-registers a contiguous RX/TX buffer pool (`VirtualAlloc` + `RIORegisterBuffer`), bridging inbound `RIOReceive` completions to `InboundConduit` (`transport::raw_tcp_frame` via `core::tagged_pointer`) and draining `OutboundConduit` into batched `RIOSend` descriptors with deferred NIC doorbell notifications (`RIO_MSG_DEFER`). Use this component on Windows when a single bidirectional socket needs low-overhead, zero-copy RX and doorbell-batched TX over separate ingress and egress polling loops.
+
 - **Namespace**: `slabflux::io`
 - **Platform Guard**: Compiled only on Windows (`#if defined(_WIN32) || defined(_WIN64)`).
 - **Role in SlabFlux**: Provides a full-duplex Windows Registered I/O (RIO) transport engine bridging a Winsock `SOCKET` with `InboundConduit` (RX) and `OutboundConduit` (TX) lock-free queues. Pre-allocates and kernel-registers a contiguous RX/TX buffer pool to eliminate per-packet syscall and NDIS buffer-copy overhead.

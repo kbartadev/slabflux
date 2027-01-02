@@ -1,15 +1,15 @@
 # SlabFlux Security: TLS Handshake Machine ([`slabflux/security/tls_handshake_machine.hpp`](../../../include/slabflux/security/tls_handshake_machine.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard TLS stacks rely on heap-allocated ASN.1 parsers, dynamic session-ticket structures, and scalar big-integer arithmetic that suffer from allocation jitter, carry-chain stalls to memory, and lock contention on shared ticket stores. On a core-pinned, zero-allocation network reactor, these overheads break deterministic latency bounds during TLS 1.3 handshakes and key rotation.
-- **What It Is For & Where It Fits:** `tls_handshake_machine.hpp` implements SlabFlux's zero-allocation TLS 1.3 handshake state machine (`tls_handshake_machine`), bounds-checked `asn1_der_decoder`, AVX-512 IFMA `x25519_hardware` key exchange, `ecdsa_p256_hardware` signing/verification, `tls_ticket_vault`, and `mtls_policy_engine`. It is driven by `tls_record_layer` for handshake records and temporal maintenance (`NewSessionTicket`, `KeyUpdate`, ticket scavenging), composing `sha256_hardware`, `hkdf_hardware`, `aes_gcm_hardware`, `client_spki_whitelist`, and `embedded_certificate`.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
+Standard TLS stacks rely on heap-allocated ASN.1 parsers, dynamic session-ticket structures, and scalar big-integer arithmetic that suffer from allocation jitter, carry-chain stalls to memory, and lock contention on shared ticket stores. On a core-pinned, zero-allocation network reactor, these overheads break deterministic latency bounds during TLS 1.3 handshakes and key rotation.
+
+`tls_handshake_machine.hpp` implements SlabFlux's zero-allocation TLS 1.3 handshake state machine (`tls_handshake_machine`), bounds-checked `asn1_der_decoder`, AVX-512 IFMA `x25519_hardware` key exchange, `ecdsa_p256_hardware` signing/verification, `tls_ticket_vault`, and `mtls_policy_engine`. It is driven by `tls_record_layer` for handshake records and temporal maintenance (`NewSessionTicket`, `KeyUpdate`, ticket scavenging), composing `sha256_hardware`, `hkdf_hardware`, `aes_gcm_hardware`, `client_spki_whitelist`, and `embedded_certificate`.
+
 Zero-Allocation TLS 1.3 Handshake State Machine. Zero-Allocation TLV Parser for ASN.1 DER structures. Zero-Allocation X25519 Montgomery Ladder using AVX-512 IFMA.
 
-Provides safe, bounds-checked forward traversal through cryptographic certificates without heap allocations. Executes Radix-52 big integer arithmetic strictly within ZMM registers. Utilizes `vpmadd52luq` and `vpmadd52huq` instructions to natively evaluate scalar multiplications without CPU carry-chain stalls to RAM.
+`tls_handshake_machine.hpp` provides safe, bounds-checked forward traversal through cryptographic certificates without heap allocations. Executes Radix-52 big integer arithmetic strictly within ZMM registers. Utilizes `vpmadd52luq` and `vpmadd52huq` instructions to natively evaluate scalar multiplications without CPU carry-chain stalls to RAM.
 
 ## 2. Declared Symbols & API
 - `struct asn1_der_decoder`

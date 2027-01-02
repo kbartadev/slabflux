@@ -1,13 +1,11 @@
 # SlabFlux Security: X.509 Validator ([`slabflux/security/x509_validator.hpp`](../../../include/slabflux/security/x509_validator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Asymmetric cryptographic signature verification and X.509 certificate chain validation are computationally expensive and can stall a network reactor thread for microseconds or milliseconds if executed synchronously on the ingress hot path.
-- **What It Is For & Where It Fits:** `x509_validator.hpp` decouples certificate verification from the TLS handshake / network reactor by offloading `x509_validation_request` items over a lock-free `core::spsc_ring_conduit` to a dedicated `std::thread` background worker (`worker_loop()`). A single producer thread submits peer certificates via `submit_certificate()` without blocking and polls an atomic `x509_status` flag (`outcome_flag`) for asynchronous completion.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`x509_validator.hpp` implements an asynchronous, non-blocking X.509 certificate chain validator that offloads certificate verification from the network hot path to a dedicated background worker thread.
+Asymmetric cryptographic signature verification and X.509 certificate chain validation are computationally expensive and can stall a network reactor thread for microseconds or milliseconds if executed synchronously on the ingress hot path.
+
+`x509_validator.hpp` decouples certificate verification from the TLS handshake / network reactor by offloading `x509_validation_request` items over a lock-free `core::spsc_ring_conduit` to a dedicated `std::thread` background worker (`worker_loop()`). A single producer thread submits peer certificates via `submit_certificate()` without blocking and polls an atomic `x509_status` flag (`outcome_flag`) for asynchronous completion.
 
 - **Role in SlabFlux**: Decouples expensive asymmetric cryptographic verification from the low-latency TLS handshake / ingress reactor thread.
 - **Execution & Memory Model**: Uses a lock-free `core::spsc_ring_conduit<x509_validation_request, QueueDepth>` (default depth `4096`) to pass 64-byte-aligned validation requests from the producer thread to a single `std::thread` consumer (`background_worker_`).

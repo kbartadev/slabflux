@@ -25,7 +25,6 @@ To prevent priority inversion and severe bus-locking, `mpmc_conduit` utilizes `_
 - `occupancy()`
 - `approx_size()`
 - `try_pop()`
-- `constexpr()`
 - `pop()`
 - `pop_batch()`
 - `push_batch()`

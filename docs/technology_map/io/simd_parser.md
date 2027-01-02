@@ -1,11 +1,9 @@
 # SlabFlux I/O: SIMD Parser ([`slabflux/io/simd_parser.hpp`](../../../include/slabflux/io/simd_parser.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Byte-by-byte protocol parsing and `atoi`-style conversions over raw network payloads suffer from heavy branch-misprediction penalties, cross-domain SSE/GPR stalls, and integer-division latency.
-- **What It Is For & Where It Fits:** `slabflux::io::simd_parser.hpp` provides vectorized delimiter scanning (`structural_synthesis`, `find_delimiter`), hashing (`fast_hash`), and register-local integer parsing (`extract_u64`, `fast_atoi_4`) operating on 64-byte chunks via AVX-512 masks (`_mm512_cmpeq_epi8_mask`) and `slabflux::hw::tzcnt_64`. It runs inside the I/O reception loop (e.g., `tcp_stream_defragmenter`) to slice raw byte streams at L1 cache speed before downstream execution. Use it when parsing delimited text or protocol frames on latency-critical ingress paths.
+## 1. Architectural Overview
+Byte-by-byte protocol parsing and `atoi`-style conversions over raw network payloads suffer from heavy branch-misprediction penalties, cross-domain SSE/GPR stalls, and integer-division latency.
 
-## 1. Architectural Justification
-Byte-by-byte parsing over chaotic network payloads (like JSON or HTTP) inherently invokes severe branch misprediction penalties on modern CPUs. The SIMD Parser utilizes an Architecture-Bound Vector State Machine to process data in 64-byte chunks, providing guaranteed flat-latency extraction.
+`slabflux::io::simd_parser.hpp` provides vectorized delimiter scanning (`structural_synthesis`, `find_delimiter`), hashing (`fast_hash`), and register-local integer parsing (`extract_u64`, `fast_atoi_4`) operating on 64-byte chunks via AVX-512 masks (`_mm512_cmpeq_epi8_mask`) and `slabflux::hw::tzcnt_64`. It runs inside the I/O reception loop (e.g., `tcp_stream_defragmenter`) to slice raw byte streams at L1 cache speed before downstream execution.
 
 ## 2. Hardware Implementation Directives
 - **Structural Masking**: Utilizes `_mm512_cmpeq_epi8_mask` to evaluate delimiters (newlines, commas) over 64 characters simultaneously.
@@ -30,7 +28,6 @@ The SIMD parser runs exclusively within the I/O reception loop (e.g., inside `tc
 ## API & Symbols Reference
 - `struct structural_synthesis`
 - `identify()`
-- `constexpr()`
 - `find_delimiter()`
 - `fast_hash()`
 - `extract_u64()`

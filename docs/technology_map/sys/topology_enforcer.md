@@ -1,13 +1,11 @@
 # SlabFlux SYS: Topology Enforcer ([`slabflux/sys/topology_enforcer.hpp`](../../../include/slabflux/sys/topology_enforcer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** If a thread-pinning call is skipped, misconfigured, or overridden by container/cgroup CPU quotas, the OS scheduler silently migrates real-time worker threads across cores, destroying L1/L2 cache locality and causing cross-socket memory traffic without any immediate error.
-- **What It Is For & Where It Fits:** `topology_enforcer` provides deterministic runtime verification of thread-to-core and NUMA placement. `verify_cpu_affinity(expected_core)` checks `sched_getcpu()` against the expected core and aborts immediately on mismatch, while `verify_numa()` is invoked during runtime startup by `ignition_manifest` (`slabflux/rte/ignition_manifest.hpp`) as a pre-flight topology gate.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`topology_enforcer.hpp` provides runtime CPU core pinning verification to detect and abort on thread-to-core affinity violations.
+If a thread-pinning call is skipped, misconfigured, or overridden by container/cgroup CPU quotas, the OS scheduler silently migrates real-time worker threads across cores, destroying L1/L2 cache locality and causing cross-socket memory traffic without any immediate error.
+
+`topology_enforcer` provides deterministic runtime verification of thread-to-core and NUMA placement. `verify_cpu_affinity(expected_core)` checks `sched_getcpu()` against the expected core and aborts immediately on mismatch, while `verify_numa()` is invoked during runtime startup by `ignition_manifest` (`slabflux/rte/ignition_manifest.hpp`) as a pre-flight topology gate.
 
 ## 2. Data Structures & Memory Layout
 `topology_enforcer` is a stateless class with no member fields.

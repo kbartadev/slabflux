@@ -1,10 +1,10 @@
 # SlabFlux Transport: HPACK Huffman ([`slabflux/transport/hpack_huffman.hpp`](../../../include/slabflux/transport/hpack_huffman.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Decoding RFC 7541 Huffman-encoded HTTP/2 header strings at runtime typically requires either dynamically building a decode tree on startup (heap allocations and initialization latency) or maintaining large hand-written lookup tables in source code.
-- **What It Is For & Where It Fits:** `slabflux::transport::hpack_huffman` generates the 257-symbol RFC 7541 Appendix B code table (`huffman_codes`) and its 513-node binary decode tree (`huffman_tree`) entirely at compile time via `constexpr`, placing an immutable 2052-byte read-only structure in `.rodata`. It is consumed directly by `hpack_decoder::decode_string()` in [`slabflux/transport/hpack.hpp`](../../../include/slabflux/transport/hpack.hpp).
-
 ## 1. Architectural Overview
+Decoding RFC 7541 Huffman-encoded HTTP/2 header strings at runtime typically requires either dynamically building a decode tree on startup (heap allocations and initialization latency) or maintaining large hand-written lookup tables in source code.
+
+`slabflux::transport::hpack_huffman` generates the 257-symbol RFC 7541 Appendix B code table (`huffman_codes`) and its 513-node binary decode tree (`huffman_tree`) entirely at compile time via `constexpr`, placing an immutable 2052-byte read-only structure in `.rodata`. It is consumed directly by `hpack_decoder::decode_string()` in [`slabflux/transport/hpack.hpp`](../../../include/slabflux/transport/hpack.hpp).
+
 - **Namespace**: `slabflux::transport::hpack_huffman`
 - **Role in SlabFlux**: Compile-time static Huffman code table and binary decode tree for HPACK (RFC 7541 Appendix B), consumed by `hpack_decoder::decode_string()`.
 - **Execution & Memory Model**: Zero runtime initialization and zero heap allocation. The 257-entry code table (`huffman_codes`) and the 513-node binary decode tree (`huffman_tree`) are evaluated entirely at compile time via `constexpr`, producing a compact read-only lookup structure in `.rodata` without source-code table bloat.

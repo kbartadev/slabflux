@@ -1,11 +1,9 @@
 # SlabFlux Compute: Axiomatic Vector ([`slabflux/compute/axiomatic_vector.hpp`](../../../include/slabflux/compute/axiomatic_vector.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Raw SIMD intrinsics and unchecked lane masks allow silent state corruption—such as mismatched lane counts, partially initialized vectors, non-zero values in inactive ("vacuum") lanes, or non-contiguous active masks—to propagate undetected through compute pipelines.
-- **What It Is For & Where It Fits:** `slabflux::compute::axiomatic` (`VectorLane<T, N>`, `Validated<T>`, `ErrorLattice`) provides a `constexpr`, zero-allocation algebraic model of SIMD lanes that encodes structural invariants as a prime-factorized error lattice. Use it for compile-time and unit-test verification (`tests/compute/axiomatic_vector_test.cpp`) of lane masking, construction, and addition invariants independent of hardware intrinsics.
-
 ## 1. Architectural Overview
-`slabflux::compute::axiomatic` implements a Gödel-Lattice axiomatic SIMD vector representation that enforces mathematical correctness of lane operations at compile time and runtime via Prime Factorization Posets, without relying on hardware intrinsics.
+Raw SIMD intrinsics and unchecked lane masks allow silent state corruption—such as mismatched lane counts, partially initialized vectors, non-zero values in inactive ("vacuum") lanes, or non-contiguous active masks—to propagate undetected through compute pipelines.
+
+`slabflux::compute::axiomatic` (`VectorLane<T, N>`, `Validated<T>`, `ErrorLattice`) provides a `constexpr`, zero-allocation algebraic model of SIMD lanes that encodes structural invariants as a prime-factorized error lattice. Use it for compile-time and unit-test verification (`tests/compute/axiomatic_vector_test.cpp`) of lane masking, construction, and addition invariants independent of hardware intrinsics.
 
 - **Namespace**: `slabflux::compute::axiomatic` (with sub-namespaces `ErrorLattice` and `tdd_proofs`).
 - **Execution & Memory Model**: Pure `constexpr` value-type containers (`VectorLane<T, N>` and `Validated<T>`) with zero dynamic allocation. All lattice operations, invariant checks, and algebraic lane operations are `constexpr`-evaluable.

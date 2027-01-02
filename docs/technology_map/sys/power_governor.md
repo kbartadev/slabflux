@@ -1,14 +1,9 @@
 # SlabFlux Sys: Power Governor ([`power_governor.hpp`](../../../include/slabflux/sys/power_governor.hpp), [`uncore_lock.hpp`](../../../include/slabflux/sys/uncore_lock.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Modern CPUs transition idle cores into deep C-states (e.g., C6) and power-gate upper AVX-512/AVX2 vector lanes; waking a core from deep sleep or powering up wide SIMD units on the first hot-path burst introduces tens of microseconds of latency and frequency-transition stalls.
-- **What It Is For & Where It Fits:** Prevents deep C-state entry via `/dev/cpu_dma_latency` (`lock_c_states()`) and warms wide SIMD execution units with dummy barriered vector stores (`warm_up_simd()` / `prime_vector_units()`). It is invoked during core and thread initialization by [`core.hpp`](../../../include/slabflux/core.hpp), [`sovereign_core.hpp`](../../../include/slabflux/sovereign_core.hpp), and [`sovereign_thread.hpp`](../../../include/slabflux/sys/sovereign_thread.hpp). Engineers should use it at startup on deterministic worker threads before entering latency-critical loops.
-
 ## 1. Architectural Overview
-Modern CPUs dynamically scale frequencies and transition idle cores into deep C-states to conserve power; waking a core from deep sleep (e.g., C6) can incur tens of microseconds of latency. The `power_governor` class in namespace `slabflux::sys` provides two mechanisms to eliminate these latency spikes:
+Modern CPUs transition idle cores into deep C-states (e.g., C6) and power-gate upper AVX-512/AVX2 vector lanes; waking a core from deep sleep or powering up wide SIMD units on the first hot-path burst introduces tens of microseconds of latency and frequency-transition stalls.
 
-1. **SIMD Execution Unit Priming:** Executes dummy 512-bit (AVX-512) or 256-bit (AVX2) vector stores to warm up upper vector execution lanes and prevent initial frequency-transition stalls on the hot path.
-2. **DMA Latency C-State Locking:** Opens `/dev/cpu_dma_latency` and writes a `0` microsecond latency target, keeping the file descriptor open for the lifetime of the process so the kernel PM QoS subsystem prevents deep C-state transitions.
+Prevents deep C-state entry via `/dev/cpu_dma_latency` (`lock_c_states()`) and warms wide SIMD execution units with dummy barriered vector stores (`warm_up_simd()` / `prime_vector_units()`). It is invoked during core and thread initialization by [`core.hpp`](../../../include/slabflux/core.hpp), [`sovereign_core.hpp`](../../../include/slabflux/sovereign_core.hpp), and [`sovereign_thread.hpp`](../../../include/slabflux/sys/sovereign_thread.hpp). Engineers should use it at startup on deterministic worker threads before entering latency-critical loops.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - `enum class status`:

@@ -1,10 +1,10 @@
 # SlabFlux Net: Raw UDP IPv4 Frame ([`slabflux/net/raw_udp_ipv4_frame.hpp`](../../../include/slabflux/net/raw_udp_ipv4_frame.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Kernel-managed UDP sockets incur syscall and `sk_buff` copy overhead on every datagram, while naive user-space packet parsers that unpack Ethernet, IPv4, and UDP headers field-by-field into temporary structs waste CPU cycles and risk offset mismatches from compiler padding.
-- **What It Is For & Where It Fits:** `raw_udp_ipv4_frame` provides a byte-packed, 42-byte wire-format overlay for Ethernet II + IPv4 (no options) + UDP headers. Components such as `tcp_gateway` and DPDK RX/TX datagram handlers cast raw DMA / `rte_pktmbuf` buffers directly to `raw_udp_ipv4_frame*` for zero-copy header inspection and in-place packet construction. Use it on IPv4 UDP kernel-bypass paths where exact 42-byte wire geometry is required.
-
 ## 1. Architectural Overview
+Kernel-managed UDP sockets incur syscall and `sk_buff` copy overhead on every datagram, while naive user-space packet parsers that unpack Ethernet, IPv4, and UDP headers field-by-field into temporary structs waste CPU cycles and risk offset mismatches from compiler padding.
+
+`raw_udp_ipv4_frame` provides a byte-packed, 42-byte wire-format overlay for Ethernet II + IPv4 (no options) + UDP headers. Components such as `tcp_gateway` and DPDK RX/TX datagram handlers cast raw DMA / `rte_pktmbuf` buffers directly to `raw_udp_ipv4_frame*` for zero-copy header inspection and in-place packet construction.
+
 - **Namespace:** `slabflux::net`
 - **Role in SlabFlux:** Provides a stateless, flat, byte-packed physical memory overlay for a standard Ethernet II / IPv4 / UDP packet header. It enables zero-copy header parsing and construction directly over raw NIC DMA buffers or `rte_mbuf` / `io_uring` frame pointers without intermediate deserialization or heap allocations.
 - **Execution & Concurrency Model:** Pure POD layout type; stateless and thread-safe when read from immutable packet buffers or written to thread-local TX buffers.

@@ -1,8 +1,9 @@
 # SLABFLUX Bridge Technology Map: Index
 
 ## Overview
-- **Why it exists:** Crossing execution boundaries—between kernel-bypass network ingress and compute cores, between deterministic hot paths and non-deterministic background telemetry/auditing, or across OS process boundaries via shared memory—creates risks of lock contention, torn reads, ASLR pointer invalidation, and latency spikes.
-- **How it fits in SlabFlux:** Positioned in the **Pipeline, Routing & Execution** layer (`slabflux::bridge` and `slabflux::io`), it provides wait-free/lock-free SPSC and MPMC data bridges, seqlock-synchronized state slabs, monotonic LSN sequencing pulses, atomic hotpatch pointer swaps, and shared-memory IPC duplex transports.
+Crossing execution boundaries—between kernel-bypass network ingress and compute cores, between deterministic hot paths and non-deterministic background telemetry/auditing, or across OS process boundaries via shared memory—creates risks of lock contention, torn reads, ASLR pointer invalidation, and latency spikes.
+
+Positioned in the **Pipeline, Routing & Execution** layer (`slabflux::bridge` and `slabflux::io`), it provides wait-free/lock-free SPSC and MPMC data bridges, seqlock-synchronized state slabs, monotonic LSN sequencing pulses, atomic hotpatch pointer swaps, and shared-memory IPC duplex transports.
 
 ## 1. Cross-Domain Bridges
 - [Audit Blueprint](./blueprint_audit.md) | [Foundation](./foundation_audit.md) — Architectural blueprint and rationale for monotonic LSN association, non-blocking durable journaling, and deterministic bridge auditability.

@@ -1,13 +1,11 @@
 # SlabFlux Transport: Session Context ([`slabflux/transport/session_context.hpp`](../../../include/slabflux/transport/session_context.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Coupling L4/L5 stream reassembly buffers directly with L7 protocol state produces monolithic session types that cannot be reused across protocols, and placing transport cursors on the same cache line as hot L7 parser state causes false sharing and cache thrashing.
-- **What It Is For & Where It Fits:** `session_context<ProtocolState, BufferCapacity>` is a protocol-agnostic L4/L5 session state container in `slabflux::transport` that pairs a fixed-capacity raw byte `buffer` (default 512 KiB) and read cursors (`accumulated_bytes`, `read_offset`) with an `alignas(64)` compile-time-injected `ProtocolState` black box. It is mutated by stateless stream execution policies (such as `tcp_stream_session`) on a single owning reactor or worker thread without locks or heap allocations. Use it as the per-session memory arena when decoupling transport stream buffering from L7 protocol state.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::transport`
 
-`session_context` is a pure, protocol-agnostic Layer-4/5 transport session state window. It is completely detached from Layer-7 protocol semantics (such as HTTP, FIX, or WebSockets) to enable protocol reuse and horizontal session scaling.
+Coupling L4/L5 stream reassembly buffers directly with L7 protocol state produces monolithic session types that cannot be reused across protocols, and placing transport cursors on the same cache line as hot L7 parser state causes false sharing and cache thrashing.
+
+`session_context<ProtocolState, BufferCapacity>` is a protocol-agnostic L4/L5 session state container in `slabflux::transport` that pairs a fixed-capacity raw byte `buffer` (default 512 KiB) and read cursors (`accumulated_bytes`, `read_offset`) with an `alignas(64)` compile-time-injected `ProtocolState` black box. It is mutated by stateless stream execution policies (such as `tcp_stream_session`) on a single owning reactor or worker thread without locks or heap allocations. Use it as the per-session memory arena when decoupling transport stream buffering from L7 protocol state.
 
 - **Execution & Ownership Model**: `session_context` is a passive, single-session state container mutated by a stateless stream execution policy (such as [`tcp_stream_session`](tcp_stream_session.md)) on the owning reactor or worker thread. It performs no dynamic heap allocations and contains no internal locks or atomic synchronization primitives.
 - **Memory Model**: Embeds a fixed-capacity linear byte arena (`buffer`) alongside cursor metadata and an opaque, compile-time-injected `ProtocolState` black box.

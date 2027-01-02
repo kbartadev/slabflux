@@ -1,7 +1,9 @@
 # SLABFLUX Networking Technology Map: Index
 
-**Why it exists:** The `net` subsystem eliminates kernel network-stack overhead, heap allocations, and unpredictable branching by implementing zero-copy framing, lock-free inter-thread conduits, hardware-validated integrity shields, LSN retransmission, and a user-space TCP/IP/TLS/QUIC stack.
-**How it fits into SlabFlux:** It forms the I/O boundary between physical NICs (via DPDK RSS, `io_uring`, or AF_XDP) and the deterministic compute pipelines, demultiplexing ingress bytes in `O(1)` time, protecting the core from backpressure, and scattering replicated state across peers.
+## Overview
+The `net` subsystem eliminates kernel network-stack overhead, heap allocations, and unpredictable branching by implementing zero-copy framing, lock-free inter-thread conduits, hardware-validated integrity shields, LSN retransmission, and a user-space TCP/IP/TLS/QUIC stack.
+
+It forms the I/O boundary between physical NICs (via DPDK RSS, `io_uring`, or AF_XDP) and the deterministic compute pipelines, demultiplexing ingress bytes in `O(1)` time, protecting the core from backpressure, and scattering replicated state across peers.
 
 ## 1. Core Architecture & Wire Protocols
 - [Network Architecture Docs](./net.md) | [Blueprint](./blueprint_net.md) | [Foundation](./foundation_net.md) — Overview of `slabflux::net`, its zero-allocation hot-path constraints, and key subsystem components.

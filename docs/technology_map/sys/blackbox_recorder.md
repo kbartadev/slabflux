@@ -1,11 +1,9 @@
 # SlabFlux Sys: Blackbox Recorder ([`blackbox_recorder.hpp`](../../../include/slabflux/sys/blackbox_recorder.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Conventional crash logging and diagnostic tracing rely on buffered I/O, heap allocations, or syscalls that perturb hot-path latency, evict active L1 cache lines, and lose recent in-flight events if the process segfaults before flushing user-space buffers.
-- **What It Is For & Where It Fits:** `blackbox_recorder` is a lock-free, fixed-capacity circular flight recorder backed by `mmap`/shared memory and non-temporal stores (`_mm_stream_si64`) so telemetry writes bypass the L1 data cache. In `rte::environment`, `blackbox_recorder_` records cycle telemetry (`record()`) on the compute path and is exported via `compute::divergence_analyzer::export_csv` when `debug_mode_` is enabled or a critical divergence triggers `error_arbiter`. Use it to capture high-frequency, crash-survivable diagnostic history without polluting hot-path caches.
-
 ## 1. Architectural Overview
-The `blackbox_recorder` is a circular flight-data memory system designed to preserve the exact micro-architectural state of the application leading up to a fatal crash, divergence, or panic. It operates entirely without system calls on the hot path, ensuring zero latency degradation during active tracing.
+Conventional crash logging and diagnostic tracing rely on buffered I/O, heap allocations, or syscalls that perturb hot-path latency, evict active L1 cache lines, and lose recent in-flight events if the process segfaults before flushing user-space buffers.
+
+`blackbox_recorder` is a lock-free, fixed-capacity circular flight recorder backed by `mmap`/shared memory and non-temporal stores (`_mm_stream_si64`) so telemetry writes bypass the L1 data cache. In `rte::environment`, `blackbox_recorder_` records cycle telemetry (`record()`) on the compute path and is exported via `compute::divergence_analyzer::export_csv` when `debug_mode_` is enabled or a critical divergence triggers `error_arbiter`.
 
 ## 2. Lock-Free Circular Flight Data
 

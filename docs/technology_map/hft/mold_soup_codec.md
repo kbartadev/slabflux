@@ -1,14 +1,13 @@
 # SlabFlux HFT: MoldUDP64 & SoupBinTCP Codecs ([`slabflux/hft/mold_soup_codec.hpp`](../../../include/slabflux/hft/mold_soup_codec.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Naive exchange protocol parsers allocate `std::vector` or `std::string` buffers per packet, copy payloads out of NIC receive rings, or cast raw wire pointers to packed structs (causing undefined behavior from unaligned access and strict-aliasing violations). On high-rate market data feeds, per-packet heap allocations, copies, and unvalidated length fields introduce tail-latency jitter and out-of-bounds read risks.
-- **What It Is For & Where It Fits:** Provides zero-copy framing codecs for NASDAQ MoldUDP64 multicast market data packets and SoupBinTCP point-to-point session frames. Upstream network/ring receivers pass raw `std::span<const uint8_t>` packet buffers into `decode_moldudp64_header`, `for_each_moldudp64_message`, or `decode_soupbintcp`, which yield non-owning `std::span<const uint8_t>` payload slices to downstream feed handlers (and `encode_soupbintcp` frames outbound session payloads) using `core::endian` helpers. Use this component whenever decoding or framing NASDAQ-style MoldUDP64 or SoupBinTCP wire traffic on the hot path.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-`mold_soup_codec.hpp` implements zero-copy framing codecs for NASDAQ MoldUDP64 (multicast market data transport) and SoupBinTCP (point-to-point TCP session transport). All multi-byte lengths and sequence numbers are big-endian, converted via `core::endian` using `std::memcpy`-safe helpers.
+Naive exchange protocol parsers allocate `std::vector` or `std::string` buffers per packet, copy payloads out of NIC receive rings, or cast raw wire pointers to packed structs (causing undefined behavior from unaligned access and strict-aliasing violations). On high-rate market data feeds, per-packet heap allocations, copies, and unvalidated length fields introduce tail-latency jitter and out-of-bounds read risks.
+
+`mold_soup_codec.hpp` provides zero-copy framing codecs for NASDAQ MoldUDP64 multicast market data packets and SoupBinTCP point-to-point session frames. Upstream network/ring receivers pass raw `std::span<const uint8_t>` packet buffers into `decode_moldudp64_header`, `for_each_moldudp64_message`, or `decode_soupbintcp`, which yield non-owning `std::span<const uint8_t>` payload slices to downstream feed handlers (and `encode_soupbintcp` frames outbound session payloads) using `core::endian` helpers.
+
+- **Execution & Concurrency Contract:** Stateless, thread-safe, `noexcept`, zero heap allocation; all length fields are explicitly bounds-checked against input/output `std::span` extents before slicing or copying.
 
 ## 2. Data Structures & Wire Layouts
 

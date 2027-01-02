@@ -1,11 +1,9 @@
 # SlabFlux Compute: Execution Kernels ([`kernels.hpp`](../../../include/slabflux/compute/kernels.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Chaining separate compute functions or virtual operators forces intermediate vector results to spill to L1/stack memory between stages and prevents the compiler from flattening multi-step math into a single register-resident instruction stream.
-- **What It Is For & Where It Fits:** `slabflux::compute::kernels` defines `SLAB_FORCE_INLINE` compute functors (`fused_exponential_decay`, `rectified_linear_unit`) and the compile-time `execution_graph<Ops...>` fold composer, dispatching across AVX-512 (`sizeof(VecT) == 64`), AVX2 (`sizeof(VecT) == 32`), and scalar `float`. It is consumed by `vector_lane_engine` (`vector_lane_engine.hpp`) to fuse multi-stage math pipelines in registers.
-
 ## 1. Architectural Overview
-`slabflux::compute::kernels` houses metaprogrammed mathematical primitives and compile-time graph composition for the `vector_lane_engine`. It enables the C++ compiler to fuse multi-step calculations (such as ReLU and exponential decay) into a singular, flattened CPU instruction stream without intermediate memory stores.
+Chaining separate compute functions or virtual operators forces intermediate vector results to spill to L1/stack memory between stages and prevents the compiler from flattening multi-step math into a single register-resident instruction stream.
+
+`slabflux::compute::kernels` defines `SLAB_FORCE_INLINE` compute functors (`fused_exponential_decay`, `rectified_linear_unit`) and the compile-time `execution_graph<Ops...>` fold composer, dispatching across AVX-512 (`sizeof(VecT) == 64`), AVX2 (`sizeof(VecT) == 32`), and scalar `float`. It is consumed by `vector_lane_engine` (`vector_lane_engine.hpp`) to fuse multi-stage math pipelines in registers.
 
 - **Namespace**: `slabflux::compute::kernels`
 - **Execution & Memory Model**: Pure register-resident arithmetic (`SLAB_FORCE_INLINE`). Operations are parameterized by vector width `VecT` (`sizeof(VecT) == 64` for AVX-512 `__m512`, `sizeof(VecT) == 32` for AVX2 `__m256`, or scalar `float` fallback), keeping intermediate results in vector/GPR registers across composed graph nodes.

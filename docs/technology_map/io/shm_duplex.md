@@ -1,10 +1,10 @@
 # SlabFlux I/O: SHM Duplex ([`slabflux/io/shm_duplex.hpp`](../../../include/slabflux/io/shm_duplex.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Inter-process communication over loopback sockets or kernel pipes incurs system-call overhead, kernel network-stack traversals, and extra buffer copies. At the same time, naive shared-memory queues degrade under lock contention, false sharing on adjacent head/tail atomics, and per-frame `is_primary_` role branching.
-- **What It Is For & Where It Fits:** `slabflux::io::shm_duplex` provides a bidirectional, lock-free POSIX shared-memory transport between a `primary` and a `secondary` process (used, for example, by `slabflux::reactor`). It pairs `/<prefix>_ctrl` and `/<prefix>_data` shared-memory segments to exchange `transport::raw_tcp_frame` payloads between an `OutboundConduit` (with `PoolType` reclamation) and an `InboundConduit`, using hoisted role pointers, cache-line-isolated shadow cursors, and AVX-512 copies. Use it when two SlabFlux processes on the same host require low-latency, two-way frame exchange without kernel network-stack overhead.
-
 ## 1. Architectural Overview
+Inter-process communication over loopback sockets or kernel pipes incurs system-call overhead, kernel network-stack traversals, and extra buffer copies. At the same time, naive shared-memory queues degrade under lock contention, false sharing on adjacent head/tail atomics, and per-frame `is_primary_` role branching.
+
+`slabflux::io::shm_duplex` provides a bidirectional, lock-free POSIX shared-memory transport between a `primary` and a `secondary` process (used, for example, by `slabflux::reactor`). It pairs `/<prefix>_ctrl` and `/<prefix>_data` shared-memory segments to exchange `transport::raw_tcp_frame` payloads between an `OutboundConduit` (with `PoolType` reclamation) and an `InboundConduit`, using hoisted role pointers, cache-line-isolated shadow cursors, and AVX-512 copies.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `shm_duplex` provides a bidirectional, lock-free POSIX shared memory transport between a `primary` and a `secondary` process. It pairs two separate shared memory objects (`/<prefix>_ctrl` and `/<prefix>_data`) to carry `transport::raw_tcp_frame` payloads in both directions without kernel network stack overhead.
 - **Execution & Memory Model**: Uses `shm_open`, `ftruncate`, and `mmap` (`MAP_SHARED`) to map a page-aligned `shm_control_block` and `shm_data_matrix`. Local shadow cursors and hoisted atomic/slot pointers eliminate `is_primary_` branching on the hot path.

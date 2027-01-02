@@ -15,7 +15,6 @@ General-purpose allocators (`malloc`/`new`) and multi-producer memory pools rely
 - `release_to_ring()`
 - `deleter_fn()`
 - `release()`
-- `constexpr()`
 - `release_batch()`
 - `make_batch()`
 - `make_raw()`

@@ -1,13 +1,11 @@
 # SlabFlux Transport: HTTP Frame ([`slabflux/transport/http_frame.hpp`](../../../include/slabflux/transport/http_frame.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Conventional HTTP request structs copy method, URI, headers, and body into owning `std::string` or associative map containers, introducing heap allocations, pointer chasing, and cache-line splits when requests cross from transport parsing to domain handlers.
-- **What It Is For & Where It Fits:** `http_frame.hpp` defines the zero-copy, cache-line-aligned (`alignas(64)`) `http_frame` contract, `alignas(16)` `http_header`, and incremental `parser_state` enum in `slabflux::transport`, representing all parsed tokens as non-owning `std::string_view` slices with compile-time DoS bounds (`MAX_BODY_SIZE`, `MAX_HEADERS`, `MAX_METHOD_SIZE`, `MAX_URI_SIZE`, `MAX_HEADER_FIELD_SIZE`). It acts as the shared data contract between incremental HTTP parsers (such as `baremetal_parser` or `http2_parser`) and downstream application handlers. Use it whenever an incremental, zero-allocation HTTP request representation is required across parsing boundaries.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::transport`
 
-`http_frame.hpp` defines the zero-copy, cache-line-aligned HTTP request frame contract (`http_frame`) and its resumable parser state machine (`parser_state`). All parsed request tokens (`method`, `uri`, `version`, header keys/values, and `body`) are represented as non-owning `std::string_view` slices, enabling zero-allocation promotion from transport parsing to domain logic.
+Conventional HTTP request structs copy method, URI, headers, and body into owning `std::string` or associative map containers, introducing heap allocations, pointer chasing, and cache-line splits when requests cross from transport parsing to domain handlers.
+
+`http_frame.hpp` defines the zero-copy, cache-line-aligned (`alignas(64)`) `http_frame` contract, `alignas(16)` `http_header`, and incremental `parser_state` enum in `slabflux::transport`, representing all parsed tokens as non-owning `std::string_view` slices with compile-time DoS bounds (`MAX_BODY_SIZE`, `MAX_HEADERS`, `MAX_METHOD_SIZE`, `MAX_URI_SIZE`, `MAX_HEADER_FIELD_SIZE`). It acts as the shared data contract between incremental HTTP parsers (such as `baremetal_parser` or `http2_parser`) and downstream application handlers.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

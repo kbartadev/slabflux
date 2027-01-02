@@ -1,9 +1,8 @@
 # SLABFLUX OS Platform Technology Map: Index
 
-## Why This Subsystem Exists
+## Overview
 Low-latency nodes require direct access to virtual memory mapping, physical page locking, non-blocking sockets, thread synchronization, and hardware-accelerated ingress/egress primitives without scattering platform-specific `#ifdef` logic or heavy kernel abstractions throughout core business logic. The Platform subsystem provides a thin, zero-overhead abstraction over OS syscalls and bare-metal hardware interfaces.
 
-## How It Fits Into SlabFlux
 The Platform subsystem forms the bare-metal substrate beneath the Runtime, RTE, and Networking layers. It normalizes POSIX/Linux and Windows OS primitives (`slabflux::os`), accelerates raw ingress boundary framing (`external_bridge`), supports Intel TSX speculative execution (`speculative_consensus`), and exposes direct-to-NIC MMIO broadcast (`fabric`).
 
 ## 1. Baremetal Substrate

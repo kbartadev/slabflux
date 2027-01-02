@@ -2,12 +2,10 @@
 
 **Header:** [`include/slabflux/transport/wire_protocol.hpp`](../../../include/slabflux/transport/wire_protocol.hpp)
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Ad-hoc serialization, dynamically allocated buffers, or unpacked C++ structs introduce heap allocations, protocol parsing overhead, compiler-inserted padding mismatches across wire boundaries, and false sharing when envelopes are queued in concurrent ring buffers.
-- **What It Is For & Where It Fits:** `slabflux::transport` (`wire_header`, `raw_tcp_frame`, `egress_header`, `raw_egress_packet`) defines the fixed-size, trivially copyable, cache-line-aligned (`alignas(64)`) binary framing layouts sized to standard 1460-byte Ethernet/TCP MSS payloads. Upstream `io_uring` / DPDK ingress stages emit `raw_tcp_frame` envelopes into internal SlabFlux pipelines, and downstream egress stages consume `raw_egress_packet` envelopes for zero-copy network transmission.
-
 ## 1. Architectural Overview
-`slabflux::transport` defines the binary wire framing headers and fixed-size transport envelopes used at the ingress and egress boundaries of the SlabFlux engine.
+Ad-hoc serialization, dynamically allocated buffers, or unpacked C++ structs introduce heap allocations, protocol parsing overhead, compiler-inserted padding mismatches across wire boundaries, and false sharing when envelopes are queued in concurrent ring buffers.
+
+`slabflux::transport` (`wire_header`, `raw_tcp_frame`, `egress_header`, `raw_egress_packet`) defines the fixed-size, trivially copyable, cache-line-aligned (`alignas(64)`) binary framing layouts sized to standard 1460-byte Ethernet/TCP MSS payloads. Upstream `io_uring` / DPDK ingress stages emit `raw_tcp_frame` envelopes into internal SlabFlux pipelines, and downstream egress stages consume `raw_egress_packet` envelopes for zero-copy network transmission.
 
 - **Execution & Memory Model:** Pure passive Plain Old Data (POD) / trivially copyable structs with no dynamic allocation, no virtual dispatch, and no synchronization primitives. Inbound and outbound envelopes (`raw_tcp_frame`, `raw_egress_packet`) are cache-line aligned (`alignas(64)`) and sized to carry standard 1460-byte Ethernet/TCP MSS payloads.
 - **Role in SlabFlux:** Provides the canonical binary layout exchanged between `io_uring` / DPDK transport stages and internal SlabFlux pipelines.

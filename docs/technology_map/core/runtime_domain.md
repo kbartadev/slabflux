@@ -1,13 +1,9 @@
 # SlabFlux Core: Runtime Domain ([`runtime_domain.hpp`](../../../include/slabflux/core/runtime_domain.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Allocating heterogeneous event objects on the general-purpose heap causes memory fragmentation, allocator lock contention, and poor cache locality. Conversely, looking up per-type object pools at runtime via hash maps or `std::type_index` introduces pointer chasing, hashing overhead, and branch mispredictions on the hot path.
-- **What It Is For & Where It Fits:** `slabflux::core::runtime_domain_base<Capacity, Events...>` (and its 1024-slot alias `runtime_domain<Events...>`) in Layer 9 groups one homogeneous `slabflux::core::pool<Event, Capacity>` per event type inside a `std::tuple`. Lookups in `make<Event>`, `get_pool<Event>`, and `release<Event>` resolve at compile time via `std::get` with zero runtime branching. Engineers use it to manage the lifecycle of a fixed set of event types with strict type isolation and predictable pool-backed allocation.
-
 ## 1. Architectural Overview
-`slabflux::core::runtime_domain_base<Capacity, Events...>` (Layer 9: Runtime Domain & Routing) is a strictly typed, compile-time container that groups homogeneous object pools (`slabflux::core::pool<Event, Capacity>`) for a fixed set of event types `Events...`.
+Allocating heterogeneous event objects on the general-purpose heap causes memory fragmentation, allocator lock contention, and poor cache locality. Conversely, looking up per-type object pools at runtime via hash maps or `std::type_index` introduces pointer chasing, hashing overhead, and branch mispredictions on the hot path.
 
-By segregating each event type into its own pre-allocated `pool`, `runtime_domain_base` eliminates heterogeneous heap fragmentation, preserves spatial locality per event type, and resolves pool lookups at compile time via `std::get<pool<Event, Capacity>>(pools_)` with zero runtime branching.
+`slabflux::core::runtime_domain_base<Capacity, Events...>` (and its 1024-slot alias `runtime_domain<Events...>`) in Layer 9 groups one homogeneous `slabflux::core::pool<Event, Capacity>` per event type inside a `std::tuple`. Lookups in `make<Event>`, `get_pool<Event>`, and `release<Event>` resolve at compile time via `std::get` with zero runtime branching.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ```cpp

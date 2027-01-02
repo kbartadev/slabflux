@@ -1,13 +1,9 @@
 # SlabFlux Net: Raw ARP Frame ([`slabflux/net/raw_arp_frame.hpp`](../../../include/slabflux/net/raw_arp_frame.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** When bypassing the OS kernel network stack, user-space packet engines cannot rely on the kernel to answer Address Resolution Protocol (ARP) requests or construct Ethernet headers. Parsing or serializing ARP packets by hand with byte-offset arithmetic (`buf + 14`, `buf + 28`) is error-prone, while unpacked C++ structs introduce compiler alignment padding that mismatches wire offsets and causes cache-line straddling across consecutive frame slots.
-- **What It Is For & Where It Fits:** `raw_arp_frame` provides a packed, 64-byte cache-line-aligned overlay for an Ethernet II + IPv4 ARP packet (`42` wire bytes plus `22` bytes of trailing padding). Upstream DPDK / raw NIC RX and TX handlers cast `rte_pktmbuf` data pointers directly to `raw_arp_frame*` to inspect inbound ARP requests or synthesize ARP replies in place without copying or heap allocation. Use it whenever user-space L2/L3 code needs zero-copy ARP frame parsing or construction.
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+When bypassing the OS kernel network stack, user-space packet engines cannot rely on the kernel to answer Address Resolution Protocol (ARP) requests or construct Ethernet headers. Parsing or serializing ARP packets by hand with byte-offset arithmetic (`buf + 14`, `buf + 28`) is error-prone, while unpacked C++ structs introduce compiler alignment padding that mismatches wire offsets and causes cache-line straddling across consecutive frame slots.
 
-`raw_arp_frame` defines a hardware-aligned, packed physical memory layout for a Layer 2 Ethernet + Address Resolution Protocol (ARP) frame for IPv4 over Ethernet. It tiles the 14-byte Ethernet II header and 28-byte ARP payload with 22 bytes of trailing padding to exactly one 64-byte L1 cache line.
+`raw_arp_frame` provides a packed, 64-byte cache-line-aligned overlay for an Ethernet II + IPv4 ARP packet (`42` wire bytes plus `22` bytes of trailing padding). Upstream DPDK / raw NIC RX and TX handlers cast `rte_pktmbuf` data pointers directly to `raw_arp_frame*` to inspect inbound ARP requests or synthesize ARP replies in place without copying or heap allocation.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

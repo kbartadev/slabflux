@@ -1,11 +1,9 @@
 # SlabFlux Test: Physical Layout Audit ([`physical_layout_test.cpp`](../../../tests/core/physical_layout_test.cpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Multi-threaded low-latency engines suffer severe throughput degradation from false sharing when adjacent hot fields share an L1 cache line, and compiler flags or struct changes can silently break alignment, padding, or ABI assumptions without an automated verification gate.
-- **What It Is For & Where It Fits:** `PhysicalLayoutTest` ([`tests/core/physical_layout_test.cpp`](../../../tests/core/physical_layout_test.cpp)) audits the physical memory invariants defined in [`slabflux/core/physical_layout.hpp`](../../../include/slabflux/core/physical_layout.hpp)—specifically `CACHE_LINE_SIZE == 64`, `padded_wrapper<T>` 64-byte alignment and size padding, and `numa_allocator` allocation/deallocation sanity. It acts as a regression gate in the test suite for `slabflux::core` memory layout guarantees.
-
 ## 1. Architectural Overview
-Because SlabFlux relies on hardware cache-line boundaries to eliminate false sharing and stabilize ABI layout across compiler flags, the physical layout audit verifies that the compiler enforces the alignment and padding invariants defined in [`slabflux/core/physical_layout.hpp`](../../../include/slabflux/core/physical_layout.hpp).
+Multi-threaded low-latency engines suffer severe throughput degradation from false sharing when adjacent hot fields share an L1 cache line, and compiler flags or struct changes can silently break alignment, padding, or ABI assumptions without an automated verification gate.
+
+`PhysicalLayoutTest` ([`tests/core/physical_layout_test.cpp`](../../../tests/core/physical_layout_test.cpp)) audits the physical memory invariants defined in [`slabflux/core/physical_layout.hpp`](../../../include/slabflux/core/physical_layout.hpp)—specifically `CACHE_LINE_SIZE == 64`, `padded_wrapper<T>` 64-byte alignment and size padding, and `numa_allocator` allocation/deallocation sanity. It acts as a regression gate in the test suite for `slabflux::core` memory layout guarantees.
 
 ## 2. Data Structures & Memory Layout
 - **`CACHE_LINE_SIZE`**: `constexpr std::size_t CACHE_LINE_SIZE = 64;` — hardcoded L1 cache-line size in `slabflux::core`.

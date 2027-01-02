@@ -1,13 +1,9 @@
 # SlabFlux Transport: Zero-Allocation HTTP Producer ([`http_producer.hpp`](../../../include/slabflux/transport/http_producer.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard C++ HTTP response and request serialization (`std::ostringstream`, `std::string` concatenation, `sprintf`, or multiple buffered `write()` calls) triggers non-deterministic heap allocations, allocator lock contention, locale formatting overhead, and extra user-to-kernel copies.
-- **What It Is For & Where It Fits:** `http_producer.hpp` provides zero-allocation, in-place HTTP serialization (`http_producer` for HTTP/1.1 and `http2_producer` for HTTP/2 frames/HPACK primitives) in `slabflux::transport`, writing directly into caller-owned, cache-aligned physical or DMA buffers (such as NIC DMA rings or `io_uring` submission slots) using `std::memcpy`, `std::to_chars`, and branch-predicted bounds checks. It sits on the outbound L7 egress path between application handlers and NIC/ring submission. Use it whenever constructing outbound HTTP payloads directly inside pre-allocated transport slots.
-
 ## 1. Architectural Overview
-In ultra-low-latency environments, serializing outbound data is often as critical a bottleneck as parsing inbound data. Standard C++ paradigms for HTTP generation rely heavily on `std::ostringstream`, `std::string` concatenation, or multiple buffered `write()` syscalls. These patterns inherently trigger non-deterministic heap allocations, lock contention in the kernel's memory manager, and severe memory fragmentation.
+Standard C++ HTTP response and request serialization (`std::ostringstream`, `std::string` concatenation, `sprintf`, or multiple buffered `write()` calls) triggers non-deterministic heap allocations, allocator lock contention, locale formatting overhead, and extra user-to-kernel copies.
 
-The `http_producer` abandons dynamic formatting entirely. It is a strictly **Zero-Allocation, In-Place Serializer** designed to construct HTTP/1.1 payloads directly onto physical, cache-aligned memory boundaries (such as NIC DMA rings or `io_uring` submission buffers).
+`http_producer.hpp` provides zero-allocation, in-place HTTP serialization (`http_producer` for HTTP/1.1 and `http2_producer` for HTTP/2 frames/HPACK primitives) in `slabflux::transport`, writing directly into caller-owned, cache-aligned physical or DMA buffers (such as NIC DMA rings or `io_uring` submission slots) using `std::memcpy`, `std::to_chars`, and branch-predicted bounds checks. It sits on the outbound L7 egress path between application handlers and NIC/ring submission.
 
 ## 2. Zero-Copy Memory Boundaries
 The producer does not own memory; it is temporarily bound to a raw `char*` buffer and a fixed capacity.

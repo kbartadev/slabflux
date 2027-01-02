@@ -1,10 +1,10 @@
 # SlabFlux Net: Server Ingress ([`slabflux/net/server_ingress.hpp`](../../../include/slabflux/net/server_ingress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard POSIX `recv()`/`epoll_wait()` ingress loops incur per-call syscall overhead, kernel scheduling jitter, and fragmented timestamping or sequence assignment across layers. Conditional hardware-health checks on the hot path can also introduce branch misprediction penalties.
-- **What It Is For & Where It Fits:** Serves as the bare-metal `io_uring` ingress gate for inbound `wire_frame_lsn<char>` frames. It evaluates `sys::mce_listener` health branchlessly via a 2-entry dispatch table (`aphasic_horizon_`), reaps CQEs without blocking (optionally with `IORING_SETUP_SQPOLL`), stamps valid frames with a monotonic `core::sequence_generator` LSN and `__rdtsc()` ingress timestamp, and forwards them to an upstream `Bridge` via `bridge.on_raw_frame`.
-
 ## 1. Architectural Overview
+Standard POSIX `recv()`/`epoll_wait()` ingress loops incur per-call syscall overhead, kernel scheduling jitter, and fragmented timestamping or sequence assignment across layers. Conditional hardware-health checks on the hot path can also introduce branch misprediction penalties.
+
+`server_ingress.hpp` serves as the bare-metal `io_uring` ingress gate for inbound `wire_frame_lsn<char>` frames. It evaluates `sys::mce_listener` health branchlessly via a 2-entry dispatch table (`aphasic_horizon_`), reaps CQEs without blocking (optionally with `IORING_SETUP_SQPOLL`), stamps valid frames with a monotonic `core::sequence_generator` LSN and `__rdtsc()` ingress timestamp, and forwards them to an upstream `Bridge` via `bridge.on_raw_frame`.
+
 - **Namespace:** `slabflux::net`
 - **Role in SlabFlux:** Bare-metal Shared Memory (SHM) ingress engine consolidating `io_uring` completion queue reaping with authoritative Logical Sequence Number (LSN) assignment and hardware TSC timestamping (`__rdtsc()`). Acts as the deterministic entry gate for inbound `wire_frame_lsn<char>` frames before forwarding them to an upstream `Bridge`.
 - **Execution & Concurrency Model:** Single-issuer, non-blocking event-loop polling (`poll_clients`). Avoids blocking syscalls on the hot path by checking `io_uring_cq_ready(&ring)` before reaping CQEs, optionally offloading submission polling to a pinned kernel `SQPOLL` thread.

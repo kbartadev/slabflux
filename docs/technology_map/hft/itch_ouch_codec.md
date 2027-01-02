@@ -1,13 +1,13 @@
 # SlabFlux HFT: ITCH 5.0 & OUCH 4.2 Codec ([`slabflux/hft/itch_ouch_codec.hpp`](../../../include/slabflux/hft/itch_ouch_codec.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Decoding binary exchange feeds and encoding order messages via heap-allocated message objects, unaligned pointer casts (which risk undefined behavior or hardware traps), or per-field serialization buffers introduces latency jitter and safety hazards on market-data and order-entry hot paths.
-- **What It Is For & Where It Fits:** `itch_ouch_codec.hpp` provides zero-copy, bounds-checked NASDAQ ITCH 5.0 decoding (`decode_itch`) and zero-allocation NASDAQ OUCH 4.2 encoding (`encode_ouch_enter`, `encode_ouch_cancel`) in `slabflux::hft`, using `std::memcpy` and `slabflux::core::endian` helpers for safe big-endian conversion. Upstream market-data framing (such as `mold_soup_codec.hpp`) feeds raw spans into `decode_itch` to produce `itch_event` structs for `limit_order_book`, while outbound execution logic serializes `ouch_enter_order` or cancel requests into caller-owned `std::span<uint8_t>` buffers. Use it for NASDAQ ITCH 5.0 market-data parsing and OUCH 4.2 order submission.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::hft`
 
-`itch_ouch_codec.hpp` provides zero-copy, bounds-checked decoding for NASDAQ ITCH 5.0 market data messages and zero-allocation encoding for NASDAQ OUCH 4.2 order entry messages. All multi-byte integer fields use big-endian wire order converted via `core::endian`.
+Decoding binary exchange feeds and encoding order messages via heap-allocated message objects, unaligned pointer casts (which risk undefined behavior or hardware traps), or per-field serialization buffers introduces latency jitter and safety hazards on market-data and order-entry hot paths.
+
+`itch_ouch_codec.hpp` provides zero-copy, bounds-checked NASDAQ ITCH 5.0 decoding (`decode_itch`) and zero-allocation NASDAQ OUCH 4.2 encoding (`encode_ouch_enter`, `encode_ouch_cancel`) in `slabflux::hft`, using `std::memcpy` and `slabflux::core::endian` helpers for safe big-endian conversion. Upstream market-data framing (such as `mold_soup_codec.hpp`) feeds raw spans into `decode_itch` to produce `itch_event` structs for `limit_order_book`, while outbound execution logic serializes `ouch_enter_order` or cancel requests into caller-owned `std::span<uint8_t>` buffers.
+
+- **Execution & Concurrency Contract:** Stateless, thread-safe, `noexcept`, zero heap allocation, $O(1)$ fixed-offset bounds-checked framing.
 
 ## 2. Data Structures & Wire Layouts
 

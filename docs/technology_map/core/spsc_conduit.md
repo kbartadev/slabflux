@@ -28,7 +28,6 @@ The conduit capacity must be explicitly defined as a power of two at compile tim
 - `on_raw_frame()`
 - `attach_fault_reporter()`
 - `on_conduit_full_drop()`
-- `constexpr()`
 - `try_pop()`
 - `peek()`
 - `pop()`

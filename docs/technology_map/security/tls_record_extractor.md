@@ -1,13 +1,11 @@
 # SlabFlux Security: TLS Record Extractor ([`slabflux/security/tls_record_extractor.hpp`](../../../include/slabflux/security/tls_record_extractor.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Naive TLS record parsers allocate temporary buffers, copy ciphertext out of the TCP reassembly window, or use stateful stream abstractions that add heap churn and cache pollution on every incoming record.
-- **What It Is For & Where It Fits:** `tls_record_extractor.hpp` provides a stateless, zero-copy TLS 1.3 record framer (`tls_record_extractor::parse`) that validates the 5-byte TLS record header, enforces the RFC 8446 maximum record size (`16384 + 256` bytes), and populates a `tls_record_event` whose `ciphertext` `std::string_view` aliases the caller's reassembly window. It is invoked by `tls_record_layer::on()` to slice raw TCP byte-stream windows into discrete records for decryption or handshake processing.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`tls_record_extractor.hpp` implements a zero-copy parser that frames TLS 1.3 records from raw TCP byte-stream windows.
+Naive TLS record parsers allocate temporary buffers, copy ciphertext out of the TCP reassembly window, or use stateful stream abstractions that add heap churn and cache pollution on every incoming record.
+
+`tls_record_extractor.hpp` provides a stateless, zero-copy TLS 1.3 record framer (`tls_record_extractor::parse`) that validates the 5-byte TLS record header, enforces the RFC 8446 maximum record size (`16384 + 256` bytes), and populates a `tls_record_event` whose `ciphertext` `std::string_view` aliases the caller's reassembly window. It is invoked by `tls_record_layer::on()` to slice raw TCP byte-stream windows into discrete records for decryption or handshake processing.
 
 - **Role in SlabFlux**: Invoked by `tls_record_layer::on()` to extract individual TLS record headers and ciphertext slices from the per-session TCP reassembly buffer.
 - **Execution & Memory Model**: Zero-allocation; populates a `tls_record_event` whose `ciphertext` `std::string_view` points directly into the caller's `window` buffer.

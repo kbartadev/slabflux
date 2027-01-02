@@ -1,13 +1,11 @@
 # SlabFlux Transport: TCP Stream Fragmenter ([`slabflux/transport/tcp_stream_fragmenter.hpp`](../../../include/slabflux/transport/tcp_stream_fragmenter.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** User-space and fixed-slot packet transports cannot rely on kernel TCP segmentation for large L7 payloads, and naive per-packet allocation/pushing risks both ring-push overhead and pool-exhaustion deadlocks if locally batched packets are not flushed before waiting for pool capacity.
-- **What It Is For & Where It Fits:** `tcp_stream_fragmenter<ConduitType, PoolType>` is a zero-allocation outbound L7-to-L4 fragmentation policy in `slabflux::transport` that slices arbitrary `std::string_view` payloads into 1460-byte MTU `raw_egress_packet` envelopes from `PoolType::make_raw()`, packs `core::tagged_pointer` tokens into a cache-aligned 16-entry batch, and flushes them to `ConduitType` (via `push_batch` or `try_push`), flushing partial batches before spinning on pool exhaustion. It sits between L7 payload producers and the outbound L4 `raw_egress_packet` conduit. Use it when transmitting payloads larger than a single 1460-byte packet slot.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::transport`
 
-`tcp_stream_fragmenter` is a zero-allocation outbound L7 stream fragmentation policy. It slices arbitrary-length `std::string_view` application payloads into MTU-sized (1460-byte) `raw_egress_packet` envelopes allocated from a `PoolType`, packs them into `core::tagged_pointer` tokens, and flushes them in vectorized batches of up to 16 packets into an outbound `ConduitType` ring buffer.
+User-space and fixed-slot packet transports cannot rely on kernel TCP segmentation for large L7 payloads, and naive per-packet allocation/pushing risks both ring-push overhead and pool-exhaustion deadlocks if locally batched packets are not flushed before waiting for pool capacity.
+
+`tcp_stream_fragmenter<ConduitType, PoolType>` is a zero-allocation outbound L7-to-L4 fragmentation policy in `slabflux::transport` that slices arbitrary `std::string_view` payloads into 1460-byte MTU `raw_egress_packet` envelopes from `PoolType::make_raw()`, packs `core::tagged_pointer` tokens into a cache-aligned 16-entry batch, and flushes them to `ConduitType` (via `push_batch` or `try_push`), flushing partial batches before spinning on pool exhaustion. It sits between L7 payload producers and the outbound L4 `raw_egress_packet` conduit.
 
 ## 2. Data Structures & Template Parameters
 

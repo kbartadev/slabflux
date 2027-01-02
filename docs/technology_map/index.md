@@ -1,7 +1,7 @@
 # SLABFLUX Architecture: Master Technology Index
 
-## What SlabFlux Is & Why It Exists
-SlabFlux is a deterministic, zero-allocation C++20 ultra-low-latency execution engine designed for environments where tail latency, OS scheduling jitter, heap fragmentation, and lock contention are unacceptable (e.g., high-frequency trading gateways, real-time telemetry, and deterministic state-machine replication).
+## Overview
+SlabFlux is a deterministic, zero-allocation C++20 low-latency execution engine designed for environments where tail latency, OS scheduling jitter, heap fragmentation, and lock contention are unacceptable (high-frequency trading gateways, real-time telemetry, and deterministic state-machine replication).
 
 Instead of relying on dynamic memory allocation, mutexes, virtual dispatch, or standard kernel network stacks on the hot path, SlabFlux pre-allocates page-locked / NUMA-pinned memory (`core`, `sys`), communicates exclusively through cache-line-aligned lock-free/wait-free conduits (`core`, `bridge`), ingests and egresses frames via kernel-bypass I/O (`io`, `net`, `transport`), and enforces structural and temporal invariants at compile time and runtime (`pipeline`, `rte`, `security`, `mgmt`).
 

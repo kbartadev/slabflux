@@ -1,16 +1,9 @@
 # SlabFlux Sys: GPU Accelerator ([`gpu_accelerator.hpp`](../../../include/slabflux/sys/gpu_accelerator.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Executing large-capacity tensor or state-vector updates synchronously on the deterministic CPU core stalls the hot-path event loop and pollutes L1/L2/L3 caches, breaking sub-microsecond latency budgets for incoming events. At the same time, coupling engine code directly to CUDA runtime calls breaks compilation on CPU-only build targets.
-- **What It Is For & Where It Fits:** `gpu_accelerator` provides the asynchronous offload boundary between the CPU hot path (specifically `deterministic_ai_core`) and GPU device execution (`pointwise_update_kernel`). When built with CUDA enabled, `dispatch_pointwise_update` launches the kernel non-blockingly on a `cudaStream_t` over zero-copy pinned or unified memory; on non-CUDA builds, it compiles to a `noexcept` no-op stub. Engineers should route bulk pointwise state updates through `gpu_accelerator::dispatch_pointwise_update` when tensor capacity exceeds what should run inline on the CPU core.
-
 ## 1. Architectural Overview
-Namespaces: `slabflux::sys`, `slabflux::sys::device` (when CUDA is enabled)
+Executing large-capacity tensor or state-vector updates synchronously on the deterministic CPU core stalls the hot-path event loop and pollutes L1/L2/L3 caches, breaking sub-microsecond latency budgets for incoming events. At the same time, coupling engine code directly to CUDA runtime calls breaks compilation on CPU-only build targets.
 
-`gpu_accelerator` provides a unified boundary for tiering large tensor operations off the deterministic CPU mesh and onto asynchronous, heterogeneous hardware (CUDA, with architectural hooks for HIP/ROCm and Vulkan/SYCL backends).
-
-When compiled with `__CUDACC__` or `SLABFLUX_ENABLE_CUDA`, `dispatch_pointwise_update` launches a non-blocking CUDA kernel (`pointwise_update_kernel`) on an optional `cudaStream_t`, allowing the CPU hot-path event loop to return immediately. On non-CUDA builds, `dispatch_pointwise_update` compiles to a no-op `noexcept` stub.
+`gpu_accelerator` provides the asynchronous offload boundary between the CPU hot path (specifically `deterministic_ai_core`) and GPU device execution (`pointwise_update_kernel`). When built with CUDA enabled, `dispatch_pointwise_update` launches the kernel non-blockingly on a `cudaStream_t` over zero-copy pinned or unified memory; on non-CUDA builds, it compiles to a `noexcept` no-op stub. Engineers should route bulk pointwise state updates through `gpu_accelerator::dispatch_pointwise_update` when tensor capacity exceeds what should run inline on the CPU core.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ### `class alignas(64) gpu_accelerator`

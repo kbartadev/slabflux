@@ -1,13 +1,11 @@
 # SlabFlux SYS: Thermal Soak ([`slabflux/sys/thermal_soak.hpp`](../../../include/slabflux/sys/thermal_soak.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** A cold CPU starting from idle C-states or lower P-states exhibits transient frequency ramping, voltage-regulator settling, and cold-cache/AVX-unit power-gating delays during initial bursts of work. Standard `std::this_thread::sleep_for` or `std::chrono` loops keep the core idle rather than bringing execution units to steady-state thermal and frequency equilibrium.
-- **What It Is For & Where It Fits:** `thermal_soak` provides a deterministic busy-wait pre-conditioning utility (`thermal_soak::heat_up(target_cycles)`) that executes sustained FMA/vector arithmetic (`__AVX512F__`, `__AVX2__`, or scalar fallback) for an exact `__rdtsc()` cycle count. Engineers use it during system warm-up or benchmarking harness initialization to stabilize CPU turbo/frequency behavior and thermal state before latency-critical message processing begins.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`thermal_soak.hpp` implements a CPU thermal pre-conditioning utility (`thermal_soak`) that drives execution units for a specified number of TSC cycles without invoking `std::chrono` or OS sleep primitives.
+A cold CPU starting from idle C-states or lower P-states exhibits transient frequency ramping, voltage-regulator settling, and cold-cache/AVX-unit power-gating delays during initial bursts of work. Standard `std::this_thread::sleep_for` or `std::chrono` loops keep the core idle rather than bringing execution units to steady-state thermal and frequency equilibrium.
+
+`thermal_soak` provides a deterministic busy-wait pre-conditioning utility (`thermal_soak::heat_up(target_cycles)`) that executes sustained FMA/vector arithmetic (`__AVX512F__`, `__AVX2__`, or scalar fallback) for an exact `__rdtsc()` cycle count. Engineers use it during system warm-up or benchmarking harness initialization to stabilize CPU turbo/frequency behavior and thermal state before latency-critical message processing begins.
 
 ## 2. Data Structures & Memory Layout
 `thermal_soak` is a stateless utility class with no member fields.

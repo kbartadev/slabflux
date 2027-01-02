@@ -1,13 +1,9 @@
 # SlabFlux Sys: PCIe AER Guard ([`pcie_aer_guard.hpp`](../../../include/slabflux/sys/pcie_aer_guard.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Polling multiple sysfs attributes or issuing repeated PCIe config-space reads incurs unnecessary kernel transitions, while undetected PCIe bus or link errors can cause silent DMA drops or I/O stalls on NICs and NVMe devices.
-- **What It Is For & Where It Fits:** Captures a device's 4 KB PCIe Extended Configuration Space (`/sys/bus/pci/devices/.../config`) in a single `pread()` into a cache-aligned stack buffer and walks the Extended Capability linked list in user space to inspect the AER (`0x0001`) status register. Engineers should use `is_bus_healthy()` in hardware-integrity checks or supervisory health loops for PCIe-attached I/O devices.
-
 ## 1. Architectural Overview
-The `pcie_aer_guard` utility class in namespace `slabflux::sys` monitors PCIe bus health by inspecting PCIe Advanced Error Reporting (AER) capability registers directly from a device's Extended Configuration Space (e.g., `/sys/bus/pci/devices/.../config`).
+Polling multiple sysfs attributes or issuing repeated PCIe config-space reads incurs unnecessary kernel transitions, while undetected PCIe bus or link errors can cause silent DMA drops or I/O stalls on NICs and NVMe devices.
 
-To minimize kernel transition overhead, it performs a single bulk `pread()` of the 4 KB Extended Configuration Space into a cache-aligned stack buffer and walks the PCIe Extended Capability linked list entirely in user space.
+`pcie_aer_guard.hpp` captures a device's 4 KB PCIe Extended Configuration Space (`/sys/bus/pci/devices/.../config`) in a single `pread()` into a cache-aligned stack buffer and walks the Extended Capability linked list in user space to inspect the AER (`0x0001`) status register. Engineers should use `is_bus_healthy()` in hardware-integrity checks or supervisory health loops for PCIe-attached I/O devices.
 
 ## 2. Data Structures, Memory Layout & Alignment
 `pcie_aer_guard` is a stateless utility class with no member fields. Inside `is_bus_healthy()`:

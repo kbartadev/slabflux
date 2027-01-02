@@ -1,10 +1,10 @@
 # SlabFlux IO: RIO Egress ([`slabflux/io/rio_egress.hpp`](../../../include/slabflux/io/rio_egress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Issuing individual `send()` or unbatched `WSASend()` calls on Windows triggers a kernel transition, buffer validation/pinning, and a NIC doorbell write for every outbound packet, saturating CPU cycles and NIC submission queues under high message rates.
-- **What It Is For & Where It Fits:** `rio_egress` is SlabFlux's dedicated Windows Registered I/O (RIO) outbound transmission boundary. Pinned to an outbound worker core, each `poll_egress()` call harvests completed `RIOSend` descriptors back into `PoolType`, pops bursts from `TargetConduit`, optionally unwraps compile-time security envelopes (`extract_and_decouple` or `extract_via_subsumption`), and submits zero-copy `RIOSend` descriptors over the pre-registered `PoolType` memory with `RIO_MSG_DEFER` doorbell batching. Use it on Windows when outbound socket transmission is isolated onto its own dedicated core and buffer pool.
-
 ## 1. Architectural Overview
+Issuing individual `send()` or unbatched `WSASend()` calls on Windows triggers a kernel transition, buffer validation/pinning, and a NIC doorbell write for every outbound packet, saturating CPU cycles and NIC submission queues under high message rates.
+
+`rio_egress` is SlabFlux's dedicated Windows Registered I/O (RIO) outbound transmission boundary. Pinned to an outbound worker core, each `poll_egress()` call harvests completed `RIOSend` descriptors back into `PoolType`, pops bursts from `TargetConduit`, optionally unwraps compile-time security envelopes (`extract_and_decouple` or `extract_via_subsumption`), and submits zero-copy `RIOSend` descriptors over the pre-registered `PoolType` memory with `RIO_MSG_DEFER` doorbell batching.
+
 - **Namespace**: `slabflux::io`
 - **Platform Guard**: Compiled only on Windows (`#if defined(_WIN32) || defined(_WIN64)`).
 - **Role in SlabFlux**: Zero-copy Windows Registered I/O (RIO) outbound transmission boundary. Consumes frame tokens from `TargetConduit`, optionally verifies/unwraps security envelopes (`extract_and_decouple` or `extract_via_subsumption`), and submits `RIOSend` descriptors pointing directly into the pre-registered `PoolType` memory fabric with hardware doorbell batching.

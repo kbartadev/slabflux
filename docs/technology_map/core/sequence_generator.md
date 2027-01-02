@@ -1,11 +1,9 @@
 # SlabFlux Core: Sequence Generator ([`sequence_generator.hpp`](../../../include/slabflux/core/sequence_generator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Generating unique Logical Sequence Numbers (LSNs) under concurrent ingestion using mutex-protected counters serializes threads, while placing a bare `std::atomic<uint64_t>` adjacent to other hot fields causes cache-line false sharing across cores. Using unnecessarily strong memory orderings (such as `memory_order_seq_cst`) on simple monotonic increments also adds avoidable fence overhead.
-- **What It Is For & Where It Fits:** `slabflux::core::sequence_generator` is a wait-free, cache-line-isolated (`alignas(64)`) 64-bit monotonic counter in `slabflux::core`. It issues gap-less sequence numbers via `fetch_add(1, std::memory_order_relaxed) + 1` in `next()` and exposes the published value via `current()` with `memory_order_acquire`. Engineers use it in multi-threaded ingestion pipelines whenever threads need fast, unique, monotonically increasing 64-bit sequence numbers.
-
 ## 1. Architectural Overview
-`slabflux::core::sequence_generator` is a monotonic, thread-safe 64-bit sequence number generator used to issue unique Logical Sequence Numbers (LSNs). It isolates its atomic counter on a 64-byte cache line to prevent false sharing with adjacent data structures in multi-threaded ingestion pipelines.
+Generating unique Logical Sequence Numbers (LSNs) under concurrent ingestion using mutex-protected counters serializes threads, while placing a bare `std::atomic<uint64_t>` adjacent to other hot fields causes cache-line false sharing across cores. Using unnecessarily strong memory orderings (such as `memory_order_seq_cst`) on simple monotonic increments also adds avoidable fence overhead.
+
+`slabflux::core::sequence_generator` is a wait-free, cache-line-isolated (`alignas(64)`) 64-bit monotonic counter in `slabflux::core`. It issues gap-less sequence numbers via `fetch_add(1, std::memory_order_relaxed) + 1` in `next()` and exposes the published value via `current()` with `memory_order_acquire`. Engineers use it in multi-threaded ingestion pipelines whenever threads need fast, unique, monotonically increasing 64-bit sequence numbers.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ```cpp

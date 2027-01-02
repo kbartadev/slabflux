@@ -1,11 +1,9 @@
 # SlabFlux Cluster: Causal Mesh Router ([`slabflux/cluster/causal_mesh.hpp`](../../../include/slabflux/cluster/causal_mesh.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard distributed replication stacks serialize structs into heap-allocated byte buffers, copy payloads across kernel socket boundaries, and rely on locks or synchronized wall-clock timestamps for ordering—introducing serialization CPU overhead, allocator jitter, kernel-stack copies, and clock-skew anomalies on the critical path.
-- **What It Is For & Where It Fits:** `slabflux::cluster::causal_mesh_router` stamps POD events (`CausalEventPayload`) with a lock-free hardware-fused Hybrid Logical Clock (`__rdtsc()` + `logical_seq_`) and transfers `slabflux::core::managed_data` ownership directly into outgoing TX conduits (such as `io_uring` TX rings) without serialization or copies. Use it when replicating causal state or broadcasting snapshots across up to `MaxPeers` cluster nodes.
-
 ## 1. Architectural Overview
-`slabflux::cluster::causal_mesh_router` implements zero-copy, POD-exact causal event replication across up to `MaxPeers` (default `32`) peer TX conduits using a hardware-fused Hybrid Logical Clock (HLC).
+Standard distributed replication stacks serialize structs into heap-allocated byte buffers, copy payloads across kernel socket boundaries, and rely on locks or synchronized wall-clock timestamps for ordering—introducing serialization CPU overhead, allocator jitter, kernel-stack copies, and clock-skew anomalies on the critical path.
+
+`slabflux::cluster::causal_mesh_router` stamps POD events (`CausalEventPayload`) with a lock-free hardware-fused Hybrid Logical Clock (`__rdtsc()` + `logical_seq_`) and transfers `slabflux::core::managed_data` ownership directly into outgoing TX conduits (such as `io_uring` TX rings) without serialization or copies.
 
 - **Namespace**: `slabflux::cluster`
 - **Execution & Memory Model**: No serialization is performed; POD event structures travel bit-exactly over lock-free outgoing network pipes (e.g., `io_uring` TX rings) for zero-copy DMA transmission. Peer pipe pointers are stored in a flat, L1-friendly `std::array`.

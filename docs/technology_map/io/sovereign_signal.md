@@ -1,10 +1,10 @@
 # SlabFlux Conduit: Sovereign Signal ([`sovereign_signal.hpp`](../../../include/slabflux/compute/sovereign_signal.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Legacy software checksums, CRCs, and quarantine arbiters add serial compute latency and branch-heavy validation paths, and do not neutralize corrupted envelopes in place when bit-flips or stray pointer overwrites occur.
-- **What It Is For & Where It Fits:** `slabflux::compute::sovereign_signal<T>` is a 64-byte, cache-line-aligned integrity envelope implementing Symplectic Resonance Fencing (SRF) for trivially copyable payloads `T` up to 32 bytes (used, for example, in `slabflux::net::bimodal_shield_wiring`). It seals payloads with an LSN-entangled conjugate vector (`seal(uint64_t lsn)`) and verifies orthogonality in a single AVX-512 check (`validate_and_vaporize()`), zeroing the entire 64-byte envelope in place if corruption is detected. Use it to wrap small hot-path signals requiring deterministic, hardware-accelerated integrity verification.
-
 ## 1. Architectural Overview
+Legacy software checksums, CRCs, and quarantine arbiters add serial compute latency and branch-heavy validation paths, and do not neutralize corrupted envelopes in place when bit-flips or stray pointer overwrites occur.
+
+`slabflux::compute::sovereign_signal<T>` is a 64-byte, cache-line-aligned integrity envelope implementing Symplectic Resonance Fencing (SRF) for trivially copyable payloads `T` up to 32 bytes (used, for example, in `slabflux::net::bimodal_shield_wiring`). It seals payloads with an LSN-entangled conjugate vector (`seal(uint64_t lsn)`) and verifies orthogonality in a single AVX-512 check (`validate_and_vaporize()`), zeroing the entire 64-byte envelope in place if corruption is detected.
+
 - **Namespace**: `slabflux::compute`
 - **Role in SlabFlux**: `sovereign_signal<T>` is a 64-byte, cache-line-aligned, zero-copy, zero-syscall integrity envelope implementing **Symplectic Resonance Fencing (SRF)**. It replaces legacy checksums, CRCs, and quarantine arbiters with an algebraic orthogonality check executed via AVX2/AVX-512 SIMD instructions.
 - **Execution & Memory Model**: Encases a trivially copyable payload `T` (up to 32 bytes) in the lower 32 bytes of a 64-byte matrix $M = [D, D^\dagger]$ alongside a 32-byte conjugate vector $D^\dagger$ in the upper 32 bytes.

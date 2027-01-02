@@ -1,13 +1,11 @@
 # SlabFlux SECURITY: Sovereign Signal ([`slabflux/security/sovereign_signal.hpp`](../../../include/slabflux/security/sovereign_signal.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Running multi-step protocol parsing or full cryptographic authentication on every incoming wire frame introduces branch misprediction and multi-cycle latency on the network ingress hot path. When an engine needs an immediate structural sanity check before dispatching a frame, software-only validation adds avoidable per-packet overhead.
-- **What It Is For & Where It Fits:** `sovereign_signal.hpp` implements Symplectic Resonance Fencing (SRF), a hardware-accelerated ingress validation gate in `slabflux::security`. It folds `origin_signature`, `temporal_timestamp`, and the first 64 bytes of `payload` in a single AVX-512 VNNI dot-product instruction (`_mm512_dpbusds_epi32`) and compares all 16 32-bit lanes against a handshake-established `expected_resonance`, allowing AVX-512 VNNI targets to reject torn or injected frames at the ingress boundary before downstream processing.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`sovereign_signal.hpp` implements **Pillar I: Symplectic Resonance Fencing (SRF)**, a hardware-accelerated network ingress validation gate. It folds an origin signature, temporal timestamp, and 64-byte payload header in a single AVX-512 VNNI dot-product instruction (`_mm512_dpbusds_epi32`) and compares the resulting 16-lane signature against a handshake-established `expected_resonance`.
+Running multi-step protocol parsing or full cryptographic authentication on every incoming wire frame introduces branch misprediction and multi-cycle latency on the network ingress hot path. When an engine needs an immediate structural sanity check before dispatching a frame, software-only validation adds avoidable per-packet overhead.
+
+`sovereign_signal.hpp` implements Symplectic Resonance Fencing (SRF), a hardware-accelerated ingress validation gate in `slabflux::security`. It folds `origin_signature`, `temporal_timestamp`, and the first 64 bytes of `payload` in a single AVX-512 VNNI dot-product instruction (`_mm512_dpbusds_epi32`) and compares all 16 32-bit lanes against a handshake-established `expected_resonance`, allowing AVX-512 VNNI targets to reject torn or injected frames at the ingress boundary before downstream processing.
 
 ## 2. Data Structures & Memory Layout
 `template <typename PayloadType> struct alignas(64) sovereign_signal`:

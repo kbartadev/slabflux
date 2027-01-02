@@ -1,13 +1,9 @@
 # SlabFlux Net: Nexus Connector ([`slabflux/net/nexus_connector.hpp`](../../../include/slabflux/net/nexus_connector.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard network ingestion pipelines copy incoming frames out of NIC/socket buffers into heap-allocated objects, branch on whether a sequence number is already assigned, acquire locks to insert into an ordered queue (e.g., `std::map` or priority queue) for out-of-order packets, and perform separate serialization/writes to a durability log. Each copy, lock, and mispredicted branch degrades deterministic ingestion latency.
-- **What It Is For & Where It Fits:** `nexus_connector` is the hot-path ingestion bridge between raw inbound `wire_frame_lsn<Payload>` frames in durable journal memory and SlabFlux's execution engine. It collaborates with `core::sf_node_ctx` (branchless LSN reservation and commit tracking), `io::durable_journal` (in-place slot commit), `core::hole_puncher` ($O(1)$ out-of-order sequence restoration), and `compute::vector_lane_256<64>` (SIMD payload propagation). Use it on the Nexus ingress path when inbound frames must be sequenced, durably committed in place, causally ordered, and dispatched to the vector compute lane without intermediate copies.
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+Standard network ingestion pipelines copy incoming frames out of NIC/socket buffers into heap-allocated objects, branch on whether a sequence number is already assigned, acquire locks to insert into an ordered queue (e.g., `std::map` or priority queue) for out-of-order packets, and perform separate serialization/writes to a durability log. Each copy, lock, and mispredicted branch degrades deterministic ingestion latency.
 
-`nexus_connector` bridges raw inbound `wire_frame_lsn<Payload>` frames with SlabFlux's durability journal, out-of-order gap engine (`hole_puncher`), and SIMD compute lane (`vector_lane_256<64>`). It assigns missing LSNs branchlessly, commits the in-place journal slot, restores causal order in $O(1)$ via `gap_engine_`, and propagates ordered payloads into the vector engine.
+`nexus_connector` is the hot-path ingestion bridge between raw inbound `wire_frame_lsn<Payload>` frames in durable journal memory and SlabFlux's execution engine. It collaborates with `core::sf_node_ctx` (branchless LSN reservation and commit tracking), `io::durable_journal` (in-place slot commit), `core::hole_puncher` ($O(1)$ out-of-order sequence restoration), and `compute::vector_lane_256<64>` (SIMD payload propagation).
 
 - **Execution Model:** Inline hot-path ingestion (`on_raw_frame`, `noexcept`). Replication scattering is noted as occurring at the Nexus Node level via `io_uring`.
 - **Memory Model:** Operates in-place on `wire_frame_lsn<Payload>*` frames already residing in the durable journal's physical memory.

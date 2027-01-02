@@ -1,11 +1,9 @@
 # SlabFlux Transport: SIMD-Accelerated Lexer ([`http_avx.hpp`](../../../include/slabflux/transport/http_avx.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Scalar byte-by-byte HTTP/1.1 lexers incur loop overhead, branch mispredictions on delimiter scanning (`\n`, `:`, ` `), and scalar tail-loop penalties when processing short header lines or tokens, limiting throughput on high-rate network buffers.
-- **What It Is For & Where It Fits:** `http_avx_parser` is the AVX2/AVX-512 SIMD-accelerated lexer in `slabflux::transport`, maintaining 100% behavioral equivalence with the scalar `http_parser` while scanning up to 64 bytes per cycle via vectorized sieving, `vptest`/`tzcnt` delimiter location, overlapping/masked tail loads, and branchless RFC 9110 token and case-insensitive comparisons. It sits in the L7 HTTP/1.1 ingress parsing path alongside `http.hpp` and `hw/intrinsics.hpp`. Use it on x86_64 targets with AVX2 or AVX-512 when maximum HTTP/1.1 header lexing throughput is required.
-
 ## 1. Architectural Overview
-The `http_avx_parser` is the ultra-high-throughput, SIMD-accelerated counterpart to the baseline `http_parser`. It maintains **100% mathematical and behavioral equivalence** to the scalar parser while replacing character-by-character DFA evaluation with vectorized hardware sieving.
+Scalar byte-by-byte HTTP/1.1 lexers incur loop overhead, branch mispredictions on delimiter scanning (`\n`, `:`, ` `), and scalar tail-loop penalties when processing short header lines or tokens, limiting throughput on high-rate network buffers.
+
+`http_avx_parser` is the AVX2/AVX-512 SIMD-accelerated lexer in `slabflux::transport`, maintaining 100% behavioral equivalence with the scalar `http_parser` while scanning up to 64 bytes per cycle via vectorized sieving, `vptest`/`tzcnt` delimiter location, overlapping/masked tail loads, and branchless RFC 9110 token and case-insensitive comparisons. It sits in the L7 HTTP/1.1 ingress parsing path alongside `http.hpp` and `hw/intrinsics.hpp`. Use it on x86_64 targets with AVX2 or AVX-512 when maximum HTTP/1.1 header lexing throughput is required.
 
 ## 2. Branchless Hardware Sieving
 Instead of iterating through the buffer with a scalar loop, the AVX parser leverages 256-bit (AVX2) or 512-bit (AVX-512) wide vector registers to scan up to 64 bytes of the network buffer in a single clock cycle.

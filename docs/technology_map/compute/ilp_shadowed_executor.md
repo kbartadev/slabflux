@@ -1,11 +1,9 @@
 # SlabFlux Compute: ILP Shadowed Executor ([`slabflux/compute/ilp_shadowed_executor.hpp`](../../../include/slabflux/compute/ilp_shadowed_executor.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Running identity or integrity validation in a separate pass or behind conditional branches after SIMD arithmetic doubles memory traffic, adds extra cycles, and exposes the pipeline to branch mispredictions and stale or duplicate lane-identity corruption.
-- **What It Is For & Where It Fits:** `slabflux::compute::ilp_shadowed_executor` interleaves 512-bit AVX-512 FMA compute with hardware conflict detection (`_mm512_conflict_epi32`) and identity masking inside the same unrolled superscalar instruction window. Use it on 64-byte-aligned `state_matrix`, `weight_matrix`, and `identity_matrix` buffers when vectorized arithmetic must be atomically gated against duplicate or mismatched lane identities in a single pass.
-
 ## 1. Architectural Overview
-`slabflux::compute::ilp_shadowed_executor` executes 512-bit AVX-512 floating-point business logic (FMA) and hardware conflict-detection integrity validation (`VPCONFLICTD`) concurrently within the same superscalar Instruction-Level Parallelism (ILP) window.
+Running identity or integrity validation in a separate pass or behind conditional branches after SIMD arithmetic doubles memory traffic, adds extra cycles, and exposes the pipeline to branch mispredictions and stale or duplicate lane-identity corruption.
+
+`slabflux::compute::ilp_shadowed_executor` interleaves 512-bit AVX-512 FMA compute with hardware conflict detection (`_mm512_conflict_epi32`) and identity masking inside the same unrolled superscalar instruction window.
 
 - **Namespace**: `slabflux::compute`
 - **Execution & Memory Model**: Stateless `alignas(64)` executor class operating on contiguous 16-float (`512-bit`) vectors via `__restrict__`-qualified pointers (`state_matrix`, `weight_matrix`, `identity_matrix`, `aphasic_horizon`).

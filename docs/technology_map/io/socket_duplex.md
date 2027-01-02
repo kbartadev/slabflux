@@ -1,10 +1,10 @@
 # SlabFlux I/O: Socket Duplex ([`slabflux/io/socket_duplex.hpp`](../../../include/slabflux/io/socket_duplex.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard POSIX socket loops that issue one `recv`/`send` syscall per packet and rebuild `mmsghdr`/`iovec` descriptors on every poll iteration incur excessive kernel context switches and stack-initialization overhead.
-- **What It Is For & Where It Fits:** `slabflux::io::socket_duplex` is a legacy POSIX syscall-based bidirectional I/O adapter over a single socket file descriptor `fd_`. It combines batched non-blocking `::recvmmsg` ingress (acquiring buffers from `InboundPool`, dispatching to `PipelineLogic::on_raw_frame`, and releasing) with batched `::sendmmsg` egress (draining `OutboundConduit` and releasing to `OutboundPool`) in a single `poll()` pass. Use it only for legacy or non-kernel-bypass socket integrations where ingress and egress share one file descriptor.
-
 ## 1. Architectural Overview
+Standard POSIX socket loops that issue one `recv`/`send` syscall per packet and rebuild `mmsghdr`/`iovec` descriptors on every poll iteration incur excessive kernel context switches and stack-initialization overhead.
+
+`slabflux::io::socket_duplex` is a legacy POSIX syscall-based bidirectional I/O adapter over a single socket file descriptor `fd_`. It combines batched non-blocking `::recvmmsg` ingress (acquiring buffers from `InboundPool`, dispatching to `PipelineLogic::on_raw_frame`, and releasing) with batched `::sendmmsg` egress (draining `OutboundConduit` and releasing to `OutboundPool`) in a single `poll()` pass.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `socket_duplex` is a legacy POSIX syscall-based bidirectional I/O engine operating over a single socket file descriptor `fd_`. It unifies non-blocking vectorized ingress (`::recvmmsg`) and egress (`::sendmmsg`) into a single `poll()` pass to minimize context-switch overhead when kernel-bypass transports are not used.
 - **Execution & Memory Model**: Pre-allocates `mmsghdr` and `iovec` arrays of size `BATCH_SIZE = 32` as class members, eliminating per-poll struct initialization of `msg_iov` / `msg_iovlen`. Packet buffers are allocated from `in_pool_` for ingress and reclaimed to `in_pool_` / `out_pool_` immediately after dispatch.

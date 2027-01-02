@@ -38,7 +38,6 @@ Instead of spawning a background thread to check for timeouts, the Sovereign Cor
 - `class tcp_congestion_matrix`
 - `sync_receive_window()`
 - `record_coordinate()`
-- `constexpr()`
 - `record_ack_rtt()`
 - `extract_rto_boundary()`
 

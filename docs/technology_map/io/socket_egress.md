@@ -1,10 +1,10 @@
 # SlabFlux I/O: socket_egress ([`slabflux/io/socket_egress.hpp`](../../../include/slabflux/io/socket_egress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Transmitting outbound frames one packet at a time via `send()`/`write()` multiplies kernel transitions, while failing to reclaim unsent buffers after partial sends leaks slab pool capacity.
-- **What It Is For & Where It Fits:** `slabflux::io::socket_egress` is the legacy POSIX syscall-based egress adapter that drains up to 32 outbound `EventType*` pointers per `poll()` from `tx_conduit_`, transmits them over `fd_` in a single non-blocking `::sendmmsg(..., MSG_DONTWAIT)` call, and returns both sent and unsent tail buffers to `pool_`. Use it when bridging outbound SlabFlux conduits onto a standard POSIX socket without kernel bypass.
-
 ## 1. Architectural Overview
+Transmitting outbound frames one packet at a time via `send()`/`write()` multiplies kernel transitions, while failing to reclaim unsent buffers after partial sends leaks slab pool capacity.
+
+`slabflux::io::socket_egress` is the legacy POSIX syscall-based egress adapter that drains up to 32 outbound `EventType*` pointers per `poll()` from `tx_conduit_`, transmits them over `fd_` in a single non-blocking `::sendmmsg(..., MSG_DONTWAIT)` call, and returns both sent and unsent tail buffers to `pool_`.
+
 - **Namespace**: `slabflux::io`
 - **Role in SlabFlux**: `socket_egress` is the legacy POSIX syscall-based egress adapter that drains outbound `EventType*` pointers from `tx_conduit_` and transmits them over a socket file descriptor `fd_` using `::sendmmsg`.
 - **Execution & Memory Model**: Amortizes kernel transitions by batching up to 32 `EventType` buffers into a single `::sendmmsg(..., MSG_DONTWAIT)` syscall. Returns transmitted (and any unsent) buffers to `pool_` immediately after the syscall without dynamic allocation.

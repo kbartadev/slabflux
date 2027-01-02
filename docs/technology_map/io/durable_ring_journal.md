@@ -1,11 +1,9 @@
 # SlabFlux IO: Durable Ring Journal ([`slabflux/io/durable_ring_journal.hpp`](../../../include/slabflux/io/durable_ring_journal.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Performing synchronous disk writes (`write`/`fsync`) on a network or compute hot path introduces blocking I/O and unpredictable filesystem latency, while standard mutex-protected queues suffer from lock contention and false sharing between producer and background writer threads.
-- **What It Is For & Where It Fits:** `slabflux::io::durable_ring_journal` is a wait-free, cache-line-isolated ring buffer in `slabflux::io` that decouples hot-path `net::wire_frame_lsn<T>` sequencing from asynchronous background persistence (such as `O_DIRECT` disk writes). Upstream hot-path producers append frames via `push()` without blocking, while a background consumer drains committed entries (note: the consumer drain method is not yet implemented in this header).
-
 ## 1. Architectural Overview
-`slabflux::io::durable_ring_journal` is a lock-free, wait-free ring journal storing `net::wire_frame_lsn<T>` entries for asynchronous persistence (e.g., background `O_DIRECT` disk writes) without blocking the hot path.
+Performing synchronous disk writes (`write`/`fsync`) on a network or compute hot path introduces blocking I/O and unpredictable filesystem latency, while standard mutex-protected queues suffer from lock contention and false sharing between producer and background writer threads.
+
+`slabflux::io::durable_ring_journal` is a wait-free, cache-line-isolated ring buffer in `slabflux::io` that decouples hot-path `net::wire_frame_lsn<T>` sequencing from asynchronous background persistence (such as `O_DIRECT` disk writes). Upstream hot-path producers append frames via `push()` without blocking, while a background consumer drains committed entries (note: the consumer drain method is not yet implemented in this header).
 
 - **Execution & Concurrency Model:** Wait-free single-producer `push()` on the hot path using monotonic `head_` sequencing. Cache-line alignment (`alignas(64)`) separates `buffer_`, `head_`, and `tail_` to prevent false sharing between the producer and a background consumer.
 

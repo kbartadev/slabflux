@@ -1,14 +1,11 @@
 # SlabFlux Sys: Heartbeat Monitor ([`slabflux/sys/heartbeat_monitor.hpp`](../../../include/slabflux/sys/heartbeat_monitor.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Detecting whether a dedicated, pinned compute thread has stalled—due to an infinite loop, hardware hang, or OS preemption—cannot rely on mutexes, condition variables, or OS health-check syscalls on the compute loop without introducing lock contention, cache-line bouncing, or kernel-transition jitter. Sharing unaligned counters alongside other fields also causes false sharing across cores.
-- **What It Is For & Where It Fits:** `heartbeat_monitor` provides a cache-line-isolated (`alignas(64)`), lock-free liveness indicator (`shared_heartbeat`) updated at the end of every compute loop iteration via `pulse_heartbeat()`. Using relaxed atomics (`std::memory_order_relaxed`) and `__rdtsc()`, the compute thread records progress and timestamp with minimal cycle overhead while the platform/supervisor thread polls `shared_heartbeat` from another core to detect stalls. Engineers should place `pulse_heartbeat` at the tail of tight compute loops monitored by an external supervisor thread.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`heartbeat_monitor` provides a minimal, low-overhead physical liveness heartbeat. The COMPUTE thread increments an atomic sequence counter and records the CPU Time Stamp Counter (`__rdtsc()`) at the end of every processing loop, allowing the PLATFORM thread to observe progress and detect hardware or thread stalls without locks or syscalls.
+Detecting whether a dedicated, pinned compute thread has stalled—due to an infinite loop, hardware hang, or OS preemption—cannot rely on mutexes, condition variables, or OS health-check syscalls on the compute loop without introducing lock contention, cache-line bouncing, or kernel-transition jitter. Sharing unaligned counters alongside other fields also causes false sharing across cores.
+
+`heartbeat_monitor` provides a cache-line-isolated (`alignas(64)`), lock-free liveness indicator (`shared_heartbeat`) updated at the end of every compute loop iteration via `pulse_heartbeat()`. Using relaxed atomics (`std::memory_order_relaxed`) and `__rdtsc()`, the compute thread records progress and timestamp with minimal cycle overhead while the platform/supervisor thread polls `shared_heartbeat` from another core to detect stalls. Engineers should place `pulse_heartbeat` at the tail of tight compute loops monitored by an external supervisor thread.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ### `struct alignas(64) shared_heartbeat`

@@ -1,11 +1,9 @@
 # SlabFlux I/O: dpdk_ingress ([`slabflux/io/dpdk_ingress.hpp`](../../../include/slabflux/io/dpdk_ingress.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard kernel socket reception (`recv`, `epoll`) triggers hardware interrupts, context switches, `sk_buff` allocations, and kernel-to-user-space copies, introducing tail-latency spikes and cache misses under high packet rates.
-- **What It Is For & Where It Fits:** `slabflux::io::dpdk_ingress` is the dedicated NIC receive stage running on a core-pinned ingress thread. It polls a `(port_id, queue_id)` RX ring in 32-packet bursts via `rte_eth_rx_burst`, prefetches payloads into L1-D cache, dispatches `EventType*` pointers in-place to a downstream `PipelineLogic` (`on_raw_frame`), and immediately frees each `rte_mbuf`. Use it as the inbound DPDK NIC source feeding downstream parsing or pipeline stages.
-
 ## 1. Architectural Overview
-`slabflux::io::dpdk_ingress` handles high-velocity Ethernet frame ingestion directly from a DPDK NIC receive queue, bypassing kernel socket and `sk_buff` allocations.
+Standard kernel socket reception (`recv`, `epoll`) triggers hardware interrupts, context switches, `sk_buff` allocations, and kernel-to-user-space copies, introducing tail-latency spikes and cache misses under high packet rates.
+
+`slabflux::io::dpdk_ingress` is the dedicated NIC receive stage running on a core-pinned ingress thread. It polls a `(port_id, queue_id)` RX ring in 32-packet bursts via `rte_eth_rx_burst`, prefetches payloads into L1-D cache, dispatches `EventType*` pointers in-place to a downstream `PipelineLogic` (`on_raw_frame`), and immediately frees each `rte_mbuf`. Use it as the inbound DPDK NIC source feeding downstream parsing or pipeline stages.
 
 - **Execution & Concurrency Model:** Zero-syscall, zero-interrupt poll-mode loop (`SLAB_HOT void poll() noexcept`) designed for a dedicated core-pinned ingress thread servicing a single `(port_id, queue_id)` pair.
 - **Memory Model:** Resolves `EventType*` pointers in-place inside DPDK `rte_mbuf` DMA memory (`rte_pktmbuf_mtod`), dispatches them synchronously to `PipelineLogic::on_raw_frame`, and immediately recycles each `rte_mbuf` via `rte_pktmbuf_free`.

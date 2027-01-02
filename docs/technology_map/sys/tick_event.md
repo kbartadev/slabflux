@@ -1,13 +1,11 @@
 # SlabFlux SYS: Tick Event ([`slabflux/sys/tick_event.hpp`](../../../include/slabflux/sys/tick_event.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Querying `std::chrono::steady_clock::now()` or `clock_gettime` inside every compute handler or replay stage breaks determinism: during journal replay, live wall-clock calls return the replay time rather than the original physical time, and ad-hoc syscalls add overhead on the hot path.
-- **What It Is For & Where It Fits:** `tick_event` is a 16-byte-aligned, passive time-pulse record carrying `timestamp_ns`, `delta_ns`, `skip_count`, `hardware_tsc`, and `unix_time_ns`. Upstream clock producers (such as `clock_node` in `slabflux/sys/clock_node.hpp`) allocate `tick_event` instances and push them through the runtime `TimeBus` (`core::spsc_conduit<sys::tick_event*, Cap>` in `slabflux/rte/environment.hpp`), allowing downstream compute engines (`simd_engine::on_tick` / `process_tick` in `slabflux/compute/simd_engine.hpp`) and the Journal to advance and replay physical time deterministically.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`tick_event.hpp` defines `tick_event`, a hardware-synchronized time pulse record designed to flow through the processing pipeline alongside business events and be persisted in the Journal for deterministic replay of physical time.
+Querying `std::chrono::steady_clock::now()` or `clock_gettime` inside every compute handler or replay stage breaks determinism: during journal replay, live wall-clock calls return the replay time rather than the original physical time, and ad-hoc syscalls add overhead on the hot path.
+
+`tick_event` is a 16-byte-aligned, passive time-pulse record carrying `timestamp_ns`, `delta_ns`, `skip_count`, `hardware_tsc`, and `unix_time_ns`. Upstream clock producers (such as `clock_node` in `slabflux/sys/clock_node.hpp`) allocate `tick_event` instances and push them through the runtime `TimeBus` (`core::spsc_conduit<sys::tick_event*, Cap>` in `slabflux/rte/environment.hpp`), allowing downstream compute engines (`simd_engine::on_tick` / `process_tick` in `slabflux/compute/simd_engine.hpp`) and the Journal to advance and replay physical time deterministically.
 
 ## 2. Data Structures & Memory Layout
 

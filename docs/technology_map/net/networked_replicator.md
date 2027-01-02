@@ -1,13 +1,9 @@
 # SlabFlux Net: Networked Replicator ([`slabflux/net/networked_replicator.hpp`](../../../include/slabflux/net/networked_replicator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Naive replication loops that call blocking `send()` per follower suffer from per-syscall overhead, kernel socket-buffer copies, and head-of-line stalling. In addition, tracking per-follower match indices (`matched_lsn`) and quorum state in adjacent memory without cache-line isolation causes false sharing across threads polling or updating consensus progress.
-- **What It Is For & Where It Fits:** `networked_replicator` implements SlabFlux's zero-copy log scattering ("Truth Scattering") with cache-line-isolated peer and quorum structures (`peer_link` and `quorum_matrix`). Upstream components such as `delta_broadcaster` use it to broadcast `wire_frame_lsn<Payload>` frames across up to 16 follower descriptors by staging `io_uring_prep_send_zc` SQEs directly into an `io_uring` submission ring in $O(1)$ per peer. Use it when replication requires zero-copy `io_uring` fan-out paired with per-peer `matched_lsn` tracking and wait-free quorum state (`coordination_gate` and `consensus_bitmask`).
-
 ## 1. Architectural Overview
-**Namespace:** `slabflux::net`
+Naive replication loops that call blocking `send()` per follower suffer from per-syscall overhead, kernel socket-buffer copies, and head-of-line stalling. In addition, tracking per-follower match indices (`matched_lsn`) and quorum state in adjacent memory without cache-line isolation causes false sharing across threads polling or updating consensus progress.
 
-`networked_replicator` implements zero-copy log scattering for SlabFlux replication ("Truth Scattering"), ensuring every replica receives the exact same bitstream. It maintains a fixed-size peer array of up to 16 follower file descriptors and enqueues `io_uring_prep_send_zc` operations directly into the `io_uring` submission queue without dynamic allocation or intermediate socket-buffer copies.
+`networked_replicator` implements SlabFlux's zero-copy log scattering ("Truth Scattering") with cache-line-isolated peer and quorum structures (`peer_link` and `quorum_matrix`). Upstream components such as `delta_broadcaster` use it to broadcast `wire_frame_lsn<Payload>` frames across up to 16 follower descriptors by staging `io_uring_prep_send_zc` SQEs directly into an `io_uring` submission ring in $O(1)$ per peer.
 
 - **Quorum Coordination (`quorum_matrix`):** Provides cache-line-isolated atomic state (`coordination_gate` encoding a `[32-bit Generation Epoch | 32-bit Sanctified Horizon]` and `consensus_bitmask` for wait-free quorum verification).
 - **Execution Model:** $O(1)$ SQE ring-tail bump per active peer (`scatter`), `noexcept`. Note that `scatter()` stages SQEs directly into `ring_->sq.sqes` and increments `ring_->sq.sqe_tail` without calling `io_uring_submit` internally.

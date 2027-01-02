@@ -1,16 +1,11 @@
 # SlabFlux Sys: Hardware Telemetry ([`hardware_telemetry.hpp`](../../../include/slabflux/sys/hardware_telemetry.hpp), [`lbr_analyzer.hpp`](../../../include/slabflux/sys/lbr_analyzer.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard profiling tools and OS-mediated `read(2)` calls on `perf` file descriptors incur user-kernel context switches (hundreds to thousands of nanoseconds) and introduce severe observer effects that distort nanosecond-scale latency measurements on the hot path.
-- **What It Is For & Where It Fits:** `hardware_telemetry.hpp` provides sub-35-cycle, zero-syscall hardware Performance Monitoring Unit (PMU) counter reads in user space, either via direct `rdpmc` sampling (`pmu<Event>::sample()`) or via a `perf_event_open` control page mapped into user space and read through a lock-free seqlock (`pmu_monitor`). Alongside `lbr_analyzer.hpp`, it serves as the low-overhead instrumentation layer for compute and clock subsystems (such as `clock_node` telemetry). Engineers should use `pmu` or `pmu_monitor` whenever measuring CPU cycles, cache misses, or branch events inside latency-critical loops.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-In nanosecond-scale engineering, software profilers (such as `perf` or `gprof`) introduce observer effects that distort the latency being measured. `hardware_telemetry.hpp` interfaces directly with CPU Performance Monitoring Units (PMUs) via `rdpmc` and Linux `perf_event_open` mapped control pages to achieve sub-35-cycle user-space counter reads without crossing the kernel boundary on the hot path.
+Standard profiling tools and OS-mediated `read(2)` calls on `perf` file descriptors incur user-kernel context switches (hundreds to thousands of nanoseconds) and introduce severe observer effects that distort nanosecond-scale latency measurements on the hot path.
 
-A companion module, `lbr_analyzer` (`lbr_analyzer.hpp`), complements PMU counters by capturing hardware Last Branch Record (LBR) execution traces.
+`hardware_telemetry.hpp` provides sub-35-cycle, zero-syscall hardware Performance Monitoring Unit (PMU) counter reads in user space, either via direct `rdpmc` sampling (`pmu<Event>::sample()`) or via a `perf_event_open` control page mapped into user space and read through a lock-free seqlock (`pmu_monitor`). Alongside `lbr_analyzer.hpp`, it serves as the low-overhead instrumentation layer for compute and clock subsystems (such as `clock_node` telemetry). Engineers should use `pmu` or `pmu_monitor` whenever measuring CPU cycles, cache misses, or branch events inside latency-critical loops.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ### `struct pmu_event`

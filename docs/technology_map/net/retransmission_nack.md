@@ -1,10 +1,10 @@
 # SlabFlux Net: Retransmission & NACK Recovery Flow
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard reliable-UDP/multicast recovery implementations typically archive outbound frames in mutex-protected containers (`std::deque` or `std::map`) and allocate or copy buffers on each NACK request. Under high message rates, this introduces lock contention, heap allocation jitter, and cache-line bouncing, while naive immediate retransmission amplifies NACK storms and incurs blocking `send()` syscall overhead.
-- **What It Is For & Where It Fits:** Combines `retransmission_buffer` (a power-of-two, seqlock-protected sliding-window archive) with `nack_handler` (an adaptive, zero-copy `io_uring` NACK responder) to recover dropped multicast/UDP frames without blocking or allocating on the hot path. Outbound producers archive frames via `retransmission_buffer::insert`, and recovery paths invoke `nack_handler::on_nack_received` using `slabflux::core::sf_node_ctx` horizon bounds and `io_uring_prep_send_zc`.
-
 ## 1. Architectural Overview
+Standard reliable-UDP/multicast recovery implementations typically archive outbound frames in mutex-protected containers (`std::deque` or `std::map`) and allocate or copy buffers on each NACK request. Under high message rates, this introduces lock contention, heap allocation jitter, and cache-line bouncing, while naive immediate retransmission amplifies NACK storms and incurs blocking `send()` syscall overhead.
+
+This module combines `retransmission_buffer` (a power-of-two, seqlock-protected sliding-window archive) with `nack_handler` (an adaptive, zero-copy `io_uring` NACK responder) to recover dropped multicast/UDP frames without blocking or allocating on the hot path. Outbound producers archive frames via `retransmission_buffer::insert`, and recovery paths invoke `nack_handler::on_nack_received` using `slabflux::core::sf_node_ctx` horizon bounds and `io_uring_prep_send_zc`.
+
 - **Namespace:** `slabflux::net`
 - **Headers:** [`include/slabflux/net/retransmission_buffer.hpp`](../../../include/slabflux/net/retransmission_buffer.hpp), [`include/slabflux/net/nack_handler.hpp`](../../../include/slabflux/net/nack_handler.hpp)
 - **Role:** Combines an $O(1)$ seqlock-protected sliding-window frame archive (`retransmission_buffer`) with an adaptive, zero-copy `io_uring` NACK responder (`nack_handler`) to recover dropped multicast/UDP frames without blocking the primary execution manifold or allocating memory on the hot path.

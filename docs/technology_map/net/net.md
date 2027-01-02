@@ -1,10 +1,10 @@
 # SlabFlux Net: Network Architecture (`slabflux/net/`)
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Standard OS networking stacks and general-purpose C++ abstractions rely on kernel-space socket buffers, mutex-synchronized queues, heap-allocated per-packet objects, and virtual dispatch—all of which introduce non-deterministic tail latency, cache-line bouncing (false sharing), and syscall overhead incompatible with deterministic compute pipelines.
-- **What It Is For & Where It Fits:** `slabflux/net/` is the user-space networking and transport layer of SlabFlux, bridging raw NIC/I/O rings (`io_uring` and sockets) with deterministic compute pipelines (`slabflux/compute/`, `slabflux/rte/`). It provides lock-free conduits (`network_conduit`), `O(1)` demultiplexing (`demux_gateway`), ingress/egress integrity shields (`bimodal_shield_wiring`, `egress_shield_wiring`), LSN retransmission (`retransmission_buffer`, `nack_handler`), and bounded-memory protocol engines (TCP, IPv4/IPv6 defragmentation, ARP/NDP, TLS 1.3, QUIC, HTTP/2). Use this module overview as the entry point to understand how SlabFlux isolates I/O jitter from core execution.
-
 ## 1. Architectural Overview
+Standard OS networking stacks and general-purpose C++ abstractions rely on kernel-space socket buffers, mutex-synchronized queues, heap-allocated per-packet objects, and virtual dispatch—all of which introduce non-deterministic tail latency, cache-line bouncing (false sharing), and syscall overhead incompatible with deterministic compute pipelines.
+
+`slabflux/net/` is the user-space networking and transport layer of SlabFlux, bridging raw NIC/I/O rings (`io_uring` and sockets) with deterministic compute pipelines (`slabflux/compute/`, `slabflux/rte/`). It provides lock-free conduits (`network_conduit`), `O(1)` demultiplexing (`demux_gateway`), ingress/egress integrity shields (`bimodal_shield_wiring`, `egress_shield_wiring`), LSN retransmission (`retransmission_buffer`, `nack_handler`), and bounded-memory protocol engines (TCP, IPv4/IPv6 defragmentation, ARP/NDP, TLS 1.3, QUIC, HTTP/2). Use this module overview as the entry point to understand how SlabFlux isolates I/O jitter from core execution.
+
 - **Namespace:** `slabflux::net`
 - **Role:** Bridges raw I/O ingress/egress rings with deterministic compute pipelines. The module provides lock-free network conduits, O(1) demultiplexing gateways, hardware-validated ingress/egress integrity shields, reliable LSN retransmission/NACK recovery, and user-space TCP/IP/TLS/QUIC protocol engines.
 - **Core Constraints:**

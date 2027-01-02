@@ -1,13 +1,11 @@
 # SlabFlux SYS: LSN Heartbeat ([`slabflux/sys/lsn_heartbeat.hpp`](../../../include/slabflux/sys/lsn_heartbeat.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Exposing engine progress across threads with mutexes introduces lock contention and scheduler jitter, while unaligned shared atomics suffer false sharing and naive multi-field updates allow observers to read a new LSN paired with a stale state hash or timestamp.
-- **What It Is For & Where It Fits:** Provides a 64-byte cache-line-aligned (`alignas(64)`) lock-free publication block (`lsn_heartbeat`) updated via `publish_progress()`. The Compute Engine writes `current_lsn`, `state_hash`, and `__rdtsc()` with a final release store on `last_tsc`, enabling out-of-band supervisors and replication/failover monitors to observe a consistent progress snapshot without blocking the hot path.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`lsn_heartbeat.hpp` provides a cache-line-aligned, lock-free progress publication structure (`lsn_heartbeat`) and helper (`publish_progress`). The Compute Engine updates it after every successful state transition to expose the latest Log Sequence Number (LSN), state hash, and hardware timestamp counter (`__rdtsc()`).
+Exposing engine progress across threads with mutexes introduces lock contention and scheduler jitter, while unaligned shared atomics suffer false sharing and naive multi-field updates allow observers to read a new LSN paired with a stale state hash or timestamp.
+
+`lsn_heartbeat.hpp` provides a 64-byte cache-line-aligned (`alignas(64)`) lock-free publication block (`lsn_heartbeat`) updated via `publish_progress()`. The Compute Engine writes `current_lsn`, `state_hash`, and `__rdtsc()` with a final release store on `last_tsc`, enabling out-of-band supervisors and replication/failover monitors to observe a consistent progress snapshot without blocking the hot path.
 
 ## 2. Dependencies
 - Standard/Intrinsic headers: `<atomic>`, `<x86intrin.h>`

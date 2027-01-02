@@ -1,13 +1,11 @@
 # SlabFlux Sys: ECC Monitor ([`slabflux/sys/ecc_monitor.hpp`](../../../include/slabflux/sys/ecc_monitor.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Polling Linux EDAC `sysfs` files for memory error counts involves path lookups, text parsing, and multiple kernel VFS syscalls, which are too slow and allocation-prone for low-overhead hardware health checks. Meanwhile, silent bursts of Correctable ECC Errors (CE) often precede uncorrectable DIMM failures and state corruption.
-- **What It Is For & Where It Fits:** `ecc_monitor` reads x86 Machine Check Architecture (MCA) status registers (`IA32_MCi_STATUS` for banks `0..4`) directly via `::pread` on `/dev/cpu/0/msr`, captures a startup baseline, and flags hardware degradation (`is_hardware_reliable()`) when new correctable errors reach 5 or more (degrading gracefully if MSR access is unavailable). It sits in the system hardware-integrity layer to detect failing memory before uncorrectable faults occur. Use it in health-monitoring or pre-flight/periodic hardware reliability checks on x86 Linux hosts.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`ecc_monitor` provides hardware-level memory integrity monitoring by bypassing Linux EDAC `sysfs` polling and reading x86 Machine Check Architecture (MCA) Model-Specific Registers (MSRs) directly from `/dev/cpu/0/msr`. It establishes a baseline of Correctable Errors (CE) at construction and detects active hardware degradation when new correctable errors accumulate above a fixed threshold.
+Polling Linux EDAC `sysfs` files for memory error counts involves path lookups, text parsing, and multiple kernel VFS syscalls, which are too slow and allocation-prone for low-overhead hardware health checks. Meanwhile, silent bursts of Correctable ECC Errors (CE) often precede uncorrectable DIMM failures and state corruption.
+
+`ecc_monitor` reads x86 Machine Check Architecture (MCA) status registers (`IA32_MCi_STATUS` for banks `0..4`) directly via `::pread` on `/dev/cpu/0/msr`, captures a startup baseline, and flags hardware degradation (`is_hardware_reliable()`) when new correctable errors reach 5 or more (degrading gracefully if MSR access is unavailable). It sits in the system hardware-integrity layer to detect failing memory before uncorrectable faults occur. Use it in health-monitoring or pre-flight/periodic hardware reliability checks on x86 Linux hosts.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ### `class ecc_monitor`

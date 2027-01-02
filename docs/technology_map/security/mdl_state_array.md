@@ -1,13 +1,11 @@
 # SlabFlux SECURITY: Minkowski State Matrix ([`slabflux/security/mdl_state_array.hpp`](../../../include/slabflux/security/mdl_state_array.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Software ECC, periodic checksums, or scalar parity checks on in-memory state arrays introduce conditional branches, extra memory-traffic stalls, and unpredictable latency spikes when guarding data at rest against Rowhammer or cosmic-ray bit-flips.
-- **What It Is For & Where It Fits:** Implements `minkowski_state_matrix<float, Capacity>`, a 64-byte-aligned AVX2/FMA container that pairs every 8-float payload vector in `data_matrix_` with a negated-product parity vector in `parity_matrix_` anchored to `spatial_tensor_`. On `read_vector`, it evaluates the parity invariant via `_mm256_fmadd_ps` and zero-masks any corrupted lane branchlessly via `_mm256_maskz_mov_epi32`, serving as the `float` matrix implementation for Pillar III (Minkowski Data Lattice) in the Quintipartite Memory Defense.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::security`
 
-`mdl_state_array.hpp` defines `minkowski_state_matrix<T, Capacity>` and its AVX2/FMA `float` specialization. It pairs every 256-bit vector of stored `float` state with a negated-product parity vector derived from a temporal `spatial_tensor_`, enabling branchless at-rest bit-flip detection and zero-masking on read.
+Software ECC, periodic checksums, or scalar parity checks on in-memory state arrays introduce conditional branches, extra memory-traffic stalls, and unpredictable latency spikes when guarding data at rest against Rowhammer or cosmic-ray bit-flips.
+
+`mdl_state_array.hpp` implements `minkowski_state_matrix<float, Capacity>`, a 64-byte-aligned AVX2/FMA container that pairs every 8-float payload vector in `data_matrix_` with a negated-product parity vector in `parity_matrix_` anchored to `spatial_tensor_`. On `read_vector`, it evaluates the parity invariant via `_mm256_fmadd_ps` and zero-masks any corrupted lane branchlessly via `_mm256_maskz_mov_epi32`, serving as the `float` matrix implementation for Pillar III (Minkowski Data Lattice) in the Quintipartite Memory Defense.
 
 ## 2. Data Structures & Memory Layout
 

@@ -1,10 +1,10 @@
 # SlabFlux Sys: Layout Guard ([`slabflux/sys/layout_guard.hpp`](../../../include/slabflux/sys/layout_guard.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Loading binary state snapshots or attaching to shared-memory regions after a struct layout change, compiler ABI shift, or across hosts with differing cache-line sizes or endianness causes silent memory corruption. Runtime schema reflection or self-describing serialization formats add parsing overhead and RTTI dependencies.
-- **What It Is For & Where It Fits:** Computes a compile-time 64-bit ABI fingerprint (`signature`) from a type's reflected name, size, alignment, `CACHE_LINE_SIZE`, and endianness, reducing startup compatibility checks to a single integer comparison (`verify()`). Engineers should use it at persistence, snapshot, and shared-memory boundaries whenever raw structs are written to disk or mapped across processes and restarts.
-
 ## 1. Architectural Overview
+Loading binary state snapshots or attaching to shared-memory regions after a struct layout change, compiler ABI shift, or across hosts with differing cache-line sizes or endianness causes silent memory corruption. Runtime schema reflection or self-describing serialization formats add parsing overhead and RTTI dependencies.
+
+`layout_guard.hpp` computes a compile-time 64-bit ABI fingerprint (`signature`) from a type's reflected name, size, alignment, `CACHE_LINE_SIZE`, and endianness, reducing startup compatibility checks to a single integer comparison (`verify()`). Engineers should use it at persistence, snapshot, and shared-memory boundaries whenever raw structs are written to disk or mapped across processes and restarts.
+
 The `layout_guard<T>` template in namespace `slabflux::sys` provides compile-time structural and silicon-bound ABI fingerprinting. It generates a unique 64-bit deterministic signature from a type's full compiler-reflected name, size, alignment, target cache-line size, and host endianness.
 
 This mechanism prevents loading incompatible binary state snapshots or shared-memory structures after code modifications, compiler ABI changes, or across mismatched micro-architectures (e.g., differing `CACHE_LINE_SIZE` or endianness). All hashing is performed at compile time (`consteval`/`constexpr`), incurring zero runtime overhead except for a single 64-bit equality check during verification.

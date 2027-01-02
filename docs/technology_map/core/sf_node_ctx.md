@@ -1,13 +1,9 @@
 # SlabFlux Core: Sovereign Node Context ([`sf_node_ctx.hpp`](../../../include/slabflux/core/sf_node_ctx.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** A distributed or replicated SlabFlux node must coordinate LSN reservation, commit-horizon visibility, periodic replication cadence, peer socket lookup for NACK fulfillment, and worker-to-CPU core registration without heap allocations or lock contention on the hot path. Scattering these fields across separate structures or unaligned memory invites false sharing and bounds-unsafe lookups.
-- **What It Is For & Where It Fits:** `slabflux::core::sf_node_ctx` is the shared node coordination context (LSN Engine / Global Clock) in `slabflux::core`. It pairs cache-line-aligned atomic LSN counters (`current_lsn`, `committed_lsn`) with fixed 256-entry lookup tables (`peer_fds` for `slabflux::os::socket_t` and `worker_cores` for CPU affinity), interacting directly with both live execution paths and `replay_saga` during recovery. Engineers use it as the central per-node state handle for reserving LSNs, publishing/reading the committed horizon, and resolving peer sockets or worker core assignments.
-
 ## 1. Architectural Overview
-`slabflux::core::sf_node_ctx` (the LSN Engine / Global Clock) manages the allocated and committed Logical Sequence Number (LSN) horizon for a SlabFlux node, alongside static lookup tables for peer network sockets and worker CPU core affinity.
+A distributed or replicated SlabFlux node must coordinate LSN reservation, commit-horizon visibility, periodic replication cadence, peer socket lookup for NACK fulfillment, and worker-to-CPU core registration without heap allocations or lock contention on the hot path. Scattering these fields across separate structures or unaligned memory invites false sharing and bounds-unsafe lookups.
 
-It serves as the shared coordination context for LSN reservation, periodic replication cadence checks, commit horizon tracking (used by both live execution and `replay_saga`), and NACK peer socket resolution.
+`slabflux::core::sf_node_ctx` is the shared node coordination context (LSN Engine / Global Clock) in `slabflux::core`. It pairs cache-line-aligned atomic LSN counters (`current_lsn`, `committed_lsn`) with fixed 256-entry lookup tables (`peer_fds` for `slabflux::os::socket_t` and `worker_cores` for CPU affinity), interacting directly with both live execution paths and `replay_saga` during recovery. Engineers use it as the central per-node state handle for reserving LSNs, publishing/reading the committed horizon, and resolving peer sockets or worker core assignments.
 
 ## 2. Data Structures, Memory Layout & Alignment
 ```cpp

@@ -1,15 +1,11 @@
 # SlabFlux Sys: TLS Accelerator ([`slabflux/sys/tls_accelerator.hpp`](../../../include/slabflux/sys/tls_accelerator.hpp))
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Performing TLS record encryption in user space (e.g., via OpenSSL `SSL_write`) requires extra buffer copies, user-space cipher execution, and memory-management overhead on the hot I/O path. Additionally, passing key structures into kernel `setsockopt` calls from unpinned stack memory risks page-fault latency spikes and leaves sensitive key material resident in stack frames.
-- **What It Is For & Where It Fits:** `tls_accelerator` offloads `TLS 1.2 AES-GCM-256` transmit encryption directly to Linux Kernel TLS (`kTLS`) and NIC hardware via `TCP_ULP` (`"tls"`) and `SOL_TLS` (`TLS_TX`). It pins (`::mlock`) and flushes (`_mm_clwb` + `_mm_sfence`) the staging `tls12_crypto_info_aes_gcm_256` descriptor before installation and scrubs it with `::explicit_bzero` afterward. Network transport code calls `attach_aes_gcm_crypto(fd, tx)` immediately after the TLS handshake completes to enable zero-copy encrypted `send()`/`sendfile()` paths.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`tls_accelerator` provides a Kernel TLS (`kTLS`) offload interface for zero-copy encrypted TCP transport. It elevates a connected TCP socket to the `"tls"` Upper Layer Protocol (ULP) and installs an `AES-GCM-256` transmit context (`TLS_TX`) directly into the kernel/NIC offload path, eliminating user-space encryption jitter.
+Performing TLS record encryption in user space (e.g., via OpenSSL `SSL_write`) requires extra buffer copies, user-space cipher execution, and memory-management overhead on the hot I/O path. Additionally, passing key structures into kernel `setsockopt` calls from unpinned stack memory risks page-fault latency spikes and leaves sensitive key material resident in stack frames.
 
-To prevent microsecond latency spikes from kernel page faults during `setsockopt`, the staging key-material struct is pinned into physical RAM (`::mlock`) and flushed to the memory controller (`_mm_clwb` + `_mm_sfence`), then scrubbed from user-space with `::explicit_bzero`.
+`tls_accelerator` offloads `TLS 1.2 AES-GCM-256` transmit encryption directly to Linux Kernel TLS (`kTLS`) and NIC hardware via `TCP_ULP` (`"tls"`) and `SOL_TLS` (`TLS_TX`). It pins (`::mlock`) and flushes (`_mm_clwb` + `_mm_sfence`) the staging `tls12_crypto_info_aes_gcm_256` descriptor before installation and scrubs it with `::explicit_bzero` afterward. Network transport code calls `attach_aes_gcm_crypto(fd, tx)` immediately after the TLS handshake completes to enable zero-copy encrypted `send()`/`sendfile()` paths.
 
 ## 2. Data Structures, Memory Layout & Alignment
 

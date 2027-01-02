@@ -1,14 +1,11 @@
 # SlabFlux SYS: HugePage Allocator ([`slabflux/sys/hugepage_allocator.hpp`](../../../include/slabflux/sys/hugepage_allocator.hpp))
 
-## Background & Purpose
-
-- **Why It Exists (The Problem):** Standard C++ heap allocators (`new` / `malloc`) manage 4 KiB virtual pages, suffer from lock contention and arena fragmentation, allow the OS to swap or migrate pages, and exhaust the CPU's Translation Lookaside Buffer (TLB) on large working sets—triggering expensive page-table walks and minor/major page faults on the hot path. Under memory pressure, pages may also silently spill onto remote NUMA nodes or far-memory/CXL tiers.
-- **What It Is For & Where It Fits:** `hugepage_allocator<T>` bypasses the standard heap by mapping and pinning 2 MiB hugepages directly via `mmap(2)` (`MAP_HUGETLB | MAP_LOCKED`), optionally enforcing strict physical NUMA residency (`mbind(2)` with `MPOL_MF_STRICT`) and DRAM-only tiering via `tier_guard::enforce_dram_locality`. It is used for large, latency-critical buffers (such as slabs, ring buffers, and zero-copy host/device transfer regions) where deterministic TLB coverage and guaranteed local DRAM residency are required.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`hugepage_allocator<T>` allocates and pins 2 MiB hugepage-backed virtual memory regions directly via `mmap(2)`, bypassing standard heap allocators. When a target NUMA node is specified, it enforces strict physical NUMA residency via `mbind(2)` and DRAM-only tiering via `tier_guard`.
+Standard C++ heap allocators (`new` / `malloc`) manage 4 KiB virtual pages, suffer from lock contention and arena fragmentation, allow the OS to swap or migrate pages, and exhaust the CPU's Translation Lookaside Buffer (TLB) on large working sets—triggering expensive page-table walks and minor/major page faults on the hot path. Under memory pressure, pages may also silently spill onto remote NUMA nodes or far-memory/CXL tiers.
+
+`hugepage_allocator<T>` bypasses the standard heap by mapping and pinning 2 MiB hugepages directly via `mmap(2)` (`MAP_HUGETLB | MAP_LOCKED`), optionally enforcing strict physical NUMA residency (`mbind(2)` with `MPOL_MF_STRICT`) and DRAM-only tiering via `tier_guard::enforce_dram_locality`. It is used for large, latency-critical buffers (such as slabs, ring buffers, and zero-copy host/device transfer regions) where deterministic TLB coverage and guaranteed local DRAM residency are required.
 
 ## 2. Dependencies
 - System/Standard headers: `<sys/mman.h>`, `<numaif.h>`, `<cstddef>`, `<cstdint>`

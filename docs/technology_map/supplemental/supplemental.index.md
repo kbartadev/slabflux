@@ -1,8 +1,9 @@
 # SLABFLUX Supplemental Technology Map: Index
 
-**Why it exists:** Operations such as human-readable log formatting, HTTP metrics serving, synthetic load generation, fault injection, and OS thread creation introduce heap allocations, syscalls, and scheduling jitter if placed on the critical compute path. The `supplemental` subsystem isolates these supporting capabilities onto background threads, initialization-time setup, or zero-allocation wrappers.
+## Overview
+Operations such as human-readable log formatting, HTTP metrics serving, synthetic load generation, fault injection, and OS thread creation introduce heap allocations, syscalls, and scheduling jitter if placed on the critical compute path. The `supplemental` subsystem isolates these supporting capabilities onto background threads, initialization-time setup, or zero-allocation wrappers.
 
-**How it fits into SlabFlux:** `environment` pins worker and I/O threads to dedicated CPU cores during startup. Hot-path components emit fixed-size `log_event` structs via `logger_client` to `async_logger_node` across a lock-free conduit, route per-session state in $O(1)$ via `session_matrix` (`core::context_vault`), and expose read-only pool/conduit/timing-wheel metrics through `telemetry_gateway`. For testing and benchmarking, `blaster_node`, `load_generator`, and `chaos_engine` drive controlled traffic and wire faults.
+`environment` pins worker and I/O threads to dedicated CPU cores during startup. Hot-path components emit fixed-size `log_event` structs via `logger_client` to `async_logger_node` across a lock-free conduit, route per-session state in $O(1)$ via `session_matrix` (`core::context_vault`), and expose read-only pool/conduit/timing-wheel metrics through `telemetry_gateway`. For testing and benchmarking, `blaster_node`, `load_generator`, and `chaos_engine` drive controlled traffic and wire faults.
 
 ## 1. Extended Utilities
 - [Blueprint: Supplemental](./blueprint_supplemental.md) — Architectural role, API quick-reference, and ownership constraints for off-hot-path logging, load generation, chaos injection, and thread topology.

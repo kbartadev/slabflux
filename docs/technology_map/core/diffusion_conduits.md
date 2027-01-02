@@ -1,46 +1,48 @@
 # SlabFlux Core: Diffusion Conduits ([`spatial_diffusion_conduit.hpp`](../../../include/slabflux/core/spatial_diffusion_conduit.hpp), [`ordered_diffusion_conduit.hpp`](../../../include/slabflux/core/ordered_diffusion_conduit.hpp), [`spsc_diffusion_conduit.hpp`](../../../include/slabflux/core/spsc_diffusion_conduit.hpp))
 
 ## 1. Architectural Overview
-Traditional lock-free queues (like `mpmc_conduit`) rely on centralized, monotonically increasing atomic `head` and `tail` sequence counters to sequence producers and consumers, which in extreme many-core environments become a severe bottleneck due to MESI cache-line bouncing (RFO stalls), while scalar slot-by-slot polling wastes cycles checking individual entries.
+Namespace: `slabflux::core`
 
-The **Diffusion Conduit** family in `slabflux::core` represents a radical departure from traditional queueing theory: it abolishes centralized atomic sequence tickets in favor of a 1-byte `uint8_t` detached state matrix scanned in parallel by AVX2/AVX-512 SIMD registers (`_mm256_cmpeq_epi8`, `_mm256_movemask_epi8`). Within this family, engineers choose `spatial_diffusion_conduit` for unordered maximum-throughput MPMC scatter, `ordered_diffusion_conduit` for macro-FIFO ordering with Head-of-Line bypass, and `spsc_diffusion_conduit` for 1:1 links with zero shared atomics.
+Traditional lock-free queues (such as `mpmc_conduit`) rely on centralized atomic `head` and `tail` sequence counters, which under high multi-core contention suffer MESI cache-line bouncing (Read-For-Ownership stalls), while scalar slot-by-slot polling wastes cycles scanning individual entries.
 
-## 2. SIMD Wavefront Sweeping
-Instead of performing an atomic `fetch_add` to claim a slot, threads act like radar arrays scanning a physical grid:
-- The conduit maintains a compressed `uint8_t` state array (0 = Empty, 1 = Reserved, 2 = Ready, 3 = Claimed).
-- A producer loads 32 state bytes into a single AVX2 `__m256i` register.
-- It executes `_mm256_cmpeq_epi8` to find `STATE_EMPTY`, and extracts the available slots in a single CPU cycle using hardware bit-scanning (`_mm256_movemask_epi8` + `__builtin_ctz` or `countr_one`).
+The **Diffusion Conduit** family replaces centralized atomic sequence tickets with a detached `uint8_t` state array scanned in parallel using AVX2/AVX-512 SIMD instructions (`_mm256_cmpeq_epi8`, `_mm256_movemask_epi8`). Three variants trade ordering guarantees against contention:
+- `spatial_diffusion_conduit`: unordered MPMC scatter for high concurrent throughput.
+- `ordered_diffusion_conduit`: macro-FIFO ordering with head-of-line stall bypass.
+- `spsc_diffusion_conduit`: 1:1 link using local producer/consumer cursors and vectorized state updates.
+
+## 2. SIMD Wavefront Scanning
+Rather than contending on a single `fetch_add` ticket counter to claim slots:
+- The conduit maintains a byte-per-slot `uint8_t` state array (`0` = Empty, `1` = Reserved, `2` = Ready, `3` = Claimed).
+- A producer loads 32 state bytes into an AVX2 `__m256i` register, compares against `STATE_EMPTY` with `_mm256_cmpeq_epi8`, and extracts candidate slot indices via `_mm256_movemask_epi8` + trailing-zero count (`__builtin_ctz` / `std::countr_zero`).
 
 ## 3. Structural Variants
 
-### `spatial_diffusion_conduit` (Maximum Throughput)
-- **Unordered Scatter**: Threads are assigned a unique, hash-based starting index (Cursor). They immediately drift apart and scatter across the matrix.
-- **Zero RFO Contention**: Because no two threads start at the same location, they virtually never touch the same physical cache line, unlocking mathematically perfect linear scaling across NUMA nodes.
+### `spatial_diffusion_conduit` (Unordered MPMC)
+- **Hash-Offset Scatter:** Threads begin scanning from distinct hash-derived cursor offsets to spread cache-line ownership across cores and reduce RFO contention.
+- **Ordering:** Does not guarantee FIFO delivery order.
 
-### `ordered_diffusion_conduit` (Strict FIFO)
-- **Wavefront Clipping**: Maintains strict chronological ordering by advancing a lazy, shared cursor. 
-- Threads use bitmask clipping (`mask &= ~((1ULL << bit_offset) - 1)`) to ensure they only claim slots *ahead* of the active wavefront.
-- **Head-of-Line Bypass**: If Thread A stalls while writing to slot 0, Thread B can still successfully pop slot 1. This achieves true wait-free concurrency without strict blocking.
+### `ordered_diffusion_conduit` (Macro-FIFO with HoL Bypass)
+- **Wavefront Clipping:** Uses a lazily updated shared cursor and bitmask clipping (`mask &= ~((1ULL << bit_offset) - 1)`) so threads claim slots ahead of the active wavefront.
+- **Head-of-Line Bypass:** If one writer stalls while populating slot `k`, another consumer can still drain ready slot `k + 1` rather than blocking on slot `k`.
 
-### `spsc_diffusion_conduit` (The Ultimate 1:1 Matrix)
-- Drops all shared atomics entirely. The Producer and Consumer maintain purely local cursors.
-- Uses AVX-512 `_mm512_storeu_si512` to dump up to 64 bytes of state updates instantaneously.
+### `spsc_diffusion_conduit` (1:1 SPSC Variant)
+- Eliminates shared ticket atomics; producer and consumer maintain local cursors.
+- Uses AVX-512 `_mm512_storeu_si512` (when available) to publish batches of up to 64 state-byte updates per store.
 
-## 4. Hardware SMT Yielding
-When the wavefront identifies zero available slots (`mask == 0`), the threads yield execution ports to their Hyper-Threading siblings via `_mm_pause()` rather than attempting aggressive, bus-locking CAS retries.
+## 4. SMT Backoff
+When a wavefront scan finds no eligible slots (`mask == 0`), threads execute `_mm_pause()` to reduce pipeline power and avoid starving SMT sibling threads instead of spinning on atomic CAS instructions.
 
-## API & Symbols Reference
+## 5. Public API & Symbols Reference
 - `using value_type`
 - `using value_type_pod`
 - `get_diffused_cursor()`
 - `try_push()`
 - `push()`
 - `try_pop()`
-- `constexpr()`
 - `occupancy()`
 - `approx_size()`
 
-## Internal Dependencies
+## 6. Internal Dependencies
 - [`slabflux/core/hot_path_alignment.hpp`](../../../include/slabflux/core/hot_path_alignment.hpp)
 - [`slabflux/platform/os.hpp`](../../../include/slabflux/platform/os.hpp)
 - [`slabflux/core/managed_data.hpp`](../../../include/slabflux/core/managed_data.hpp)

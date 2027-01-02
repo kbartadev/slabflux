@@ -1,11 +1,9 @@
 # Foundation: Supplemental & Chaos Engineering
 
-## Background & Purpose
-- **Why It Exists (The Problem):** Core SlabFlux pipelines require strict determinism, zero heap allocations, and no blocking syscalls on the hot path—requirements that are violated if thread orchestration, string-formatted logging, HTTP metrics serving, session maps, or synthetic fault and load harnesses are implemented naively inline with core execution.
-- **What It Is For & Where It Fits:** This document is the architectural overview of the `slabflux::supplemental` layer, covering out-of-band orchestration (`environment`), asynchronous logging (`async_logger_node`, `logger_client`), telemetry (`telemetry_wrapper`, `telemetry_scraper`, `telemetry_gateway`), O(1) session isolation (`session_matrix`), and stress/chaos testing (`blaster_node`, `load_generator`, `chaos_engine`). Use these components to operate, observe, isolate, and test SlabFlux pipelines without polluting core deterministic paths.
-
 ## 1. Architectural Overview
-The `slabflux::supplemental` namespace provides out-of-band orchestration, observability, session isolation, synthetic load generation, and fault-injection utilities that sit outside the deterministic core. These components are designed either to run on dedicated background/housekeeping threads (logging, HTTP metrics, telemetry scraping) or to execute zero-allocation hot-path wrappers (`telemetry_wrapper`, `session_matrix`) without introducing locks or dynamic allocations into core pipelines.
+Core SlabFlux pipelines require strict determinism, zero heap allocations, and no blocking syscalls on the hot path—requirements that are violated if thread orchestration, string-formatted logging, HTTP metrics serving, session maps, or synthetic fault and load harnesses are implemented naively inline with core execution.
+
+This document is the architectural overview of the `slabflux::supplemental` layer, covering out-of-band orchestration (`environment`), asynchronous logging (`async_logger_node`, `logger_client`), telemetry (`telemetry_wrapper`, `telemetry_scraper`, `telemetry_gateway`), O(1) session isolation (`session_matrix`), and stress/chaos testing (`blaster_node`, `load_generator`, `chaos_engine`). Use these components to operate, observe, isolate, and test SlabFlux pipelines without polluting core deterministic paths.
 
 ## 2. Data Structures & Memory Layout
 - **Environment & Thread Orchestration (`environment.hpp`)**:

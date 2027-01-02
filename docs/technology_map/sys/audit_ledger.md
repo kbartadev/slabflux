@@ -1,13 +1,11 @@
 # SlabFlux Sys: Audit Ledger ([`audit_ledger.hpp`](../../../include/slabflux/sys/audit_ledger.hpp))
 
-## Background & Purpose
-- **Why It Exists:** Standard file-based logging and state-verification streams rely on buffered `write()`/`read()` syscalls, mutex-protected queues, and scalar linear scans, which introduce kernel-space copies, page-cache lock contention, and unpredictable tail latency when auditing high-frequency LSN state transitions.
-- **What It Is For & Where It Fits:** `audit_ledger.hpp` provides an append-only, cache-line-aligned diagnostic ledger with persistent-memory cache-line flushing (`ledger_append_allocator` using `_mm_clwb` and `_mm_sfence`) and read-only `mmap` traversal accelerated by AVX-512 gathers (`audit_ledger::next`). In `rte::environment`, `verify_audit_ledger()` queries `audit_ledger_` during `run_compute()` when `debug_mode_` is active to compare `engine_->compute_health_sum()` against recorded `health_signature` values and trap state divergence. Use it for deterministic post-write persistence and low-overhead LSN-indexed audit verification.
-
 ## 1. Architectural Overview
 Namespace: `slabflux::sys`
 
-`audit_ledger.hpp` implements an append-only, memory-mapped diagnostic ledger for high-speed fault tracking and zero-copy health verification. It separates write-side append allocation (`ledger_append_allocator`, with direct persistent-memory cache-line flushing) from read-side traversal (`audit_ledger`, with AVX-512 gather-accelerated LSN lookup over `mmap`).
+Standard file-based logging and state-verification streams rely on buffered `write()`/`read()` syscalls, mutex-protected queues, and scalar linear scans, which introduce kernel-space copies, page-cache lock contention, and unpredictable tail latency when auditing high-frequency LSN state transitions.
+
+`audit_ledger.hpp` provides an append-only, cache-line-aligned diagnostic ledger with persistent-memory cache-line flushing (`ledger_append_allocator` using `_mm_clwb` and `_mm_sfence`) and read-only `mmap` traversal accelerated by AVX-512 gathers (`audit_ledger::next`). In `rte::environment`, `verify_audit_ledger()` queries `audit_ledger_` during `run_compute()` when `debug_mode_` is active to compare `engine_->compute_health_sum()` against recorded `health_signature` values and trap state divergence.
 
 ## 2. Data Structures, Memory Layout & Alignment
 - **`template <typename T> concept LedgerEntry`**:
