@@ -42,9 +42,11 @@ namespace slabflux::core {
         net::server_ingress ingress_;
 
 #ifdef __linux__
-        // Buffer Ring for Multishot Recv
+        // Buffer Ring for Multishot Recv (Linux IORING_REGISTER_PBUF_RING ceiling is 32768)
+        static constexpr uint32_t BUF_RING_ENTRIES = (Capacity > 32768) ? 32768U : static_cast<uint32_t>(Capacity);
         struct io_uring_buf_ring* buf_ring_{ nullptr };
         uint32_t buf_ring_tail_{ 0 };
+        bool fixed_buffers_registered_{ false };
         static constexpr uint16_t BUFFER_GROUP_ID = 1;
 
         // Bare-metal io_uring state for ultra-fast polling
@@ -73,17 +75,17 @@ namespace slabflux::core {
             cq_ring_mask_ = *ring_.cq.kring_mask;
 
             int ret;
-            buf_ring_ = io_uring_setup_buf_ring(&ring_, Capacity, BUFFER_GROUP_ID, 0, &ret);
+            buf_ring_ = io_uring_setup_buf_ring(&ring_, BUF_RING_ENTRIES, BUFFER_GROUP_ID, 0, &ret);
             if (!buf_ring_) {
-                throw std::system_error(ret, std::generic_category(), "Nexus Node: Buffer ring setup failed");
+                throw std::system_error(-ret, std::generic_category(), "Nexus Node: Buffer ring setup failed");
             }
 
-            // Populate the ring with all buffers from the pool
-            for (uint32_t i = 0; i < Capacity; ++i) {
+            // Populate the ring with buffers from the pool
+            for (uint32_t i = 0; i < BUF_RING_ENTRIES; ++i) {
                 io_uring_buf_ring_add(buf_ring_, mem_pool_.get_ptr(i), sizeof(EventType), i,
-                                      io_uring_buf_ring_mask(Capacity), i);
+                                      io_uring_buf_ring_mask(BUF_RING_ENTRIES), i);
             }
-            io_uring_buf_ring_advance(buf_ring_, Capacity);
+            io_uring_buf_ring_advance(buf_ring_, BUF_RING_ENTRIES);
 
             if (sock_fd_ >= 0) {
                 if (io_uring_register_files(&ring_, &sock_fd_, 1) < 0) {
@@ -98,8 +100,10 @@ namespace slabflux::core {
                 iovs[1] = { .iov_base = aux_buf, .iov_len = aux_len };
             }
 
-            if (io_uring_register_buffers(&ring_, iovs, active_iov_count) < 0) {
-                throw std::runtime_error("Nexus Node: Failed to register fixed buffers (check memlock limit)");
+            if (io_uring_register_buffers(&ring_, iovs, active_iov_count) == 0) {
+                fixed_buffers_registered_ = true;
+            } else {
+                std::cerr << "[WARN] Nexus Node: Fixed buffer registration skipped (check RLIMIT_MEMLOCK).\n";
             }
 
             std::cout << "[IGNITION] Fused Nexus Node engaged via Server Ingress Core " << sq_core_id << ".\n";
@@ -110,7 +114,7 @@ namespace slabflux::core {
 
         ~fused_nexus_node() {
 #ifdef __linux__
-            if (buf_ring_) io_uring_free_buf_ring(&ingress_.get_raw_ring(), buf_ring_, Capacity, BUFFER_GROUP_ID);
+            if (buf_ring_) io_uring_free_buf_ring(&ingress_.get_raw_ring(), buf_ring_, BUF_RING_ENTRIES, BUFFER_GROUP_ID);
 #endif
         }
 
@@ -118,6 +122,13 @@ namespace slabflux::core {
         fused_nexus_node& operator=(const fused_nexus_node&) = delete;
 
         [[nodiscard]] uint64_t get_full_drop_count() const noexcept { return full_drop_count_; }
+        [[nodiscard]] bool has_registered_buffers() const noexcept {
+#ifdef __linux__
+            return fixed_buffers_registered_;
+#else
+            return false;
+#endif
+        }
         
 #ifdef __linux__
         io_uring& get_ring() noexcept { return ingress_.get_raw_ring(); }
@@ -162,7 +173,7 @@ namespace slabflux::core {
                 }
 
                 io_uring_buf_ring_add(buf_ring_, ev, sizeof(EventType), bid,
-                                      io_uring_buf_ring_mask(Capacity), buf_ring_tail_++);
+                                      io_uring_buf_ring_mask(BUF_RING_ENTRIES), buf_ring_tail_++);
 
                 head++;
             }
@@ -185,7 +196,11 @@ namespace slabflux::core {
                     mem_pool_.free(ev);
                     break;
                 }
-                io_uring_prep_read_fixed(sqe, sock_fd_, ev, sizeof(EventType), 0, 0);
+                if (fixed_buffers_registered_) {
+                    io_uring_prep_read_fixed(sqe, sock_fd_, ev, sizeof(EventType), 0, 0);
+                } else {
+                    io_uring_prep_read(sqe, sock_fd_, ev, sizeof(EventType), 0);
+                }
                 io_uring_sqe_set_data(sqe, ev);
             }
             std::atomic_thread_fence(std::memory_order_release);

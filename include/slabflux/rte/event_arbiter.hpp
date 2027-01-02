@@ -96,25 +96,28 @@ namespace slabflux::rte {
          */
         SLAB_FORCE_INLINE void* poll_next(uint8_t& out_type) noexcept {
             // 1. Highest Priority: Admin/Control
-            if (auto* ev = admin_.pop()) {
+            typename AdminBus::value_type admin_ev{};
+            if (admin_.try_pop(admin_ev) && admin_ev) {
                 admin_empty_strike_ = 0;
                 out_type = 0; // ADMIN_TYPE
-                return ev;
+                return admin_ev;
             }
 
             admin_empty_strike_++;
 
             // 2. High Priority: Temporal Ticks (determines state timeouts)
-            if (auto* ev = time_.pop()) {
+            typename TimeBus::value_type time_ev{};
+            if (time_.try_pop(time_ev) && time_ev) {
                 out_type = 1; // TICK_TYPE
-                return ev;
+                return time_ev;
             }
 
             // 3. Normal Priority: Data (Subject to Weighted Strike)
             if (admin_empty_strike_ >= 5) {
-                if (auto* ev = data_.pop()) {
+                typename DataBus::value_type data_ev{};
+                if (data_.try_pop(data_ev) && data_ev) {
                     out_type = 2; // DATA_TYPE
-                    return ev;
+                    return data_ev;
                 }
             }
 

@@ -639,11 +639,13 @@ namespace slabflux::rte {
                 uint64_t cycle_start = __rdtsc();
 
                 // 1. Process Temporal Heartbeat
+                sys::tick_event* tick = nullptr;
                 if (ev_ptr && ev_type == 1) { // TIME
-                    auto* tick = static_cast<sys::tick_event*>(ev_ptr); // Cast to tick event
-                    engine_->process_tick(tick); // Process tick
-                    time_pool_->free(tick);
-                } else if (auto* tick = time_conduit_->pop()) {
+                    tick = static_cast<sys::tick_event*>(ev_ptr); // Cast to tick event
+                } else {
+                    time_conduit_->try_pop(tick);
+                }
+                if (tick) {
                     engine_->process_tick(tick); // Process tick
                     time_pool_->free(tick); // Free tick event
                 }
@@ -973,9 +975,18 @@ namespace slabflux::rte {
             }
 
             if (shm_fd < 0) throw std::system_error(errno, std::generic_category(), "Sovereign SHM access failed");
+
+            struct stat shm_st{};
+            if (is_master || ::fstat(shm_fd, &shm_st) < 0 || static_cast<size_t>(shm_st.st_size) < rb_size) {
+                if (::ftruncate(shm_fd, static_cast<off_t>(rb_size)) < 0) {
+                    int trunc_err = errno;
+                    ::close(shm_fd);
+                    throw std::system_error(trunc_err, std::generic_category(), "Sovereign SHM ftruncate failed");
+                }
+                is_master = true;
+            }
             
-            
-            // Hardening: Attempt 2MB HugePages, fallback to standard pages with mlock
+            // Hardening: Attempt 2MB HugePages, fallback to mlocked standard pages, then standard SHM
             void* rb_ptr = mmap(nullptr, rb_size, PROT_READ | PROT_WRITE,
                                 MAP_SHARED | MAP_HUGETLB | MAP_LOCKED, shm_fd, 0); // Map shared memory
 
@@ -983,8 +994,15 @@ namespace slabflux::rte {
                 rb_ptr = mmap(nullptr, rb_size, PROT_READ | PROT_WRITE, 
                               MAP_SHARED | MAP_LOCKED, shm_fd, 0);
             }
-            
-            if (rb_ptr == MAP_FAILED) throw std::system_error(errno, std::generic_category(), "SHM Mapping Failed (Fatal)");
+
+            if (rb_ptr == MAP_FAILED) {
+                rb_ptr = mmap(nullptr, rb_size, PROT_READ | PROT_WRITE,
+                              MAP_SHARED, shm_fd, 0);
+            }
+
+            int map_err = errno;
+            ::close(shm_fd);
+            if (rb_ptr == MAP_FAILED) throw std::system_error(map_err, std::generic_category(), "SHM Mapping Failed (Fatal)");
 
             // Race Prevention: Only the 'Master' (creator) initializes the memory.
             // Followers attach to the existing historical state.
@@ -992,7 +1010,9 @@ namespace slabflux::rte {
                 new (rb_ptr) RetransBuffer();
             }
             auto rb = std::unique_ptr<RetransBuffer, void(*)(RetransBuffer*)>(
-                static_cast<RetransBuffer*>(rb_ptr), [](RetransBuffer*){ /* No-op deleter for SHM */ });
+                static_cast<RetransBuffer*>(rb_ptr), [](RetransBuffer* p){
+                    if (p) ::munmap(p, sizeof(RetransBuffer));
+                });
             
             auto cr = std::make_unique<Router>(node_id_, *en, *np, *nk, *nkap); // Create router
             
@@ -1021,8 +1041,9 @@ namespace slabflux::rte {
             }
 
             // Recovery: Bind the NACK responder to the Ingress I/O ring
-            // Passing index 1 as it was the second buffer registered in iovs above. // Bind NACK responder
-            auto nr = std::make_unique<net::nack_handler<WireFrame, RingCapacity>>(*rb, *ctx, gn->get_ring(), 1);
+            // Passing index 1 when fixed buffers were registered, -1 otherwise.
+            auto nr = std::make_unique<net::nack_handler<WireFrame, RingCapacity>>(
+                *rb, *ctx, gn->get_ring(), gn->has_registered_buffers() ? 1 : -1);
 
             // Efficiency: Share the async worker pool from Ingress to the Journal
             int master_fd = gn->get_ring_fd();

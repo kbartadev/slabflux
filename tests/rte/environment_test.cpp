@@ -144,7 +144,8 @@ namespace slabflux::test {
             std::string msg = e.what();
             if (msg.find("Operation not permitted") != std::string::npos || 
                 msg.find("CAP_SYS_RAWIO") != std::string::npos ||
-                msg.find("Permission denied") != std::string::npos) {
+                msg.find("Permission denied") != std::string::npos ||
+                msg.find("Function not implemented") != std::string::npos) {
                 GTEST_SKIP() << "Skipping test: Insufficient environment privileges (" << msg << ")";
             } else {
                 throw;
@@ -190,7 +191,8 @@ namespace slabflux::test {
             std::string msg = e.what();
             if (msg.find("Operation not permitted") != std::string::npos || 
                 msg.find("CAP_SYS_RAWIO") != std::string::npos ||
-                msg.find("Permission denied") != std::string::npos) {
+                msg.find("Permission denied") != std::string::npos ||
+                msg.find("Function not implemented") != std::string::npos) {
                 GTEST_SKIP() << "Skipping test: Insufficient environment privileges (" << msg << ")";
             } else {
                 throw;
@@ -232,7 +234,8 @@ namespace slabflux::test {
             std::string msg = e.what();
             if (msg.find("Operation not permitted") != std::string::npos || 
                 msg.find("CAP_SYS_RAWIO") != std::string::npos ||
-                msg.find("Permission denied") != std::string::npos) {
+                msg.find("Permission denied") != std::string::npos ||
+                msg.find("Function not implemented") != std::string::npos) {
                 GTEST_SKIP() << "Skipping test: Insufficient environment privileges (" << msg << ")";
             } else {
                 throw;

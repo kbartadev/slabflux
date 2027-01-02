@@ -107,7 +107,10 @@ namespace slabflux::io {
                                               MAP_PRIVATE | MAP_ANONYMOUS | MAP_POPULATE, -1, 0));
             if (cached_pool_base_ == MAP_FAILED) throw std::runtime_error("Buffer pool mmap failed");
 
-            io_uring_buf_reg reg{.ring_addr = reinterpret_cast<uint64_t>(ibr_), .ring_entries = TotalEntries, .bgid = BGID_INGRESS};
+            io_uring_buf_reg reg{};
+            reg.ring_addr = reinterpret_cast<uint64_t>(ibr_);
+            reg.ring_entries = TotalEntries;
+            reg.bgid = BGID_INGRESS;
             if (::io_uring_register_buf_ring(&ring_, &reg, 0) < 0) throw std::runtime_error("Buf ring reg failed");
 
             io_uring_buf_ring_init(ibr_);
@@ -122,6 +125,7 @@ namespace slabflux::io {
         }
 
         void prime_multishot_receive() noexcept {
+            if (socket_fd_ < 0) return;
             io_uring_sqe* sqe = uring_shim::get_sqe(&ring_);
             if (sqe) {
                 uring_shim::prep_recv_multishot(sqe, socket_fd_, nullptr, 0, 0);
@@ -176,11 +180,17 @@ namespace slabflux::io {
 
             // INDIRECTION HOISTING: Cache all member references in local registers
             auto& ring    = ring_;
+            if (SL_EXPECT_TRUE(::io_uring_cq_ready(&ring) == 0)) {
+                if (SL_UNLIKELY((ring.flags & IORING_SETUP_SQPOLL) &&
+                                (::io_uring_smp_load_acquire(ring.sq.kflags) & IORING_SQ_NEED_WAKEUP))) {
+                    uring_shim::submit(&ring);
+                }
+                return;
+            }
             auto& conduit = conduit_;
             const uint32_t conn_id = static_cast<uint32_t>(socket_fd_);
             const char* pool_ptr   = cached_pool_base_;
             bool terminated = false;
-            bool need_submit = false;
 
             // ARCHITECTURE MIRROR: Drain until dry to prevent CQ saturation.
             // This keeps hardware descriptors hot and matches the egress "perfect combo".
@@ -238,14 +248,9 @@ namespace slabflux::io {
             // Auto-reprime: Ensure the engine doesn't go dark during the benchmark
             if (SL_UNLIKELY(terminated && running_sentinel_.load(std::memory_order_relaxed))) {
                 prime_multishot_receive();
-            need_submit = true;
+            } else if (SL_UNLIKELY((ring.flags & IORING_SETUP_SQPOLL) && (::io_uring_smp_load_acquire(ring.sq.kflags) & IORING_SQ_NEED_WAKEUP))) {
+                uring_shim::submit(&ring);
             }
-
-        if (need_submit) {
-            uring_shim::submit(&ring);
-        } else if (SL_UNLIKELY((ring.flags & IORING_SETUP_SQPOLL) && (::io_uring_smp_load_acquire(ring.sq.kflags) & IORING_SQ_NEED_WAKEUP))) {
-            uring_shim::submit(&ring);
-        }
         }
 
         /** @brief Internal vectorized release to avoid redundant doorbell triggers during poll loop. */

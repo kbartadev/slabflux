@@ -58,6 +58,8 @@
 #endif
 #include <x86intrin.h>
 #include <stdexcept>
+#include <system_error>
+#include <cerrno>
 #include "wire_frame_lsn.hpp"
 #include "slabflux/core/sequence_generator.hpp"
 #include "slabflux/core/hot_path_alignment.hpp"
@@ -124,29 +126,47 @@ class alignas(64) server_ingress {
 public:
     server_ingress(int entries, int sq_core_id = -1, int attach_fd = -1, int cq_entries = 0) {
 #ifdef __linux__
-        io_uring_params params{};
-        if (sq_core_id >= 0) {
-            params.flags |= IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
-            params.sq_thread_cpu = sq_core_id;
-            // Tuning: Increase idle time to 10s to ensure the SQPOLL kthread 
-            // remains active during bursty NACK traffic, avoiding wakeup syscall latency.
-            params.sq_thread_idle = 10000;
-        }
-        // Efficiency: DEFER_TASKRUN requires SINGLE_ISSUER.
-        params.flags |= IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_COOP_TASKRUN | IORING_SETUP_DEFER_TASKRUN;
+        // Clamp ring dimensions to Linux io_uring architectural ceilings
+        // (IORING_MAX_ENTRIES = 32768, IORING_MAX_CQ_ENTRIES = 65536).
+        const unsigned sq_size = static_cast<unsigned>(entries > 32768 ? 32768 : (entries > 0 ? entries : 256));
+        const unsigned cq_size = static_cast<unsigned>(cq_entries > 65536 ? 65536 : cq_entries);
 
-        // Efficiency: Share the async worker pool (io-wq) if a master ring exists.
-        // This reduces kernel thread overhead and improves resource locality.
-        if (attach_fd >= 0) {
-            params.flags |= IORING_SETUP_ATTACH_WQ;
-            params.wq_fd = attach_fd;
+        auto try_init = [&](bool use_sqpoll, bool use_taskrun_opts) -> int {
+            io_uring_params params{};
+            if (use_sqpoll && sq_core_id >= 0) {
+                params.flags |= IORING_SETUP_SQPOLL | IORING_SETUP_SQ_AFF;
+                params.sq_thread_cpu = static_cast<uint32_t>(sq_core_id);
+                // Tuning: Increase idle time to 10s to ensure the SQPOLL kthread
+                // remains active during bursty NACK traffic, avoiding wakeup syscall latency.
+                params.sq_thread_idle = 10000;
+            }
+            if (use_taskrun_opts) {
+                // Note: Linux prohibits COOP_TASKRUN / DEFER_TASKRUN when SQPOLL is enabled.
+                params.flags |= IORING_SETUP_SINGLE_ISSUER | IORING_SETUP_COOP_TASKRUN | IORING_SETUP_DEFER_TASKRUN;
+            }
+            if (attach_fd >= 0) {
+                params.flags |= IORING_SETUP_ATTACH_WQ;
+                params.wq_fd = static_cast<uint32_t>(attach_fd);
+            }
+            if (cq_size > 0) {
+                params.flags |= IORING_SETUP_CQSIZE;
+                params.cq_entries = cq_size;
+            }
+            return io_uring_queue_init_params(sq_size, &ring_, &params);
+        };
+
+        int ret = -EINVAL;
+        if (sq_core_id >= 0) {
+            ret = try_init(true, false);
         }
-        if (cq_entries > 0) {
-            params.flags |= IORING_SETUP_CQSIZE;
-            params.cq_entries = cq_entries;
+        if (ret < 0) {
+            ret = try_init(false, true);
         }
-        if (io_uring_queue_init_params(entries, &ring_, &params) < 0) {
-            throw std::runtime_error("Failed to initialize io_uring for server_ingress");
+        if (ret < 0) {
+            ret = try_init(false, false);
+        }
+        if (ret < 0) {
+            throw std::system_error(-ret, std::generic_category(), "Failed to initialize io_uring for server_ingress");
         }
         initialized_ = true;
 #endif
