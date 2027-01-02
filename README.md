@@ -205,10 +205,12 @@ SlabFlux is engineered for:
 
 ## Build Instructions
 
+See **[`docs/BUILD_GUIDE.md`](./docs/BUILD_GUIDE.md)** for full CMake, CTest, standalone sanitizer, `slabflux_meta`, and Debian packaging instructions.
+
 ### Linux (Production)
 - GCC 12+ / Clang 16+  
 - AVX‑512 recommended  
-- Requires: `libxdp`, `libbpf`, `liburing`, `libnuma`
+- Requires: `libxdp`, `libbpf`, `liburing`, `libnuma` (optional: `libdpdk`)
 
 ### Windows (Research)
 - Visual Studio 2022  

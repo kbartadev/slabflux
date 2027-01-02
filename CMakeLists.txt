@@ -95,23 +95,37 @@ else()
     pkg_check_modules(LIBLZMA REQUIRED liblzma) # For elf compression
     pkg_check_modules(LIBZ REQUIRED zlib)
 
-    # 1. Probe for DPDK using PkgConfig framework
+    # 1. Probe for optional DPDK using PkgConfig
     pkg_check_modules(DPDK libdpdk)
+    set(SLABFLUX_HAS_DPDK OFF)
 
-    # 2. Strict fallback mapping for modern Debian architecture layouts
-    if(NOT DPDK_FOUND)
-        set(DPDK_INCLUDE_DIRS
-            "/usr/include/dpdk"
-            "/usr/include/x86_64-linux-gnu/dpdk"
+    if(DPDK_FOUND)
+        set(SLABFLUX_HAS_DPDK ON)
+        set(DPDK_RESOLVED_LIBS ${DPDK_LINK_LIBRARIES})
+        message(STATUS "SlabFlux DPDK: ENABLED (via pkg-config libdpdk)")
+    else()
+        # Fallback probe for Debian/Ubuntu installations without pkg-config discovery
+        find_path(_SF_DPDK_INC rte_eal.h
+            PATHS /usr/include /usr/local/include
+            PATH_SUFFIXES dpdk x86_64-linux-gnu/dpdk aarch64-linux-gnu/dpdk
         )
-        set(DPDK_LIBRARIES
-            dpdk
-            rte_eal
-            rte_ethdev
-            rte_mbuf
-            rte_mempool
-            rte_ring
-        )
+        find_library(_SF_RTE_EAL rte_eal)
+        if(_SF_DPDK_INC AND _SF_RTE_EAL)
+            set(SLABFLUX_HAS_DPDK ON)
+            set(DPDK_INCLUDE_DIRS "${_SF_DPDK_INC}")
+            set(DPDK_RESOLVED_LIBS "${_SF_RTE_EAL}")
+            foreach(_rte_lib rte_ethdev rte_mbuf rte_mempool rte_ring)
+                find_library(_SF_${_rte_lib} ${_rte_lib})
+                if(_SF_${_rte_lib})
+                    list(APPEND DPDK_RESOLVED_LIBS "${_SF_${_rte_lib}}")
+                endif()
+            endforeach()
+            message(STATUS "SlabFlux DPDK: ENABLED (via library probe)")
+        else()
+            set(DPDK_INCLUDE_DIRS "")
+            set(DPDK_RESOLVED_LIBS "")
+            message(STATUS "SlabFlux DPDK: NOT FOUND (building without DPDK; install libdpdk-dev to enable DPDK targets)")
+        endif()
     endif()
 
     # 3. Bind discovered include paths to interface boundary
@@ -143,7 +157,7 @@ else()
         ${LIBBZ2_LIBRARIES}
         ${LIBLZMA_LIBRARIES}
         ${LIBZ_LIBRARIES}
-        ${DPDK_LIBRARIES}
+        ${DPDK_RESOLVED_LIBS}
         numa
         "-Wl,--end-group"
         rt

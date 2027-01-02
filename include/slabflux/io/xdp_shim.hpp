@@ -53,7 +53,11 @@
 
 #pragma once
 #include <sys/socket.h>
+#if __has_include(<xdp/xsk.h>)
+#include <xdp/xsk.h>
+#else
 #include <bpf/xsk.h>
+#endif
 #include <bpf/bpf.h> // For bpf_map_update_elem
 #include <linux/if_xdp.h>
 #include <cstdint>

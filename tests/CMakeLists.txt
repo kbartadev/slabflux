@@ -88,10 +88,33 @@ endforeach()
 file(GLOB_RECURSE ALL_SLABFLUX_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp")
 list(FILTER ALL_SLABFLUX_SOURCES EXCLUDE REGEX ".*fuzz/.*")
 
+set(DPDK_ONLY_PATTERNS
+    "dpdk_"
+    "api_traffic_test"
+    "public_api_security_test"
+    "public_api_traffic_test"
+    "quic_engine_test"
+    "tcp_chaotic_flow_test"
+    "tcp_flow_test"
+    "tls_engine_test"
+)
+
+set(STANDALONE_MAIN_SOURCES
+    "verify_hot_path.cpp"
+    "verify_hft_stack.cpp"
+    "verify_net_exploits.cpp"
+    "industrial_suite_main.cpp"
+)
+
 set(FILTERED_SOURCES "")
 foreach(SRC_PATH ${ALL_SLABFLUX_SOURCES})
     get_filename_component(SRC_NAME ${SRC_PATH} NAME)
     set(KEEP_FILE TRUE)
+
+    # Exclude standalone main() tests from the unified GTest executable
+    if(SRC_NAME IN_LIST STANDALONE_MAIN_SOURCES)
+        set(KEEP_FILE FALSE)
+    endif()
 
     # Filter Windows-only files on non-Windows
     if(NOT WIN32)
@@ -106,6 +129,16 @@ foreach(SRC_PATH ${ALL_SLABFLUX_SOURCES})
     # Filter Linux-only files on non-Linux
     if(WIN32)
         foreach(PATTERN IN LISTS LINUX_ONLY_PATTERNS)
+            if(SRC_NAME MATCHES ".*${PATTERN}.*")
+                set(KEEP_FILE FALSE)
+                break()
+            endif()
+        endforeach()
+    endif()
+
+    # Filter DPDK-only tests when libdpdk is not installed
+    if(NOT SLABFLUX_HAS_DPDK)
+        foreach(PATTERN IN LISTS DPDK_ONLY_PATTERNS)
             if(SRC_NAME MATCHES ".*${PATTERN}.*")
                 set(KEEP_FILE FALSE)
                 break()

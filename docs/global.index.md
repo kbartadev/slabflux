@@ -18,7 +18,8 @@ Documentation for integrating with and extending the SlabFlux framework.
 | **[API Reference](spec.ref.api_reference.md)** | Full technical definitions for the Core, Compute, and Network namespaces. |
 | **[Technical Mastery](tutorials/tut.index.md)** | Progressive implementation tracks for developers. |
 | **[Decision Ledger](adrs/adr.index.md)** | Architectural Decision Records (ADR) justifying system mechanics. |
-| **[Build & Integration](spec.08.build.and.integration.md)** | Toolchain requirements and reproducible build instructions. |
+| **[Build & Test Guide](BUILD_GUIDE.md)** | Dependencies, CMake/CTest build, standalone sanitizer suites, `slabflux_meta`, and `.deb` builds. |
+| **[Build & Integration](spec.08.build.and.integration.md)** | Toolchain requirements and reproducible build specification. |
 
 ## 🏗 System Architecture
 Deep dives into the physical and mechanical foundations of the engine.
