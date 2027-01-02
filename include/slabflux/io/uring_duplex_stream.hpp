@@ -107,11 +107,10 @@ public:
         if (posix_memalign((void**)&br, 4096, bytes) != 0)
             throw std::runtime_error("buf ring alloc failed");
 
-        io_uring_buf_reg reg{
-            .ring_addr = (uint64_t)br,
-            .ring_entries = (uint32_t)b_count,
-            .bgid = BGID
-        };
+        io_uring_buf_reg reg{};
+        reg.ring_addr = (uint64_t)br;
+        reg.ring_entries = (uint32_t)b_count;
+        reg.bgid = BGID;
         if (io_uring_register_buf_ring(&ring, &reg, 0) < 0)
             throw std::runtime_error("buf ring reg failed");
 
@@ -230,7 +229,7 @@ public:
                     if ((fl & IORING_CQE_F_MORE) == 0) rx_active = false;
 
                     // SOFTWARE PREFETCH: Parallelize L1 cache fetch with iteration logic
-                    if (i + 1 < count) [[likely]] {
+                    if (i + 1 < count && i + 1 < 32) [[likely]] {
                         const uint32_t nf = cqes[i+1]->flags;
                         if (nf & IORING_CQE_F_BUFFER) {
                             _mm_prefetch(reinterpret_cast<const char*>(dmap[nf >> IORING_CQE_BUFFER_SHIFT]), _MM_HINT_T0);

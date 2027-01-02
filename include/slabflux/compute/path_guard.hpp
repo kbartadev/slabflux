@@ -67,10 +67,16 @@
 
   // SLAB_FLAT_PATH: Prevents the CPU from making "guesses" at the loop level.
   // Full unrolling turns a loop into a straight line of instructions.
+#ifndef SLAB_FLAT_PATH
+#if defined(__clang__)
 #define SLAB_FLAT_PATH \
     _Pragma("clang loop unroll(full)") \
     _Pragma("clang loop vectorize(disable)") \
     _Pragma("clang loop interleave(disable)")
+#else
+#define SLAB_FLAT_PATH
+#endif
+#endif
 
 // Branch hints to prime the hardware Branch Target Buffer (BTB)
 #define SL_EXPECT_TRUE(x)  __builtin_expect(!!(x), 1)

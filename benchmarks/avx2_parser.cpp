@@ -197,7 +197,7 @@ SLAB_FORCE_INLINE void submit_nvme_write_async(std::string_view payload) noexcep
 #endif
 }
 
-SLAB_FORCE_INLINE void on_fast_path(std::string_view header, std::string_view payload) noexcept {
+SLAB_FORCE_INLINE void on_fast_path(std::string_view /*header*/, std::string_view payload) noexcept {
 
     // 1 cycle: What is this packet? (AVX2)
     uint64_t intent_mask = parse_intent_avx2(payload);

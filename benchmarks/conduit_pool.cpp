@@ -79,8 +79,6 @@ struct alignas(64) bench_event {
  */
 template <typename PoolType, typename ConduitType>
 static void BM_Slabflux_Push_Template(benchmark::State& state) {
-    // Capacity for push-only benchmarks needs to be large to avoid overflow without a consumer
-    constexpr size_t capacity = 131072;
     PoolType p; // PoolType should be instantiated with bench_event and capacity
     ConduitType c; // ConduitType should be instantiated with bench_event* and capacity
 

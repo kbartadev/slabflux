@@ -99,7 +99,10 @@ namespace slabflux::io {
             if (::posix_memalign(reinterpret_cast<void**>(&ibr_), 4096, ring_size_bytes) != 0)
                 throw std::runtime_error("Buffer ring allocation failed");
 
-            io_uring_buf_reg reg{.ring_addr = reinterpret_cast<uint64_t>(ibr_), .ring_entries = 4096, .bgid = BGID_INGRESS};
+            io_uring_buf_reg reg{};
+            reg.ring_addr = reinterpret_cast<uint64_t>(ibr_);
+            reg.ring_entries = 4096;
+            reg.bgid = BGID_INGRESS;
             if (::io_uring_register_buf_ring(&ring, &reg, 0) < 0) throw std::runtime_error("Buf ring reg failed");
 
             io_uring_buf_ring_init(ibr_);

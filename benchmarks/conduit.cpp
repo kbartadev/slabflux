@@ -97,7 +97,7 @@ template <typename Conduit, typename T>
 static void BM_Conduit_Latency(benchmark::State& state) {
     Conduit conduit;
     T val = {};
-    T out;
+    T out{};
     for (auto _ : state) {
         conduit.try_push(val);
         conduit.try_pop(out);
@@ -189,7 +189,7 @@ static void BM_MpmcConduit_ContentionThroughput(benchmark::State& state) {
                 if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
         } else {
-            uint64_t out;
+            uint64_t out = 0;
             while (SL_EXPECT_FALSE(!shared_conduit.try_pop(out))) {
                 if (!state.KeepRunning()) return;
                 if (oversubscribed) std::this_thread::yield(); else _mm_pause();
@@ -227,7 +227,7 @@ static void BM_MpmcShardedConduit_ContentionThroughput(benchmark::State& state) 
                 if (oversubscribed) std::this_thread::yield(); else _mm_pause();
             }
         } else {
-            uint64_t out;
+            uint64_t out = 0;
             while (SL_EXPECT_FALSE(!shared_conduit.try_pop(out))) {
                 if (!state.KeepRunning()) return;
                 if (oversubscribed) std::this_thread::yield(); else _mm_pause();
@@ -246,7 +246,7 @@ static void BM_RingConduit_ZeroCopy_ReserveCommit(benchmark::State& state) {
         uint64_t* slot = conduit.reserve();
         *slot = 0xFEED;
         conduit.commit();
-        uint64_t out;
+        uint64_t out = 0;
         conduit.try_pop(out);
         benchmark::DoNotOptimize(out);
     }
@@ -278,7 +278,6 @@ static void BM_MatrixConduit_Latency(benchmark::State& state) {
 static void BM_MatrixConduit_BatchThroughput_Variable(benchmark::State& state) {
     const size_t batch_size = state.range(0);
     mpmc_matrix_conduit<uint64_t, 65536, 8> conduit;
-    uint64_t in_batch[64];
     uint64_t out_batch[64];
 
     for (auto _ : state) {

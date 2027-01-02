@@ -74,7 +74,7 @@ namespace slabflux::compute {
             float decay_factor,
             float confidence,
             uint32_t expected_identity,
-            uint8_t* __restrict__ aphasic_horizon
+            uint8_t* __restrict__ /*aphasic_horizon*/
         ) noexcept {
             
             __m512 v_decay = _mm512_set1_ps(decay_factor);

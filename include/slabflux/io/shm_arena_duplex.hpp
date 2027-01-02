@@ -167,8 +167,8 @@ namespace slabflux::io {
             }
 
             if (is_primary_) {
-                std::memset(ctrl_, 0, sizeof(shm_control_block));
-                std::memset(data_, 0, sizeof(shm_data_matrix));
+                std::memset(static_cast<void*>(ctrl_), 0, sizeof(shm_control_block));
+                std::memset(static_cast<void*>(data_), 0, sizeof(shm_data_matrix));
                 
                 remote_tx_ack_ = &ctrl_->physical_rx_ack;
                 local_tx_gate_ = &ctrl_->physical_tx_gate;

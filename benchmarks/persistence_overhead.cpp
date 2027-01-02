@@ -78,11 +78,8 @@ static void BM_Durable_Sink_Throughput(benchmark::State& state) {
         char data[128];
     };
 
-    // 2 GB arena
-    constexpr size_t ArenaSize = 2147483648ULL;
-    
     durable_sink<raw_frame, slabflux::io::durable_journal<raw_frame>> sink(log_path.c_str()); // Using mmap-based journal
-    raw_frame sample{ .timestamp = 0xDEADBEEF };
+    raw_frame sample{ 0xDEADBEEF, {} };
 
     // The loop runs as long as GBM requests it. Since we limit the iteration count
     // at registration time, reserve_slot is guaranteed to never return nullptr.
@@ -123,15 +120,12 @@ static void BM_IoUring_Durable_Sink_Throughput(benchmark::State& state) {
         char data[128];
     };
 
-    // 2 GB arena
-    constexpr size_t ArenaSize = 2147483648ULL;
-    
     // FIX: Optimized core distribution. Benchmark threads occupy lower cores,
     // so we place the kernel I/O pollers on the upper half of the topology.
     const int sq_cpu = (std::thread::hardware_concurrency() / 2 + state.thread_index()) % (int)std::thread::hardware_concurrency();
     
     durable_sink<raw_frame, io_uring_durable_journal<raw_frame>> sink(log_path.c_str(), sq_cpu);
-    raw_frame sample{ .timestamp = 0xDEADBEEF };
+    raw_frame sample{ 0xDEADBEEF, {} };
 
     for (auto _ : state) {
         raw_frame* slot = sink.reserve_slot();

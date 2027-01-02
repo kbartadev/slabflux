@@ -133,10 +133,14 @@
 #define SL_START_HOT_REGION
 #define SL_END_HOT_REGION
 
+#if defined(__clang__)
 #define SLAB_FLAT_PATH \
     _Pragma("clang loop unroll(full)") \
     _Pragma("clang loop vectorize(disable)") \
     _Pragma("clang loop interleave(disable)")
+#else
+#define SLAB_FLAT_PATH
+#endif
 
 // I/O Priority: Real-time class for control-plane persistence
 #define SLAB_IOPRIO_RT (static_cast<int>(IOPRIO_PRIO_VALUE(IOPRIO_CLASS_RT, 0)))

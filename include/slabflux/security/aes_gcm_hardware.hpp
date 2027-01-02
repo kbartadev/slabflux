@@ -417,7 +417,6 @@ namespace slabflux::security {
                     _mm512_castsi128_si512(h_pow[7]), h_pow[6], 1), h_pow[5], 2), h_pow[4], 3);
                 const __m512i v_h1 = _mm512_inserti64x2(_mm512_inserti64x2(_mm512_inserti64x2(
                     _mm512_castsi128_si512(h_pow[3]), h_pow[2], 1), h_pow[1], 2), h_pow[0], 3);
-                const __m512i v_state_mask = _mm512_castsi128_si512(ghash_state);
 
                 __m512i rk512[11];
                 for (int r = 0; r < 11; ++r) rk512[r] = _mm512_broadcast_i64x2(round_keys[r]);

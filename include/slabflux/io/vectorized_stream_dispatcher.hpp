@@ -119,7 +119,11 @@ namespace slabflux::io {
             alignas(64) std::size_t lane_counts[LanesCount] = {0};
 
             // 1st PHASE: Grouping (Sharding) in pure scalar, software-prefetched fashion
+            #if defined(__clang__)
             #pragma unroll
+            #elif defined(__GNUC__)
+            #pragma GCC unroll 8
+            #endif
             for (std::size_t i = 0; i < 8; ++i) {
                 // Compute pointer-based hash/lane index (e.g. from lower bits of the memory address)
                 uint64_t target_lane_id = (reinterpret_cast<uint64_t>(raw_batch[i]) >> 6) & LANE_MASK;

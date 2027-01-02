@@ -245,6 +245,7 @@ namespace slabflux::io {
                 io_uring_cqe* cqes[MAX_BURST_SIZE];
                 unsigned cqe_count = uring_shim::peek_batch_cqe(&ring, cqes, MAX_BURST_SIZE);
                 if (SL_EXPECT_TRUE(cqe_count == 0)) break;
+                if (SL_UNLIKELY(cqe_count > MAX_BURST_SIZE)) cqe_count = MAX_BURST_SIZE;
 
                 alignas(64) typename InboundConduit::value_type rx_token_batch[MAX_BURST_SIZE];
                 std::size_t rx_tokens_collected = 0;
@@ -259,7 +260,7 @@ namespace slabflux::io {
                     const io_uring_cqe* cqe = cqes[i];
             
                     // SOFTWARE PREFETCH: Parallelize L1 cache fetch
-                    if (i + 1 < cqe_count) [[likely]] {
+                    if (i + 1 < cqe_count && i + 1 < MAX_BURST_SIZE) [[likely]] {
                         const uint32_t nf = cqes[i+1]->flags;
                         if (nf & IORING_CQE_F_BUFFER) {
                             _mm_prefetch(in_pool + (static_cast<size_t>(nf >> IORING_CQE_BUFFER_SHIFT) << 11), _MM_HINT_T0);

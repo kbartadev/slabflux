@@ -142,7 +142,7 @@ namespace slabflux::io {
             uint32_t rx_count = xdp_shim::rx_peek(&rx_ring_, BATCH_SIZE, &rx_idx);
             if (rx_count > 0) {
                 alignas(64) typename InboundConduit::value_type rx_tokens[BATCH_SIZE];
-                alignas(64) uint64_t recycled_addrs[BATCH_SIZE];
+                alignas(64) uint64_t recycled_addrs[BATCH_SIZE]{};
 
                 #if defined(__GNUC__) && !defined(__clang__)
                 #pragma GCC unroll 32
@@ -170,19 +170,20 @@ namespace slabflux::io {
                 rx_total_ingressed_ += rx_count;
 
                 // Batch push to logic pipeline
-                std::size_t pushed = ingress_conduit_.push_batch(rx_tokens, rx_count);
+                (void)ingress_conduit_.push_batch(rx_tokens, rx_count);
                 
                 // 3. REFILL FILL RING (Recycle reaped RX buffers immediately)
                 uint32_t fill_idx = 0;
                 uint32_t reserved = xdp_shim::fill_reserve(&fill_ring_, rx_count, &fill_idx);
-                if (reserved > 0) {
+                uint32_t to_refill = (reserved < rx_count) ? reserved : rx_count;
+                if (to_refill > 0) {
                     #if defined(__GNUC__) && !defined(__clang__)
                     #pragma GCC unroll 32
                     #endif
-                    for (uint32_t i = 0; i < reserved; ++i) {
+                    for (uint32_t i = 0; i < to_refill; ++i) {
                         *xdp_shim::fill_addr(&fill_ring_, fill_idx + i) = recycled_addrs[i];
                     }
-                    xdp_shim::fill_submit(&fill_ring_, reserved);
+                    xdp_shim::fill_submit(&fill_ring_, to_refill);
                 }
             }
 

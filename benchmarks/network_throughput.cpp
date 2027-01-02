@@ -695,10 +695,14 @@ static void BM_xdp_duplex(benchmark::State& state) {
     static xdp_desc rx_ring_mem[1024], tx_ring_mem[1024];
     static uint64_t fill_ring_mem[1024], comp_ring_mem[1024];
 
-    ::xsk_ring_prod fill{ .mask = 1023, .size = 1024, .producer = &f_p, .consumer = &f_c, .ring = fill_ring_mem, .flags = &f_f };
-    ::xsk_ring_cons comp{ .mask = 1023, .size = 1024, .producer = &c_p, .consumer = &c_c, .ring = comp_ring_mem, .flags = &c_f };
-    ::xsk_ring_cons rx{ .mask = 1023, .size = 1024, .producer = &r_p, .consumer = &r_c, .ring = rx_ring_mem, .flags = &r_f };
-    ::xsk_ring_prod tx{ .mask = 1023, .size = 1024, .producer = &t_p, .consumer = &t_c, .ring = tx_ring_mem, .flags = &t_f };
+    ::xsk_ring_prod fill{};
+    fill.mask = 1023; fill.size = 1024; fill.producer = &f_p; fill.consumer = &f_c; fill.ring = fill_ring_mem; fill.flags = &f_f;
+    ::xsk_ring_cons comp{};
+    comp.mask = 1023; comp.size = 1024; comp.producer = &c_p; comp.consumer = &c_c; comp.ring = comp_ring_mem; comp.flags = &c_f;
+    ::xsk_ring_cons rx{};
+    rx.mask = 1023; rx.size = 1024; rx.producer = &r_p; rx.consumer = &r_c; rx.ring = rx_ring_mem; rx.flags = &r_f;
+    ::xsk_ring_prod tx{};
+    tx.mask = 1023; tx.size = 1024; tx.producer = &t_p; tx.consumer = &t_c; tx.ring = tx_ring_mem; tx.flags = &t_f;
 
     for (int i = 0; i < 1024; ++i) { rx_ring_mem[i].addr = i * 64; rx_ring_mem[i].len = 64; comp_ring_mem[i] = i * 64; }
 

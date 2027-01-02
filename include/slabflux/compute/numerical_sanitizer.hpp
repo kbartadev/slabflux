@@ -127,7 +127,7 @@ namespace slabflux::compute {
                         v_correction = v_baseline;
                     }
 
-                    __m512 v_sanitized = stability_guard<GuardPolicy>::apply(v_data, invalid_mask, v_baseline);
+                    __m512 v_sanitized = stability_guard<GuardPolicy>::apply(v_data, invalid_mask, v_correction);
                     _mm512_store_ps(&elements[i], v_sanitized);
                 }
             }

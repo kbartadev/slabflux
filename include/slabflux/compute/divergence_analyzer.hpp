@@ -96,7 +96,11 @@ namespace slabflux::compute {
          */
         static SLAB_HOT bool has_anomalies(const auto& block) noexcept {
             if constexpr (Capacity == 64 && std::is_same_v<T, float>) {
+                #if defined(__clang__)
                 #pragma unroll 4
+                #elif defined(__GNUC__)
+                #pragma GCC unroll 4
+                #endif
                 for (size_t i = 0; i < 64; i += 16) {
                     __m512 v = _mm512_load_ps(&block.elements[i]);
                     // Safety Mask: 0x99 detects QNaN, SNaN, and +/- Infinity.

@@ -154,8 +154,8 @@ namespace slabflux::io {
             }
 
             if (is_primary_) {
-                std::memset(ctrl_, 0, sizeof(shm_control_block));
-                std::memset(data_, 0, sizeof(shm_data_matrix));
+                std::memset(static_cast<void*>(ctrl_), 0, sizeof(shm_control_block));
+                std::memset(static_cast<void*>(data_), 0, sizeof(shm_data_matrix));
                 
                 remote_tx_head_ = &ctrl_->rx_head;
                 local_tx_tail_ptr_ = &ctrl_->tx_tail;
@@ -222,7 +222,9 @@ namespace slabflux::io {
                 char* dst_data = target_slots[target_idx].frame.data;
                 size_t bytes_to_copy = raw_packet->payload_length;
                 
+                #if defined(__clang__)
                 #pragma unroll
+                #endif
                 for(size_t v = 0; v < bytes_to_copy / 64; ++v) {
                     _mm512_storeu_si512(reinterpret_cast<__m512i*>(dst_data + v * 64), _mm512_loadu_si512(reinterpret_cast<const __m512i*>(src_data + v * 64)));
                 }

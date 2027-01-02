@@ -102,7 +102,9 @@ namespace slabflux::orchestration {
             uint64_t mask = active_event_mask.load(std::memory_order_acquire);
             if (mask == 0) return; // Zero active events, zero CPU usage
 
+#if defined(__clang__)
 #pragma unroll
+#endif
             for (int step = 0; step < MaxDepth; ++step) {
                 // SIMD‑accelerated matrix multiplication / network path computation
                 mask = compute_simd_transitions(node_states, mask);

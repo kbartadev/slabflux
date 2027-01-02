@@ -40,7 +40,11 @@ public:
         : input_a_(source_a), input_b_(source_b), output_(destination) {}
 
     void continuous_evaluation_loop() noexcept {
-        #pragma unroll 1 
+        #if defined(__clang__)
+        #pragma unroll 1
+        #elif defined(__GNUC__)
+        #pragma GCC unroll 1
+        #endif
         while (true) {
             // 1. Zero-abstraction C++ Atomic read (Acquire) - Eliminates std::atomic_ref overhead
 #if defined(__GNUC__) || defined(__clang__)

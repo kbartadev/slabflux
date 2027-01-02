@@ -1,9 +1,6 @@
 /*
  * SPDX-License-Identifier: LicenseRef-SlabFlux-Source-Available
  *
- /*
- * SPDX-License-Identifier: LicenseRef-SlabFlux-Source-Available
- *
  * ============================================================================
  * SLABFLUX SOFTWARE ENGINE
  * Copyright (c) 2026 Kristóf Barta (https://github.com/kbartadev)

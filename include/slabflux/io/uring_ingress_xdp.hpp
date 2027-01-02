@@ -141,7 +141,7 @@ namespace slabflux::io {
             const char* __restrict__ umem_base = static_cast<const char*>(buffer_area_);
             const size_t offset_const = DATA_OFFSET;
 
-            alignas(64) uint64_t recycled_addrs[BATCH_SIZE];
+            alignas(64) uint64_t recycled_addrs[BATCH_SIZE]{};
 
             // VECTORIZED DISPATCH: If logic supports it, pass the entire batch to avoid call overhead
             if constexpr (requires { logic_.on_vector_batch(static_cast<T**>(nullptr), 0); }) {
@@ -189,14 +189,15 @@ namespace slabflux::io {
             // 4. REFILL RESERVATION
             uint32_t fill_idx = 0;
             const uint32_t reserved = xdp_shim::fill_reserve(&fill_ring, rcvd, &fill_idx);
-            if (SL_EXPECT_TRUE(reserved > 0)) {
+            const uint32_t to_refill = (reserved < rcvd) ? reserved : rcvd;
+            if (SL_EXPECT_TRUE(to_refill > 0)) {
                 #if defined(__GNUC__) && !defined(__clang__)
                 #pragma GCC unroll 32
                 #endif
-                for (uint32_t i = 0; i < reserved; ++i) {
+                for (uint32_t i = 0; i < to_refill; ++i) {
                     *xdp_shim::fill_addr(&fill_ring, fill_idx + i) = recycled_addrs[i];
                 }
-                xdp_shim::fill_submit(&fill_ring, reserved);
+                xdp_shim::fill_submit(&fill_ring, to_refill);
             }
 
             if (xdp_shim::fill_needs_wakeup(&fill_ring)) {
@@ -278,7 +279,7 @@ namespace slabflux::io {
                 return 0;
             }
 
-            alignas(64) uint64_t recycled_addrs[BATCH_SIZE];
+            alignas(64) uint64_t recycled_addrs[BATCH_SIZE]{};
 
             #if defined(__GNUC__) && !defined(__clang__)
             #pragma GCC unroll 32

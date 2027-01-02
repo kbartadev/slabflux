@@ -91,8 +91,6 @@ namespace slabflux::io {
         SLAB_HOT static void parse_fast(const char* ptr, const char* end, parsed_event* ev) noexcept {
             const __m256i v_newline = _mm256_set1_epi8('\n');
             const __m256i v_colon   = _mm256_set1_epi8(':');
-            const __m256i v_space   = _mm256_set1_epi8(' ');
-            const __m256i v_tab     = _mm256_set1_epi8('\t');
 
             const char* line_start = ptr;
 
