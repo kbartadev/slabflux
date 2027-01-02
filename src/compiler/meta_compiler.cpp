@@ -735,11 +735,16 @@ namespace slabflux::compiler {
                 if (tensor.kind == CurvatureToken::RegisterContext) {
                     if (lexer.extract_next_tensor().kind != CurvatureToken::LParen) { last_token = tensor.kind; continue; }
                     std::string ev = extract_qualified_type(CurvatureToken::Comma, CurvatureToken::RParen);
-                    std::string ctx = extract_qualified_type(CurvatureToken::Comma, CurvatureToken::RParen);
-                    if (!ev.empty() && !ctx.empty()) {
-                        context_mappings[ev].push_back(ctx);
-                        if (is_primary_target && primary_context_registry.insert(ev).second)
-                            primary_context_order.push_back(ev);
+                    if (!ev.empty() && lexer.last_token_was(CurvatureToken::Comma)) {
+                        while (true) {
+                            std::string ctx = extract_qualified_type(CurvatureToken::Comma, CurvatureToken::RParen);
+                            if (!ctx.empty()) {
+                                context_mappings[ev].push_back(ctx);
+                                if (is_primary_target && primary_context_registry.insert(ev).second)
+                                    primary_context_order.push_back(ev);
+                            }
+                            if (!lexer.last_token_was(CurvatureToken::Comma)) break;
+                        }
                     }
                 }
                 last_token = tensor.kind;
@@ -821,10 +826,14 @@ namespace slabflux::compiler {
             }
 
             // Pass 2
+            auto is_engine_header = [](const std::string& p) {
+                std::string norm = p;
+                std::replace(norm.begin(), norm.end(), '\\', '/');
+                return norm.find("include/slabflux/") != std::string::npos;
+            };
             for (size_t i = 0; i < buffers.size(); ++i) {
                 if (!buffers[i].empty()) {
-                    bool is_primary = (i == 0);
-                    if (target_files[i].ends_with(".cpp") || target_files[i].ends_with(".cc") || target_files[i].ends_with(".cxx")) is_primary = true;
+                    bool is_primary = (i == 0) || !is_engine_header(target_files[i]);
                     parser.digest_manifold(buffers[i], is_primary);
                 }
             }
@@ -977,16 +986,20 @@ namespace slabflux::compiler {
             out_stream << "    // UNIFIED CONTEXT ASSOCIATIONS\n";
             out_stream << "    // ==========================================\n";
             std::unordered_set<std::string> unique_contexts;
+            std::vector<std::string> unique_context_order;
             for (const auto& target_ev : parser.retrieve_primary_contexts()) {
                 if (contexts.contains(target_ev)) {
                     const auto& ctxs = contexts.at(target_ev);
                     out_stream << "    template <> struct context_association< " << (target_ev.starts_with("::") ? " " : "") << target_ev << " > {\n";
-                    out_stream << "        using contexts = slabflux::typelist<";
+                    out_stream << "        using context_type = slabflux::typelist<";
                     for (std::size_t i = 0; i < ctxs.size(); ++i) {
                         out_stream << ctxs[i] << (i < ctxs.size() - 1 ? ", " : "");
-                        unique_contexts.insert(ctxs[i]);
+                        if (unique_contexts.insert(ctxs[i]).second) {
+                            unique_context_order.push_back(ctxs[i]);
+                        }
                     }
                     out_stream << ">;\n";
+                    out_stream << "        using contexts = context_type;\n";
                     out_stream << "        static constexpr bool has_context = true;\n";
                     out_stream << "    };\n";
                 }
@@ -1023,7 +1036,7 @@ namespace slabflux::compiler {
             out_stream << "    // ==========================================\n";
             out_stream << "    using all_registered_contexts = slabflux::typelist<";
             bool first = true;
-            for (const auto& ctx : unique_contexts) {
+            for (const auto& ctx : unique_context_order) {
                 out_stream << (first ? "" : ", ") << ctx;
                 first = false;
             }

@@ -37,6 +37,7 @@ target_include_directories(slabflux INTERFACE
 # -------------------------------------------------------------
 if(SLABFLUX_ENABLE_META_COMPILER)
 add_executable(slabflux_meta src/compiler/meta_compiler.cpp)
+add_executable(slabflux::meta ALIAS slabflux_meta)
 target_compile_features(slabflux_meta PRIVATE cxx_std_20)
 
 # -------------------------------------------------------------
@@ -226,6 +227,12 @@ endif()
 # -------------------------------------------------------------
 # Installation
 # -------------------------------------------------------------
+if(SLABFLUX_ENABLE_META_COMPILER)
+    install(TARGETS slabflux_meta
+        RUNTIME DESTINATION bin
+    )
+endif()
+
 install(TARGETS slabflux
     EXPORT slabfluxTargets
     INCLUDES DESTINATION include
@@ -282,7 +289,9 @@ set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
 set(CPACK_PACKAGE_VENDOR "SlabFlux")
 set(CPACK_PACKAGE_CONTACT "Kristof Barta <kbartadev@users.noreply.github.com>")
 set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Deterministic C++20 header-only low-latency execution substrate")
-set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "all")
+if(NOT SLABFLUX_ENABLE_META_COMPILER)
+    set(CPACK_DEBIAN_PACKAGE_ARCHITECTURE "all")
+endif()
 set(CPACK_DEBIAN_PACKAGE_SECTION "libdevel")
 set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "libnuma-dev")

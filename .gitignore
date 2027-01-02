@@ -7,12 +7,15 @@ build/
 _deps*
 .zed
 *.cmake
+!cmake/*.cmake
 *.make
 CMakeFiles
 *.ts
 compile_commands.json
 dist/
 debian/libslabflux-dev/
+debian/slabflux-meta/
+debian/build/
 debian/.debhelper/
 debian/debhelper-build-stamp
 debian/files

@@ -2,7 +2,30 @@
 
 include(CMakeFindDependencyMacro)
 
-# Include the exported targets
+# Include the exported header-only library target
 include("${CMAKE_CURRENT_LIST_DIR}/slabflux_targets.cmake")
+
+# Discover optional slabflux_meta compiler binary (from slabflux-meta package or bin/)
+find_program(SLABFLUX_META_EXECUTABLE
+    NAMES slabflux_meta
+    HINTS "${PACKAGE_PREFIX_DIR}/bin" "/usr/bin"
+    DOC "Path to the slabflux_meta metadata compiler executable"
+)
+
+if(SLABFLUX_META_EXECUTABLE)
+    set(slabflux_meta_FOUND TRUE)
+    if(NOT TARGET slabflux::meta)
+        add_executable(slabflux::meta IMPORTED)
+        set_target_properties(slabflux::meta PROPERTIES
+            IMPORTED_LOCATION "${SLABFLUX_META_EXECUTABLE}"
+        )
+    endif()
+else()
+    set(slabflux_meta_FOUND FALSE)
+endif()
+
+if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/slabflux_meta.cmake")
+    include("${CMAKE_CURRENT_LIST_DIR}/slabflux_meta.cmake")
+endif()
 
 check_required_components(slabflux)

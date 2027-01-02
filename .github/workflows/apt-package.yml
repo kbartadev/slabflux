@@ -17,27 +17,78 @@ jobs:
       - name: Install packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y debhelper dpkg-dev pkg-config g++ clang cmake libnuma-dev
+          sudo apt-get install -y debhelper dpkg-dev pkg-config g++ clang cmake libnuma-dev liburing-dev
 
       - name: Run rootless APT package & compilation test suite
         run: ./scripts/test_apt_package.sh
 
-      - name: Build libslabflux-dev .deb
+      - name: Build libslabflux-dev and slabflux-meta .deb packages
         run: ./scripts/build_deb.sh dist
 
-      - name: Install .deb via APT and smoke-test pkg-config + CMake
+      - name: Install .deb packages via APT and smoke-test pkg-config, slabflux_meta, and CMake
         run: |
-          sudo apt-get install -y ./dist/libslabflux-dev_*.deb
-          pkg-config --cflags slabflux
+          # Verify libslabflux-dev hard-depends on slabflux-meta even with --no-install-recommends
+          sudo apt-get install --no-install-recommends -y ./dist/slabflux-meta_*.deb ./dist/libslabflux-dev_*.deb
+          pkg-config --cflags --libs slabflux
           test -f /usr/include/slabflux/core/spsc_ring_conduit.hpp
           test -f /usr/share/cmake/slabflux/slabfluxConfig.cmake
-          echo '#include <slabflux/core/spsc_ring_conduit.hpp>' > /tmp/apt_smoke.cpp
-          echo 'int main(){ slabflux::core::spsc_ring_conduit<int,64> q; int x=0; return q.try_push(7) && q.try_pop(x) && x==7 ? 0 : 1; }' >> /tmp/apt_smoke.cpp
-          g++ $(pkg-config --cflags slabflux) /tmp/apt_smoke.cpp -o /tmp/apt_smoke
+          test -f /usr/share/cmake/slabflux/slabflux_meta.cmake
+          test -x /usr/bin/slabflux_meta
+
+          # Header-only + NUMA smoke test using pkg-config --cflags --libs
+          cat > /tmp/apt_smoke.cpp <<'EOF'
+          #include <slabflux/core/spsc_ring_conduit.hpp>
+          #include <slabflux/core/local_pool.hpp>
+          int main() {
+              slabflux::core::spsc_ring_conduit<int, 64> q;
+              int x = 0;
+              if (!q.try_push(7) || !q.try_pop(x) || x != 7) return 1;
+              slabflux::core::local_pool<int, 64> pool;
+              auto p = pool.make();
+              if (!p) return 2;
+              *p = 9;
+              pool.release(p);
+              return 0;
+          }
+          EOF
+          g++ $(pkg-config --cflags slabflux) /tmp/apt_smoke.cpp $(pkg-config --libs slabflux) -o /tmp/apt_smoke
           /tmp/apt_smoke
 
-      - name: Upload .deb artifact
+          # Meta-compiler + CMake slabflux_generate_meta() smoke test
+          mkdir -p /tmp/apt_meta_smoke
+          cat > /tmp/apt_meta_smoke/main.cpp <<'EOF'
+          #include <slabflux/core/pipeline.hpp>
+          struct Ctx { int seq = 0; };
+          struct EvBase {};
+          struct EvDerived : public EvBase {};
+          REGISTER_CONTEXT(EvBase, Ctx);
+          REGISTER_CONTEXT(EvDerived, Ctx);
+          struct HndBase { void on(EvBase&, Ctx& c) { c.seq = c.seq * 10 + 1; } };
+          struct HndDerived : public HndBase { void on(EvDerived&, Ctx& c) { c.seq = c.seq * 10 + 2; } };
+          EXPECT_INHERITANCE(EvDerived, EvBase);
+          EXPECT_INHERITANCE(HndDerived, HndBase);
+          int main() {
+              Ctx ctx;
+              slabflux::core::pipeline<HndDerived> p(HndDerived{});
+              EvDerived ev;
+              p.dispatch(ctx, ev);
+              return ctx.seq == 12 ? 0 : 1;
+          }
+          EOF
+          cat > /tmp/apt_meta_smoke/CMakeLists.txt <<'EOF'
+          cmake_minimum_required(VERSION 3.20)
+          project(apt_meta_smoke LANGUAGES CXX)
+          find_package(slabflux 1.0 REQUIRED COMPONENTS meta)
+          add_executable(apt_meta_smoke main.cpp)
+          target_link_libraries(apt_meta_smoke PRIVATE slabflux::slabflux)
+          slabflux_generate_meta(apt_meta_smoke apt_meta_smoke_moc.hpp main.cpp)
+          EOF
+          cmake -S /tmp/apt_meta_smoke -B /tmp/apt_meta_smoke/build
+          cmake --build /tmp/apt_meta_smoke/build -j"$(nproc)"
+          /tmp/apt_meta_smoke/build/apt_meta_smoke
+
+      - name: Upload .deb artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: libslabflux-dev-deb
-          path: dist/libslabflux-dev_*.deb
+          name: slabflux-deb-packages
+          path: dist/*.deb

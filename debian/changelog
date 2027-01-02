@@ -1,6 +1,8 @@
 slabflux (1.0.0-1) unstable; urgency=medium
 
-  * Initial Debian/APT packaging release (libslabflux-dev).
-  * Installs header-only C++20 substrate, pkg-config file, docs, and examples.
+  * Initial Debian/APT packaging release (libslabflux-dev + slabflux-meta).
+  * Installs header-only C++20 substrate, slabflux_meta code generator,
+    CMake package config with slabflux_meta.cmake, pkg-config file, docs,
+    and examples.
 
  -- Kristof Barta <kbartadev@users.noreply.github.com>  Fri, 01 Jan 2027 01:50:00 +0100

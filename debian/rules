@@ -1,5 +1,11 @@
 #!/usr/bin/make -f
 
+CXX ?= g++
+DEB_UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version 2>/dev/null | sed 's/-.*//' || echo 1.0.0)
+SF_CPPFLAGS := $(shell dpkg-buildflags --get CPPFLAGS 2>/dev/null)
+SF_CXXFLAGS := $(shell dpkg-buildflags --get CXXFLAGS 2>/dev/null || echo -O2)
+SF_LDFLAGS  := $(shell dpkg-buildflags --get LDFLAGS 2>/dev/null)
+
 %:
 	dh $@
 
@@ -7,29 +13,40 @@ override_dh_auto_configure:
 	@true
 
 override_dh_auto_build:
-	@true
+	mkdir -p debian/build
+	$(CXX) -std=c++20 $(SF_CPPFLAGS) $(SF_CXXFLAGS) $(SF_LDFLAGS) \
+	    src/compiler/meta_compiler.cpp -o debian/build/slabflux_meta
 
 override_dh_auto_test:
 	@true
 
+override_dh_auto_clean:
+	rm -rf debian/build
+
 override_dh_auto_install:
+	# 1. libslabflux-dev (Architecture: all)
 	mkdir -p debian/libslabflux-dev/usr/include
 	cp -a include/slabflux debian/libslabflux-dev/usr/include/
 	mkdir -p debian/libslabflux-dev/usr/share/pkgconfig
 	sed -e 's|@CMAKE_INSTALL_PREFIX@|/usr|g' \
-	    -e 's|@PROJECT_VERSION@|1.0.0|g' \
+	    -e 's|@PROJECT_VERSION@|$(DEB_UPSTREAM_VERSION)|g' \
 	    cmake/slabflux.pc.in > debian/libslabflux-dev/usr/share/pkgconfig/slabflux.pc
 	mkdir -p debian/libslabflux-dev/usr/share/cmake/slabflux
-	printf '%s\n' \
-	  'add_library(slabflux::slabflux INTERFACE IMPORTED)' \
-	  'set_target_properties(slabflux::slabflux PROPERTIES' \
-	  '  INTERFACE_INCLUDE_DIRECTORIES "/usr/include"' \
-	  '  INTERFACE_COMPILE_FEATURES "cxx_std_20"' \
-	  ')' \
-	  > debian/libslabflux-dev/usr/share/cmake/slabflux/slabfluxConfig.cmake
+	install -m 0644 cmake/slabflux_deb_config.cmake \
+	    debian/libslabflux-dev/usr/share/cmake/slabflux/slabfluxConfig.cmake
+	sed -e 's|@PROJECT_VERSION@|$(DEB_UPSTREAM_VERSION)|g' \
+	    cmake/slabflux_deb_config_version.cmake.in \
+	    > debian/libslabflux-dev/usr/share/cmake/slabflux/slabfluxConfigVersion.cmake
+	install -m 0644 cmake/slabflux_meta.cmake \
+	    debian/libslabflux-dev/usr/share/cmake/slabflux/slabflux_meta.cmake
 	mkdir -p debian/libslabflux-dev/usr/share/doc/libslabflux-dev
 	cp -a LICENSE.md NOTICE.md README.md debian/libslabflux-dev/usr/share/doc/libslabflux-dev/
 	cp -a examples debian/libslabflux-dev/usr/share/doc/libslabflux-dev/
+	# 2. slabflux-meta (Architecture: any)
+	install -D -m 0755 debian/build/slabflux_meta \
+	    debian/slabflux-meta/usr/bin/slabflux_meta
+	mkdir -p debian/slabflux-meta/usr/share/doc/slabflux-meta
+	cp -a LICENSE.md NOTICE.md debian/slabflux-meta/usr/share/doc/slabflux-meta/
 
 override_dh_builddeb:
 	dh_builddeb $(if $(DEB_DESTDIR),--destdir=$(DEB_DESTDIR))

@@ -79,10 +79,11 @@ slabflux::security::aes_gcm_hardware::encrypt_in_place(kt, iv, seq, buf, len);
 
 ```bash
 ./scripts/build_deb.sh dist
-sudo apt install ./dist/libslabflux-dev_1.0.0-1_all.deb
+sudo apt install ./dist/slabflux-meta_1.0.0-1_$(dpkg --print-architecture).deb \
+                 ./dist/libslabflux-dev_1.0.0-1_all.deb
 ```
 
-Installs public headers (`/usr/include/slabflux/`), `pkg-config` (`slabflux.pc`), and CMake config (`slabfluxConfig.cmake`). See [docs/APT_PACKAGING.md](docs/APT_PACKAGING.md) for CPack DEB and signed APT repository hosting.
+Installs public headers (`/usr/include/slabflux/`), the compile-time metadata compiler (`/usr/bin/slabflux_meta`), `pkg-config` (`slabflux.pc`), and CMake config (`slabfluxConfig.cmake` + `slabflux_meta.cmake`). See [docs/APT_PACKAGING.md](docs/APT_PACKAGING.md) for header-only installation, CPack DEB, and signed APT repository hosting.
 
 ---
 
