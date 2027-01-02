@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-import re, subprocess
+import os, re, subprocess
 from pathlib import Path
 
-SCRATCH = Path("/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch")
+SCRATCH = Path(os.environ.get("SLABFLUX_BENCH_SCRATCH", "/tmp/slabflux_b02"))
 OUT = Path("slabflux-bench/results/b02_cross_core.csv")
 OUT.parent.mkdir(parents=True, exist_ok=True)
 

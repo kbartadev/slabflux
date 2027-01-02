@@ -2,7 +2,7 @@
   "context": {
     "date": "2026-12-31T22:37:41+01:00",
     "host_name": "sandbox",
-    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_telemetry_overhead",
+    "executable": "bm_telemetry_overhead",
     "num_cpus": 6,
     "mhz_per_cpu": 5202,
     "cpu_scaling_enabled": false,

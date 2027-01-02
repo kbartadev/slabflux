@@ -1,7 +1,6 @@
 #!/bin/bash
-# Save as: /home/kris/src/base/slabflux_rte/scripts/safe_rename_docs.sh
-
-DOCS_DIR="/home/kris/src/base/slabflux_rte/docs/technology_map"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DOCS_DIR="${1:-${SCRIPT_DIR}/../docs/technology_map}"
 echo "[SLABFLUX] Starting Safe Documentation Renamer..."
 
 find "$DOCS_DIR" -type f -name "*.md" | while read -r file; do

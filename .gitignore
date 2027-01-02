@@ -22,3 +22,6 @@ debian/files
 debian/*.debhelper*
 debian/*.substvars
 *.deb
+*.orig
+*.alog
+slabflux_benchmarks.log

@@ -122,15 +122,15 @@ slabflux_generate_meta(my_app my_app_moc.hpp app.cpp events.hpp handlers.hpp)
 SlabFlux builds two split packages (`libslabflux-dev` has a hard `Depends:` on `slabflux-meta` and `libnuma-dev`):
 
 ```bash
-# Build libslabflux-dev_1.0.0-1_all.deb and slabflux-meta_1.0.0-1_<arch>.deb into dist/
+# Build libslabflux-dev_1.0.1-1_all.deb and slabflux-meta_1.0.1-1_<arch>.deb into dist/
 ./scripts/build_deb.sh dist
 
 # Run rootless package verification (metadata, md5sums, packaged examples, slabflux_meta, CMake)
 ./scripts/test_apt_package.sh
 
 # Install locally via APT
-sudo apt install ./dist/slabflux-meta_1.0.0-1_$(dpkg --print-architecture).deb \
-                 ./dist/libslabflux-dev_1.0.0-1_all.deb
+sudo apt install ./dist/slabflux-meta_1.0.1-1_$(dpkg --print-architecture).deb \
+                 ./dist/libslabflux-dev_1.0.1-1_all.deb
 ```
 
 See [APT Packaging (`docs/APT_PACKAGING.md`)](./APT_PACKAGING.md) for CPack DEB generation and signed APT repository hosting.

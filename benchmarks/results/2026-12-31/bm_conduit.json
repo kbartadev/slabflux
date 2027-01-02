@@ -2,7 +2,7 @@
   "context": {
     "date": "2026-12-31T22:33:16+01:00",
     "host_name": "sandbox",
-    "executable": "/home/kris/.gemini/antigravity/brain/846151c6-c6eb-4bfc-bd6e-b34277df6d7e/scratch/bm_bin/bm_conduit",
+    "executable": "bm_conduit",
     "num_cpus": 6,
     "mhz_per_cpu": 5211,
     "cpu_scaling_enabled": false,

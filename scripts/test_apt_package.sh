@@ -22,22 +22,22 @@ mkdir -p "${DIST_DIR}" "${SYSROOT}" "${CTRL_DEV}" "${CTRL_META}" "${CONSUMER_DIR
 
 echo "[1/7] Building libslabflux-dev and slabflux-meta .deb packages..."
 "${ROOT_DIR}/scripts/build_deb.sh" "${DIST_DIR}" >/dev/null
-DEV_DEB="${DIST_DIR}/libslabflux-dev_1.0.0-1_all.deb"
-META_DEB="${DIST_DIR}/slabflux-meta_1.0.0-1_${ARCH}.deb"
+DEV_DEB="${DIST_DIR}/libslabflux-dev_1.0.1-1_all.deb"
+META_DEB="${DIST_DIR}/slabflux-meta_1.0.1-1_${ARCH}.deb"
 test -f "${DEV_DEB}"
 test -f "${META_DEB}"
 
 echo "[2/7] Checking Debian metadata, hard Depends, and required files..."
 DEV_INFO="$(dpkg-deb --info "${DEV_DEB}")"
 grep -q "Package: libslabflux-dev" <<<"${DEV_INFO}"
-grep -q "Version: 1.0.0-1" <<<"${DEV_INFO}"
+grep -q "Version: 1.0.1-1" <<<"${DEV_INFO}"
 grep -q "Architecture: all" <<<"${DEV_INFO}"
 grep -q "Multi-Arch: foreign" <<<"${DEV_INFO}"
 grep -q "md5sums" <<<"${DEV_INFO}"
 
 DEV_DEPENDS="$(dpkg-deb --field "${DEV_DEB}" Depends)"
 grep -q "libnuma-dev" <<<"${DEV_DEPENDS}"
-grep -q "slabflux-meta (>= 1.0.0-1)" <<<"${DEV_DEPENDS}"
+grep -q "slabflux-meta (>= 1.0.1-1)" <<<"${DEV_DEPENDS}"
 
 DEV_RECOMMENDS="$(dpkg-deb --field "${DEV_DEB}" Recommends)"
 if grep -q "slabflux-meta" <<<"${DEV_RECOMMENDS}"; then
@@ -58,13 +58,13 @@ META_INFO="$(dpkg-deb --info "${META_DEB}")"
 META_VERSION="$(dpkg-deb --field "${META_DEB}" Version)"
 META_DEPENDS="$(dpkg-deb --field "${META_DEB}" Depends)"
 grep -q "Package: slabflux-meta" <<<"${META_INFO}"
-grep -q "Version: 1.0.0-1" <<<"${META_INFO}"
+grep -q "Version: 1.0.1-1" <<<"${META_INFO}"
 grep -q "Architecture: ${ARCH}" <<<"${META_INFO}"
 grep -q "Multi-Arch: foreign" <<<"${META_INFO}"
 grep -q "md5sums" <<<"${META_INFO}"
 grep -q "libc6" <<<"${META_DEPENDS}"
 grep -q "libstdc++6" <<<"${META_DEPENDS}"
-dpkg --compare-versions "${META_VERSION}" ge "1.0.0-1"
+dpkg --compare-versions "${META_VERSION}" ge "1.0.1-1"
 
 META_CONTENTS="$(dpkg-deb --contents "${META_DEB}")"
 grep -q "./usr/bin/slabflux_meta" <<<"${META_CONTENTS}"

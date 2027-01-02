@@ -1,7 +1,7 @@
 #!/usr/bin/make -f
 
 CXX ?= g++
-DEB_UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version 2>/dev/null | sed 's/-.*//' || echo 1.0.0)
+DEB_UPSTREAM_VERSION := $(shell dpkg-parsechangelog -S Version 2>/dev/null | sed 's/-.*//' || echo 1.0.1)
 SF_CPPFLAGS := $(shell dpkg-buildflags --get CPPFLAGS 2>/dev/null)
 SF_CXXFLAGS := $(shell dpkg-buildflags --get CXXFLAGS 2>/dev/null || echo -O2)
 SF_LDFLAGS  := $(shell dpkg-buildflags --get LDFLAGS 2>/dev/null)

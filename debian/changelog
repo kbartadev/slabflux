@@ -1,3 +1,21 @@
+slabflux (1.0.1-1) unstable; urgency=medium
+
+  * Split slabflux-meta into its own Architecture: any package as a hard
+    dependency of libslabflux-dev and install cmake/slabflux_meta.cmake.
+  * Fix optional DPDK detection in CMakeLists.txt, <xdp/xsk.h> fallback,
+    and eliminate all GCC 14 -Wall -Wextra warnings across headers/benchmarks.
+  * Fix active_environment/event_arbiter non-blocking try_pop(), SHM ftruncate
+    and RLIMIT_MEMLOCK fallback, Linux io_uring ring-size/flag compatibility,
+    and uring_ingress inline idle-poll fast path.
+  * Implement /proc/self/maps W^X trap in panoptic_reticle and AMD Zen PMU
+    LsSmiRx (0x2B) SMI monitoring alongside Intel MSR 0x34.
+  * Harden bare-metal benchmarks (SCHED_FIFO oversubscription, AF_XDP fill
+    ring priming, AES-GCM key_table coverage), fix MetaCompilerValidation and
+    zero-skip CTest suites (2,201/2,201 passing), and add docs/BUILD_GUIDE.md,
+    CHANGELOG.md, SECURITY.md, and 2027-01-02 JSON benchmark artifacts.
+
+ -- Kristof Barta <kbartadev@users.noreply.github.com>  Sat, 02 Jan 2027 05:15:00 +0100
+
 slabflux (1.0.0-1) unstable; urgency=medium
 
   * Initial Debian/APT packaging release (libslabflux-dev + slabflux-meta).

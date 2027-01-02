@@ -14,14 +14,14 @@ chmod +x scripts/build_deb.sh debian/rules
 
 This produces two packages under `dist/`:
 
-- `dist/libslabflux-dev_1.0.0-1_all.deb`:
+- `dist/libslabflux-dev_1.0.1-1_all.deb`:
   - `/usr/include/slabflux/` — public C++20 headers
   - `/usr/share/pkgconfig/slabflux.pc` — `pkg-config --cflags slabflux`
   - `/usr/share/cmake/slabflux/slabfluxConfig.cmake` — `find_package(slabflux REQUIRED [COMPONENTS meta])`
   - `/usr/share/cmake/slabflux/slabfluxConfigVersion.cmake` — version compatibility check
   - `/usr/share/cmake/slabflux/slabflux_meta.cmake` — `slabflux_generate_meta()` CMake helper
   - `/usr/share/doc/libslabflux-dev/` — `LICENSE.md`, `NOTICE.md`, `README.md`, and `examples/`
-- `dist/slabflux-meta_1.0.0-1_<arch>.deb` (e.g. `amd64`, `arm64`):
+- `dist/slabflux-meta_1.0.1-1_<arch>.deb` (e.g. `amd64`, `arm64`):
   - `/usr/bin/slabflux_meta` — compile-time metadata compiler
   - `/usr/share/doc/slabflux-meta/` — `LICENSE.md`, `NOTICE.md`
 
@@ -40,8 +40,8 @@ cpack --config build/CPackConfig.cmake -G DEB
 Install both packages together (since `libslabflux-dev` depends on `slabflux-meta`):
 
 ```bash
-sudo apt install ./dist/slabflux-meta_1.0.0-1_$(dpkg --print-architecture).deb \
-                 ./dist/libslabflux-dev_1.0.0-1_all.deb
+sudo apt install ./dist/slabflux-meta_1.0.1-1_$(dpkg --print-architecture).deb \
+                 ./dist/libslabflux-dev_1.0.1-1_all.deb
 ```
 
 Verify installation:
@@ -78,7 +78,7 @@ g++ $(pkg-config --cflags slabflux) -include my_app_moc.hpp main.cpp -o my_app
 ```bash
 ARCH="$(dpkg --print-architecture)"
 mkdir -p apt-repo/pool/main "apt-repo/dists/stable/main/binary-all" "apt-repo/dists/stable/main/binary-${ARCH}"
-cp dist/libslabflux-dev_1.0.0-1_all.deb "dist/slabflux-meta_1.0.0-1_${ARCH}.deb" apt-repo/pool/main/
+cp dist/libslabflux-dev_1.0.1-1_all.deb "dist/slabflux-meta_1.0.1-1_${ARCH}.deb" apt-repo/pool/main/
 cd apt-repo
 dpkg-scanpackages --arch all pool/main /dev/null > dists/stable/main/binary-all/Packages
 gzip -k -f dists/stable/main/binary-all/Packages

@@ -5,7 +5,7 @@ set -euo pipefail
 umask 0022
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="1.0.0"
+VERSION="1.0.1"
 PKG_REV="1"
 ARCH="$(dpkg --print-architecture)"
 CXX_BIN="${CXX:-g++}"
