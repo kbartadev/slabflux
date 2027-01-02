@@ -1,0 +1,100 @@
+{
+  "context": {
+    "date": "2027-01-02T03:26:11+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_ilp_shadowed_executor_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 3666,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.68115,1.06641,1.33887],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Compute_Baseline_FMA_Only/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Compute_Baseline_FMA_Only/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 54901232,
+      "real_time": 1.2741973039877898e+01,
+      "cpu_time": 1.2728065792767639e+01,
+      "time_unit": "ns",
+      "items_per_second": 8.0364320093539658e+10
+    },
+    {
+      "name": "BM_Compute_ILP_Shadowed_Executor/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Compute_ILP_Shadowed_Executor/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 24161764,
+      "real_time": 2.9081404693805442e+01,
+      "cpu_time": 2.8648461180235021e+01,
+      "time_unit": "ns",
+      "items_per_second": 3.5211504079035072e+10
+    },
+    {
+      "name": "BM_NumericalSanitizer_Baseline/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_NumericalSanitizer_Baseline/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 49705210,
+      "real_time": 1.3986805548163751e+01,
+      "cpu_time": 1.3829758771766581e+01,
+      "time_unit": "ns",
+      "items_per_second": 7.3211856450984634e+10
+    },
+    {
+      "name": "BM_NumericalSanitizer_NeighborWeighted/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_NumericalSanitizer_NeighborWeighted/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50632614,
+      "real_time": 1.3875210195522310e+01,
+      "cpu_time": 1.3799415293865733e+01,
+      "time_unit": "ns",
+      "items_per_second": 7.3800683778502808e+10
+    }
+  ]
+}

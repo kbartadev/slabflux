@@ -1,0 +1,72 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:21+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_real_socket_throughput",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5457,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [3.53027,1.646,1.51416],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Real_Socket_Ingress/iterations:50000/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Real_Socket_Ingress/iterations:50000/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50000,
+      "real_time": 2.7173672002390958e+02,
+      "cpu_time": 2.7142520000000002e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 8.9867692514472473e+08,
+      "items_per_second": 1.7552283694232905e+06
+    },
+    {
+      "name": "BM_Real_Socket_Egress/iterations:50000/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Real_Socket_Egress/iterations:50000/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50000,
+      "real_time": 3.3503464001114480e+02,
+      "cpu_time": 3.3435524000000009e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 1.5282001884431069e+09,
+      "items_per_second": 2.9847659930529431e+06
+    }
+  ]
+}

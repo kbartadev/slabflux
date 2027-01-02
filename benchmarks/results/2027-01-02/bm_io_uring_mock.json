@@ -1,0 +1,130 @@
+{
+  "context": {
+    "date": "2027-01-02T03:28:46+01:00",
+    "host_name": "debian",
+    "executable": "build/benchmarks/bm_io_uring_mock",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5384,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.99121,1.62744,1.52002],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_IoUring_SqeSubmission/real_time/threads:1",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_IoUring_SqeSubmission/real_time/threads:1",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 32564419,
+      "real_time": 1.9744193962142184e+01,
+      "cpu_time": 1.9741597539326591e+01,
+      "time_unit": "ns",
+      "items_per_second": 5.0647800660660796e+07
+    },
+    {
+      "name": "BM_IoUring_SqeSubmission/real_time/threads:2",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_IoUring_SqeSubmission/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 65836934,
+      "real_time": 9.8493608086227624e+00,
+      "cpu_time": 1.9692038028380850e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.0152943114080416e+08
+    },
+    {
+      "name": "BM_IoUring_SqeSubmission/real_time/threads:4",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_IoUring_SqeSubmission/real_time/threads:4",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 4,
+      "iterations": 332936,
+      "real_time": 1.8826848583532328e+03,
+      "cpu_time": 1.2218675661388412e+01,
+      "time_unit": "ns",
+      "items_per_second": 5.3115634067121078e+05
+    },
+    {
+      "name": "BM_IoUring_CqeReaping/real_time/threads:1",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_IoUring_CqeReaping/real_time/threads:1",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 123114333,
+      "real_time": 4.3349193225172522e+00,
+      "cpu_time": 4.3342859843946853e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.3068480070796522e+08
+    },
+    {
+      "name": "BM_IoUring_CqeReaping/real_time/threads:2",
+      "family_index": 1,
+      "per_family_instance_index": 1,
+      "run_name": "BM_IoUring_CqeReaping/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 310904594,
+      "real_time": 2.2561985414085712e+00,
+      "cpu_time": 4.5108349765973550e+00,
+      "time_unit": "ns",
+      "items_per_second": 4.4322340505356777e+08
+    },
+    {
+      "name": "BM_IoUring_CqeReaping/real_time/threads:4",
+      "family_index": 1,
+      "per_family_instance_index": 2,
+      "run_name": "BM_IoUring_CqeReaping/real_time/threads:4",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 4,
+      "iterations": 353369456,
+      "real_time": 1.7676448979797919e+00,
+      "cpu_time": 4.6199997630808234e+00,
+      "time_unit": "ns",
+      "items_per_second": 5.6572448524184990e+08
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:21+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_replay_validator_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4967,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [3.53027,1.646,1.51416],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_ReplayValidator_Baseline_CRC32/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_ReplayValidator_Baseline_CRC32/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 156502,
+      "real_time": 4.5097659199323189e+03,
+      "cpu_time": 4.4738512926352378e+03,
+      "time_unit": "ns",
+      "bytes_per_second": 1.4532018105494827e+10
+    },
+    {
+      "name": "BM_ReplayValidator_SlabFlux_Interleaved/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_ReplayValidator_SlabFlux_Interleaved/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 467320,
+      "real_time": 1.4987273923674900e+03,
+      "cpu_time": 1.4971953928785413e+03,
+      "time_unit": "ns",
+      "bytes_per_second": 4.3727765525440193e+10
+    }
+  ]
+}

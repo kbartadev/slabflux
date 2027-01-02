@@ -1,0 +1,70 @@
+{
+  "context": {
+    "date": "2027-01-02T03:26:24+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_mdl_state_array_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5453,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.52979,1.06201,1.33301],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_StateArray_Baseline_StdArray/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StateArray_Baseline_StdArray/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 381409036,
+      "real_time": 1.8325405667634944e+00,
+      "cpu_time": 1.8316551079298502e+00,
+      "time_unit": "ns",
+      "items_per_second": 5.4569051192472661e+08
+    },
+    {
+      "name": "BM_StateArray_MDL_Subsumption/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_StateArray_MDL_Subsumption/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 381509064,
+      "real_time": 1.8340081613353241e+00,
+      "cpu_time": 1.8329822014399113e+00,
+      "time_unit": "ns",
+      "items_per_second": 5.4525384405700207e+08
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "context": {
+    "date": "2027-01-02T03:24:43+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_ai_policy_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5416,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.19678,0.84082,1.30469],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_AI_FastSigmoid/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AI_FastSigmoid/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 10562390,
+      "real_time": 6.6021959708115872e+01,
+      "cpu_time": 6.5997486648381667e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.5509990986743202e+10
+    },
+    {
+      "name": "BM_AI_StdSigmoid_Baseline/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AI_StdSigmoid_Baseline/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 517234,
+      "real_time": 1.3552383660007247e+03,
+      "cpu_time": 1.3547432361368355e+03,
+      "time_unit": "ns",
+      "items_per_second": 7.5558663751661551e+08
+    },
+    {
+      "name": "BM_AI_FastReLU/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AI_FastReLU/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 35885695,
+      "real_time": 1.9496815820358496e+01,
+      "cpu_time": 1.9492236056735141e+01,
+      "time_unit": "ns",
+      "items_per_second": 5.2521396798073219e+10
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:42+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_shm_matrix",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5456,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.97217,1.63721,1.51367],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_shm_duplex_throughput",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_duplex_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 63101829,
+      "real_time": 1.0870069233627136e+01,
+      "cpu_time": 1.0863977888818406e+01,
+      "time_unit": "ns",
+      "items_per_second": 2.9455140950660019e+09
+    },
+    {
+      "name": "BM_shm_bridge_throughput",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_bridge_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 918565133,
+      "real_time": 7.6361457538609112e-01,
+      "cpu_time": 7.6313862982212721e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.3103779063485236e+09
+    },
+    {
+      "name": "BM_shm_ingress_throughput",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_ingress_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 36098337,
+      "real_time": 1.9392237404159534e+01,
+      "cpu_time": 1.9381553892634997e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.6510544086023991e+09
+    },
+    {
+      "name": "BM_shm_egress_throughput",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_egress_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 34343863,
+      "real_time": 2.0160082457826153e+01,
+      "cpu_time": 2.0149819255917716e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.5881035752021475e+09
+    },
+    {
+      "name": "BM_shm_arena_translation",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_arena_translation",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 6.0994915700030106e-01,
+      "cpu_time": 6.0962799599999995e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.6403446143572450e+09
+    },
+    {
+      "name": "BM_shm_journal_duplex_throughput",
+      "family_index": 5,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_journal_duplex_throughput",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 924637219,
+      "real_time": 7.5660219881454316e-01,
+      "cpu_time": 7.5620370090250455e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.3223950091840763e+09
+    },
+    {
+      "name": "BM_shm_inline_nt_stores",
+      "family_index": 6,
+      "per_family_instance_index": 0,
+      "run_name": "BM_shm_inline_nt_stores",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 54460467,
+      "real_time": 1.2921235600143691e+01,
+      "cpu_time": 1.2914545609753951e+01,
+      "time_unit": "ns",
+      "items_per_second": 2.4778262408110905e+09
+    }
+  ]
+}

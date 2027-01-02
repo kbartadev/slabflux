@@ -1,0 +1,85 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:49+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_sovereign_signal_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 2868,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.66846,1.61572,1.50781],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Integrity_Baseline_CRC32/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Integrity_Baseline_CRC32/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 2.3769661000005726e-01,
+      "cpu_time": 2.3718485600000003e-01,
+      "time_unit": "ns",
+      "items_per_second": 4.2070435922487874e+09
+    },
+    {
+      "name": "BM_SovereignSignal_Seal_And_Validate/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SovereignSignal_Seal_And_Validate/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 105844880,
+      "real_time": 6.6688369716168348e+00,
+      "cpu_time": 6.6051954048226031e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.4995118403045228e+08
+    },
+    {
+      "name": "BM_SovereignSignal_Vaporization_Path/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SovereignSignal_Vaporization_Path/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 6617448,
+      "real_time": 1.0524319644611641e+02,
+      "cpu_time": 1.0512210553067591e+02,
+      "time_unit": "ns",
+      "items_per_second": 9.5018018624319453e+06
+    }
+  ]
+}

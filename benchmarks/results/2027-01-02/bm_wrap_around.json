@@ -1,0 +1,55 @@
+{
+  "context": {
+    "date": "2027-01-02T03:28:30+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_wrap_around",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5456,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.46338,1.69482,1.53955],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Slabflux_WrapAround",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_WrapAround",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 44,
+      "real_time": 1.5793211181806494e+07,
+      "cpu_time": 1.5789669409090912e+07,
+      "time_unit": "ns",
+      "items_per_second": 6.3332548268822491e+07
+    }
+  ]
+}

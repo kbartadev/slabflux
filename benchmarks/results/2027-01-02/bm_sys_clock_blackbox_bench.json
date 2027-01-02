@@ -1,0 +1,115 @@
+{
+  "context": {
+    "date": "2027-01-02T03:28:11+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_sys_clock_blackbox_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5078,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.32422,1.60742,1.50781],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_HLC_Clock_Sample/real_time/threads:1",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_HLC_Clock_Sample/real_time/threads:1",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 196574815,
+      "real_time": 3.5279386375137092e+00,
+      "cpu_time": 3.5276302561953328e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.8345164209112865e+08
+    },
+    {
+      "name": "BM_HLC_Clock_Sample/real_time/threads:2",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_HLC_Clock_Sample/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 48790672,
+      "real_time": 1.4335515106246334e+01,
+      "cpu_time": 2.8542158734767984e+01,
+      "time_unit": "ns",
+      "items_per_second": 6.9756823705921501e+07
+    },
+    {
+      "name": "BM_HLC_Clock_Sample/real_time/threads:4",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_HLC_Clock_Sample/real_time/threads:4",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 4,
+      "iterations": 39945264,
+      "real_time": 1.5467742114549795e+01,
+      "cpu_time": 6.1612943902436093e+01,
+      "time_unit": "ns",
+      "items_per_second": 6.4650677040920265e+07
+    },
+    {
+      "name": "BM_HLC_Clock_Sample/real_time/threads:6",
+      "family_index": 0,
+      "per_family_instance_index": 3,
+      "run_name": "BM_HLC_Clock_Sample/real_time/threads:6",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 6,
+      "iterations": 39564204,
+      "real_time": 1.6697882813468539e+01,
+      "cpu_time": 9.8254527678605641e+01,
+      "time_unit": "ns",
+      "items_per_second": 5.9887831958755776e+07
+    },
+    {
+      "name": "BM_BlackboxRecorder_Record/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_BlackboxRecorder_Record/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 166723596,
+      "real_time": 4.2092467163389786e+00,
+      "cpu_time": 4.1665917762474338e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.3757219934823799e+08
+    }
+  ]
+}

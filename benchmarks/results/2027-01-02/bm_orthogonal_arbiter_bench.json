@@ -1,0 +1,70 @@
+{
+  "context": {
+    "date": "2027-01-02T03:26:33+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_orthogonal_arbiter_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5308,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.4873,1.06055,1.33105],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_OrthogonalArbiter_RecordOnly/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_OrthogonalArbiter_RecordOnly/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 1.8376479400103563e-01,
+      "cpu_time": 1.8367694500000001e-01,
+      "time_unit": "ns",
+      "items_per_second": 5.4417387478167572e+09
+    },
+    {
+      "name": "BM_OrthogonalArbiter_RecordAndHarvest/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_OrthogonalArbiter_RecordAndHarvest/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 191296512,
+      "real_time": 3.6642495760764584e+00,
+      "cpu_time": 3.6625187865422233e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.7290717491758913e+08
+    }
+  ]
+}

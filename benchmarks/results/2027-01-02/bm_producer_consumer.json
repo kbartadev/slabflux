@@ -1,0 +1,55 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:15+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_producer_consumer",
+    "num_cpus": 6,
+    "mhz_per_cpu": 3799,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [3.57666,1.62305,1.50586],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Slabflux_SPSC_Throughput/1000000",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_SPSC_Throughput/1000000",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 100,
+      "real_time": 6.0308625239995308e+01,
+      "cpu_time": 4.2994841000000006e-01,
+      "time_unit": "ms",
+      "items_per_second": 2.3258604445124008e+07
+    }
+  ]
+}

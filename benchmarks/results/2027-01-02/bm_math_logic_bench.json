@@ -1,0 +1,100 @@
+{
+  "context": {
+    "date": "2027-01-02T03:26:20+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_math_logic_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5448,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.57617,1.06348,1.33496],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Math_FastDiv_By13/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Math_FastDiv_By13/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 2442439,
+      "real_time": 2.8665415390116800e+02,
+      "cpu_time": 2.8662476033178308e+02,
+      "time_unit": "ns",
+      "items_per_second": 3.5722489490002379e+09
+    },
+    {
+      "name": "BM_Math_RuntimeDiv_Baseline/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Math_RuntimeDiv_Baseline/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 621432,
+      "real_time": 1.1267222350946056e+03,
+      "cpu_time": 1.1267228932530031e+03,
+      "time_unit": "ns",
+      "items_per_second": 9.0883091511371434e+08
+    },
+    {
+      "name": "BM_Math_FixedPoint_RoundTrip/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Math_FixedPoint_RoundTrip/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1748836,
+      "real_time": 3.9920026234510243e+02,
+      "cpu_time": 3.9920108060447069e+02,
+      "time_unit": "ns",
+      "items_per_second": 2.5651285747772574e+09
+    },
+    {
+      "name": "BM_Logic_Blend_Manifold/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Logic_Blend_Manifold/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 2129398,
+      "real_time": 3.2897814358802344e+02,
+      "cpu_time": 3.2897735698070562e+02,
+      "time_unit": "ns",
+      "items_per_second": 3.1126687895787587e+09
+    }
+  ]
+}

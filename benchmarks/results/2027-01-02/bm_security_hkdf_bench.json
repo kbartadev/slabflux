@@ -1,0 +1,85 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:39+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_security_hkdf_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 3765,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.96924,1.61377,1.50537],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_HMAC_SHA256_Hardware/64/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_HMAC_SHA256_Hardware/64/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 7604882,
+      "real_time": 9.2004528538321694e+01,
+      "cpu_time": 9.1914918074994461e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 6.9561793334273481e+08
+    },
+    {
+      "name": "BM_HMAC_SHA256_Hardware/1024/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_HMAC_SHA256_Hardware/1024/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1556675,
+      "real_time": 4.4899444328401347e+02,
+      "cpu_time": 4.4896046123950089e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 2.2806518328162560e+09
+    },
+    {
+      "name": "BM_HMAC_SHA256_Hardware/4096/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_HMAC_SHA256_Hardware/4096/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 440066,
+      "real_time": 1.5935451682270505e+03,
+      "cpu_time": 1.5927821008666881e+03,
+      "time_unit": "ns",
+      "bytes_per_second": 2.5703695644580541e+09
+    }
+  ]
+}

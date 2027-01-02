@@ -1,0 +1,160 @@
+{
+  "context": {
+    "date": "2027-01-02T03:24:49+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_cache_line_false_sharing",
+    "num_cpus": 6,
+    "mhz_per_cpu": 3859,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.24023,0.862793,1.30664],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:1",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:1",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 82041682,
+      "real_time": 8.5318494689049889e+00,
+      "cpu_time": 8.5318221047686471e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.1720788132099383e+08
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:2",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 30205990,
+      "real_time": 2.3304610559021761e+01,
+      "cpu_time": 4.6602748924964885e+01,
+      "time_unit": "ns",
+      "items_per_second": 4.2909963994780280e+07
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:4",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:4",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 4,
+      "iterations": 6499392,
+      "real_time": 1.0815360375246080e+02,
+      "cpu_time": 4.2968525963659368e+02,
+      "time_unit": "ns",
+      "items_per_second": 9.2461089164330997e+06
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:8",
+      "family_index": 0,
+      "per_family_instance_index": 3,
+      "run_name": "BM_Slabflux_Contention_Matrix_SingleLane/real_time/threads:8",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 8,
+      "iterations": 5286416,
+      "real_time": 1.3521471359331923e+02,
+      "cpu_time": 7.9275375906852582e+02,
+      "time_unit": "ns",
+      "items_per_second": 7.3956448482941464e+06
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:1",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:1",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 82815050,
+      "real_time": 8.4708574468071927e+00,
+      "cpu_time": 8.4683463573348075e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.1805180364319749e+08
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:2",
+      "family_index": 1,
+      "per_family_instance_index": 1,
+      "run_name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:2",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 2,
+      "iterations": 164654962,
+      "real_time": 4.2322842781969721e+00,
+      "cpu_time": 8.4606585011388873e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.3627902434427628e+08
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:4",
+      "family_index": 1,
+      "per_family_instance_index": 2,
+      "run_name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:4",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 4,
+      "iterations": 327679264,
+      "real_time": 2.1326702809001623e+00,
+      "cpu_time": 8.5204846620993422e+00,
+      "time_unit": "ns",
+      "items_per_second": 4.6889573552734911e+08
+    },
+    {
+      "name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:8",
+      "family_index": 1,
+      "per_family_instance_index": 3,
+      "run_name": "BM_Slabflux_Contention_Matrix_Sharded/real_time/threads:8",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 8,
+      "iterations": 275505800,
+      "real_time": 2.6442042055010027e+00,
+      "cpu_time": 1.8766788220066513e+01,
+      "time_unit": "ns",
+      "items_per_second": 3.7818561740413243e+08
+    }
+  ]
+}

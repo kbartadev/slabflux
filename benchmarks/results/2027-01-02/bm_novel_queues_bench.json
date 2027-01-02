@@ -1,0 +1,100 @@
+{
+  "context": {
+    "date": "2027-01-02T03:26:29+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_novel_queues_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4209,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.4873,1.06055,1.33105],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_OrthogonalManifold_PushPop/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_OrthogonalManifold_PushPop/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 3822591,
+      "real_time": 1.8449586497732963e+02,
+      "cpu_time": 1.8449609492619015e+02,
+      "time_unit": "ns",
+      "items_per_second": 5.4201756777740112e+06
+    },
+    {
+      "name": "BM_CrossOrthogonal_PushPop/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_CrossOrthogonal_PushPop/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 3781145,
+      "real_time": 1.8542099707928861e+02,
+      "cpu_time": 1.8540819143407623e+02,
+      "time_unit": "ns",
+      "items_per_second": 5.3931324701721137e+06
+    },
+    {
+      "name": "BM_AsymmetricDispersion_PushPop/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_AsymmetricDispersion_PushPop/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 181891968,
+      "real_time": 3.8505647539076322e+00,
+      "cpu_time": 3.8505705265666261e+00,
+      "time_unit": "ns",
+      "items_per_second": 2.5970216420466098e+08
+    },
+    {
+      "name": "BM_PendulumSPSC_PushPop/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_PendulumSPSC_PushPop/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 908496469,
+      "real_time": 7.7897564839192812e-01,
+      "cpu_time": 7.7898251578124722e-01,
+      "time_unit": "ns",
+      "items_per_second": 1.2837371772331288e+09
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:23+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_rte_flow_controller_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5455,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [3.53027,1.646,1.51416],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_FlowController_Check/0/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_FlowController_Check/0/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 382333615,
+      "real_time": 1.8342379076464430e+00,
+      "cpu_time": 1.8312760990163002e+00,
+      "time_unit": "ns",
+      "items_per_second": 5.4518554863099813e+08
+    },
+    {
+      "name": "BM_FlowController_Check/50/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_FlowController_Check/50/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 381246134,
+      "real_time": 1.8441467291066342e+00,
+      "cpu_time": 1.8340089030253621e+00,
+      "time_unit": "ns",
+      "items_per_second": 5.4225620131887937e+08
+    },
+    {
+      "name": "BM_FlowController_Check/90/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_FlowController_Check/90/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1000000000,
+      "real_time": 3.7202032700042764e-01,
+      "cpu_time": 3.7165436999999990e-01,
+      "time_unit": "ns",
+      "items_per_second": 2.6880251626649704e+09
+    }
+  ]
+}

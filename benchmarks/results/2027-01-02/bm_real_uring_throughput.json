@@ -1,0 +1,88 @@
+{
+  "context": {
+    "date": "2027-01-02T03:30:40+01:00",
+    "host_name": "debian",
+    "executable": "build/benchmarks/bm_real_uring_throughput",
+    "num_cpus": 6,
+    "mhz_per_cpu": 4022,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [4.11572,2.5415,1.86963],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_Real_Uring_Ingress/iterations:50000/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Real_Uring_Ingress/iterations:50000/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50000,
+      "real_time": 2.3696200150880031e+00,
+      "cpu_time": 2.3578199999999989e+00,
+      "time_unit": "ns",
+      "bytes_per_second": 1.5513710960377226e+09,
+      "items_per_second": 3.0300216719486769e+06
+    },
+    {
+      "name": "BM_Real_Uring_Egress/iterations:50000/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Real_Uring_Egress/iterations:50000/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50000,
+      "real_time": 2.9338600143091753e+00,
+      "cpu_time": 2.9323000000000023e+00,
+      "time_unit": "ns",
+      "bytes_per_second": 1.4296196749481302e+10,
+      "items_per_second": 2.7922259276330668e+07
+    },
+    {
+      "name": "BM_Real_Uring_Duplex/iterations:50000/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_Real_Uring_Duplex/iterations:50000/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 50000,
+      "real_time": 8.3070799882989377e+00,
+      "cpu_time": 8.3020000000000067e+00,
+      "time_unit": "ns",
+      "bytes_per_second": 0.0000000000000000e+00,
+      "items_per_second": 0.0000000000000000e+00
+    }
+  ]
+}

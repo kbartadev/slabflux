@@ -1,0 +1,115 @@
+{
+  "context": {
+    "date": "2027-01-02T03:27:52+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_spsc_hft_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 3429,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [2.66846,1.61572,1.50781],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_SPSC_CrossCore_Throughput<spsc_conduit<uint64_t, 65536>>/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SPSC_CrossCore_Throughput<spsc_conduit<uint64_t, 65536>>/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 452,
+      "real_time": 1.2771015707971654e+06,
+      "cpu_time": 1.2765276194690268e+06,
+      "time_unit": "ns",
+      "items_per_second": 7.8302307574158025e+08
+    },
+    {
+      "name": "BM_SPSC_CrossCore_Throughput<spsc_ring_conduit<uint64_t, 65536>>/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SPSC_CrossCore_Throughput<spsc_ring_conduit<uint64_t, 65536>>/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 353,
+      "real_time": 1.9844132492920365e+06,
+      "cpu_time": 1.9823608441926346e+06,
+      "time_unit": "ns",
+      "items_per_second": 5.0392729455760390e+08
+    },
+    {
+      "name": "BM_SPSC_CrossCore_Batch64_Throughput<spsc_conduit<uint64_t, 65536>>/real_time",
+      "family_index": 2,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SPSC_CrossCore_Batch64_Throughput<spsc_conduit<uint64_t, 65536>>/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 2440,
+      "real_time": 2.8809486680298415e+05,
+      "cpu_time": 2.8807485532786889e+05,
+      "time_unit": "ns",
+      "items_per_second": 3.4710788536328125e+09
+    },
+    {
+      "name": "BM_SPSC_CrossCore_RTT<spsc_conduit<uint64_t, 1024>>/real_time",
+      "family_index": 3,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SPSC_CrossCore_RTT<spsc_conduit<uint64_t, 1024>>/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 9260727,
+      "real_time": 7.5710000089682339e+01,
+      "cpu_time": 7.5688929929583267e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.3208294793494243e+07
+    },
+    {
+      "name": "BM_SPSC_CrossCore_RTT<spsc_ring_conduit<uint64_t, 1024>>/real_time",
+      "family_index": 4,
+      "per_family_instance_index": 0,
+      "run_name": "BM_SPSC_CrossCore_RTT<spsc_ring_conduit<uint64_t, 1024>>/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 9820212,
+      "real_time": 7.2624960744296601e+01,
+      "cpu_time": 7.2553148648929408e+01,
+      "time_unit": "ns",
+      "items_per_second": 1.3769370609656848e+07
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "context": {
+    "date": "2027-01-02T03:26:26+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_net_delta_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5464,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.52979,1.06201,1.33301],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_DeltaCompressor_Scan/64/0/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_DeltaCompressor_Scan/64/0/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 40915119,
+      "real_time": 1.7165931547177905e+01,
+      "cpu_time": 1.7166033636612426e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 2.3861215971546768e+11
+    },
+    {
+      "name": "BM_DeltaCompressor_Scan/64/10/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 1,
+      "run_name": "BM_DeltaCompressor_Scan/64/10/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 39408978,
+      "real_time": 1.7784228482138815e+01,
+      "cpu_time": 1.7784475202579479e+01,
+      "time_unit": "ns",
+      "bytes_per_second": 2.3031642919532465e+11
+    },
+    {
+      "name": "BM_DeltaCompressor_Scan/1024/0/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 2,
+      "run_name": "BM_DeltaCompressor_Scan/1024/0/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1297525,
+      "real_time": 5.3611117242463081e+02,
+      "cpu_time": 5.3610597483670813e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 1.2224330208155359e+11
+    },
+    {
+      "name": "BM_DeltaCompressor_Scan/1024/10/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 3,
+      "run_name": "BM_DeltaCompressor_Scan/1024/10/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 1289162,
+      "real_time": 5.4284272341248061e+02,
+      "cpu_time": 5.4285062622075418e+02,
+      "time_unit": "ns",
+      "bytes_per_second": 1.2072741730426085e+11
+    }
+  ]
+}

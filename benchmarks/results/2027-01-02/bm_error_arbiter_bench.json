@@ -1,0 +1,70 @@
+{
+  "context": {
+    "date": "2027-01-02T03:25:52+01:00",
+    "host_name": "sandbox",
+    "executable": "build/benchmarks/bm_error_arbiter_bench",
+    "num_cpus": 6,
+    "mhz_per_cpu": 5439,
+    "cpu_scaling_enabled": false,
+    "caches": [
+      {
+        "type": "Data",
+        "level": 1,
+        "size": 49152,
+        "num_sharing": 1
+      },
+      {
+        "type": "Instruction",
+        "level": 1,
+        "size": 32768,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 2,
+        "size": 1048576,
+        "num_sharing": 1
+      },
+      {
+        "type": "Unified",
+        "level": 3,
+        "size": 33554432,
+        "num_sharing": 6
+      }
+    ],
+    "load_avg": [1.55371,1.00098,1.32324],
+    "library_build_type": "release"
+  },
+  "benchmarks": [
+    {
+      "name": "BM_ErrorArbiter_Record_Warning/real_time",
+      "family_index": 0,
+      "per_family_instance_index": 0,
+      "run_name": "BM_ErrorArbiter_Record_Warning/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 100299649,
+      "real_time": 7.0434491351008992e+00,
+      "cpu_time": 6.9687962517196844e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.4197589573218021e+08
+    },
+    {
+      "name": "BM_ErrorArbiter_Record_Escalation/real_time",
+      "family_index": 1,
+      "per_family_instance_index": 0,
+      "run_name": "BM_ErrorArbiter_Record_Escalation/real_time",
+      "run_type": "iteration",
+      "repetitions": 1,
+      "repetition_index": 0,
+      "threads": 1,
+      "iterations": 99196555,
+      "real_time": 7.0501186961544535e+00,
+      "cpu_time": 6.9701457475010091e+00,
+      "time_unit": "ns",
+      "items_per_second": 1.4184158353893510e+08
+    }
+  ]
+}
